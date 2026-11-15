@@ -194,27 +194,18 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         }
 
     fun replaceStudies(accountId: String, studies: List<StudyEntry>) {
-        super.writableDatabase.beginTransaction()
+        val db = super.writableDatabase
+        db.beginTransaction()
 
         try {
+
             studies.forEach { study ->
-                super.writableDatabase.insertOrThrow(
-                    "study_entries",
-                    null,
-                    ContentValues().apply {
-                        put("id", study.id)
-                        put("account_id", accountId)
-                        put("study_date", study.date.toString())
-                        put("subject", study.subject)
-                        put("description", study.description)
-                        put("duration_minutes", study.durationMinutes)
-                        put("session_count", study.sessionCount)
-                    }
-                )
+                this.upsertLocalEntity(db, "study_entries", accountId, study.id, this.studyValues(accountId, study))
             }
-            super.writableDatabase.setTransactionSuccessful()
+
+            db.setTransactionSuccessful()
         } finally {
-            super.writableDatabase.endTransaction()
+            db.endTransaction()
         }
     }
 
@@ -261,27 +252,18 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         }
 
     fun replaceScheduledStudies(accountId: String, studies: List<ScheduledStudy>) {
-        super.writableDatabase.beginTransaction()
+        val db = super.writableDatabase
+        db.beginTransaction()
 
         try {
+
             studies.forEach { study ->
-                super.writableDatabase.insertOrThrow(
-                    "scheduled_studies",
-                    null,
-                    ContentValues().apply {
-                        put("id", study.id)
-                        put("account_id", accountId)
-                        put("study_date", study.date.toString())
-                        put("subject", study.subject)
-                        put("session_count", study.sessionCount)
-                        put("study_minutes", study.studyMinutes)
-                        put("break_minutes", study.breakMinutes)
-                    }
-                )
+                this.upsertLocalEntity(db, "scheduled_studies", accountId, study.id, this.scheduledValues(accountId, study))
             }
-            super.writableDatabase.setTransactionSuccessful()
+
+            db.setTransactionSuccessful()
         } finally {
-            super.writableDatabase.endTransaction()
+            db.endTransaction()
         }
     }
 
@@ -326,26 +308,18 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         }
 
     fun replaceReviews(accountId: String, reviews: List<ReviewSchedule>) {
-        super.writableDatabase.beginTransaction()
+        val db = super.writableDatabase
+        db.beginTransaction()
 
         try {
+
             reviews.forEach { review ->
-                super.writableDatabase.insertOrThrow(
-                    "review_schedules",
-                    null,
-                    ContentValues().apply {
-                        put("id", review.id)
-                        put("account_id", accountId)
-                        put("subject_key", this@StudyDatabase.subjectKey(review.subject))
-                        put("subject", review.subject)
-                        put("due_date", review.dueDate.toString())
-                        put("interval_index", review.intervalIndex)
-                    }
-                )
+                this.upsertLocalEntity(db, "review_schedules", accountId, review.id, this.reviewValues(accountId, review))
             }
-            super.writableDatabase.setTransactionSuccessful()
+
+            db.setTransactionSuccessful()
         } finally {
-            super.writableDatabase.endTransaction()
+            db.endTransaction()
         }
     }
 
@@ -822,30 +796,6 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    fun clearTrialData(installationId: String) {
-        val db = super.writableDatabase
-        val scopes = arrayOf("", installationId)
-        db.beginTransaction()
-
-        try {
-            db.delete("pending_changes", "account_id IN (?, ?)", scopes)
-            db.delete("sync_entity_versions", "account_id IN (?, ?)", scopes)
-            db.delete("sync_state", "account_id IN (?, ?)", scopes)
-            db.delete("sync_conflicts", "account_id IN (?, ?)", scopes)
-            db.delete("study_entries", "account_id IN (?, ?)", scopes)
-            db.delete("scheduled_studies", "account_id IN (?, ?)", scopes)
-            db.delete("review_schedules", "account_id IN (?, ?)", scopes)
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
-        }
-
-        this@StudyDatabase.appContext.getSharedPreferences(APP_PREFERENCES_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .remove("deleted_study_ids")
-            .apply()
-    }
-
     private fun migrateLegacyPreferences() {
         val prefs = this@StudyDatabase.appContext.getSharedPreferences(APP_PREFERENCES_NAME, Context.MODE_PRIVATE)
 
@@ -927,6 +877,23 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             .remove(LEGACY_REVIEWS_KEY)
             .putBoolean(LEGACY_MIGRATION_KEY, true)
             .apply()
+    }
+
+    // Call within the batch transaction. Preserve rows omitted from the batch;
+    // deletions are explicit operations with their own synchronization events.
+    private fun upsertLocalEntity(
+        db: SQLiteDatabase,
+        table: String,
+        accountId: String,
+        entityId: String,
+        values: ContentValues
+    ) {
+        val updatedRows = db.update(table, values, "account_id = ? AND id = ?", arrayOf(accountId, entityId))
+
+        if (updatedRows == 0) {
+            db.insertOrThrow(table, null, values)
+        }
+
     }
 
     private fun studyValues(accountId: String, study: StudyEntry) = ContentValues().apply {

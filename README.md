@@ -2,7 +2,7 @@
 
 Este repositório contém os projetos do Study App:
 
-- [Backend](./backend/README.md): API REST em Java 25 e Spring Boot.
+- [Backend](./backend/README.md): API REST em Java 25, Spring Boot e PostgreSQL.
 - [App Android](./study-app-ui-android/APP_RULES.md): aplicativo Kotlin com Jetpack Compose.
 
 Execute cada projeto a partir da pasta correspondente:
@@ -19,10 +19,11 @@ cd study-app-ui-android
 
 O app Android pode ser usado sem conta durante 30 dias a partir do primeiro
 uso. Nesse período, estudos, agendamentos e revisões ficam somente no SQLite
-local, sem envio ao backend. Antes do prazo, criar ou acessar uma conta vincula
+local, sem envio ao backend. Criar ou acessar uma conta, antes ou depois do prazo, vincula
 os registros desse aparelho à conta e inicia a sincronização. Ao fim dos 30
-dias, a conta passa a ser obrigatória e os dados locais ainda não vinculados
-são apagados. A sessão Pomodoro também é vinculada à partição local da conta,
+dias, a conta passa a ser obrigatória para continuar usando o app. Os dados locais
+ainda não vinculados são preservados e o Pomodoro é pausado sem perder o progresso.
+A sessão Pomodoro também é vinculada à partição local da conta,
 mas permanece específica deste aparelho e não é sincronizada. O cadastro
 verifica o e-mail; a conta oferece recuperação de senha e renovação automática
 de sessão.

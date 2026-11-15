@@ -51,7 +51,9 @@ O Study App ajuda a organizar assuntos, executar sessões Pomodoro, registrar es
   revisões ficam no SQLite local e não são enviados à API durante esse período.
   Criar uma conta ou entrar vincula os registros e a sessão Pomodoro local desse
   aparelho à conta; os registros de estudo iniciam a sincronização. Depois do
-  prazo, é obrigatório autenticar; dados que não foram vinculados são apagados.
+  prazo, é obrigatório autenticar para continuar. Dados ainda não vinculados são
+  preservados e o Pomodoro é pausado sem perder o progresso, permitindo o vínculo
+  posterior à conta.
   A geração de flashcards ainda usa um mock assíncrono por trás de
   `FlashcardGenerator`.
 - A sincronização é offline-first; conflitos de versão são apresentados para escolha explícita entre a versão do servidor e a do dispositivo. Consulte o [ADR 0001](../docs/architecture/0001-offline-first-and-user-data.md).
@@ -211,11 +213,13 @@ O período começa no primeiro uso e dura 30 dias corridos. Durante o período,
 alterações são apenas locais; ao criar conta ou entrar, o app move os registros
 da partição deste aparelho para a conta e gera operações de sincronização a
 partir do estado atual. A sessão Pomodoro em andamento também passa para a
-partição local da conta. Um trabalho do Android agenda a limpeza no vencimento,
-e o app também limpa os dados ao voltar a abrir depois do prazo. Sem conta no
-vencimento, estudos, agendamentos, revisões, fila e sessão Pomodoro ainda não
-vinculados são apagados. A tela de conta bloqueia o uso até concluir
-cadastro/verificação ou entrar em uma conta.
+partição local da conta. Um trabalho do Android verifica o vencimento, e o app
+também verifica o prazo ao abrir e enquanto estiver em uso. Sem conta no
+vencimento, estudos, agendamentos, revisões, fila, versões e conflitos permanecem
+salvos. O Pomodoro é pausado com seu progresso preservado. A tela de conta informa
+que os dados foram preservados e bloqueia o uso até concluir cadastro/verificação
+ou entrar em uma conta. A autenticação posterior ao prazo vincula os registros e
+a sessão pausada normalmente; o vencimento não apaga dados locais.
 
 A sessão da conta, incluindo o refresh token, é cifrada com AES-GCM usando uma
 chave do Android Keystore e excluída das regras de backup/transferência. O

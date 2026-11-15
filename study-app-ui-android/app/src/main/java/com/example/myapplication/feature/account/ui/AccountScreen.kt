@@ -51,12 +51,15 @@ fun AccountScreen(
     installationId: String,
     onAuthenticated: (AccountSession) -> Unit,
     onCancel: (() -> Unit)? = null,
+    trialExpired: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val apiClient = remember { StudyApiClient() }
     val sessionStore = remember { AccountSessionStore(context) }
+    val unexpectedResponseMessage = stringResource(R.string.account_unexpected_response)
+    val linkFailedMessage = stringResource(R.string.account_link_failed)
     remember { StudyDatabase(context) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -101,6 +104,16 @@ fun AccountScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        if (trialExpired) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.trial_expired_preserved),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+
         Spacer(Modifier.height(24.dp))
         OutlinedTextField(
             value = email,
@@ -228,9 +241,9 @@ fun AccountScreen(
                     } catch (exception: IOException) {
                         errorMessage = exception.userMessage()
                     } catch (exception: JSONException) {
-                        errorMessage = context.getString(R.string.account_unexpected_response)
+                        errorMessage = unexpectedResponseMessage
                     } catch (exception: AccountDataLinkException) {
-                        errorMessage = context.getString(R.string.account_link_failed)
+                        errorMessage = linkFailedMessage
                     } finally {
                         isSubmitting = false
                     }

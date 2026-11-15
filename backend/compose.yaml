@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: studyapp
+      POSTGRES_USER: studyapp
+      POSTGRES_PASSWORD: studyapp
+    ports:
+      - "5432:5432"
+    volumes:
+      - studyapp-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U studyapp -d studyapp"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  studyapp-postgres:

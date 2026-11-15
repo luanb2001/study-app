@@ -125,8 +125,7 @@ fun StudyApp(
         trialPeriod.scheduleExpiry(context, installationId)
 
         if (trialExpired) {
-            studyDatabase.clearTrialData(installationId)
-            PomodoroNotificationService.reset(context)
+            PomodoroNotificationService.pauseAndStop(context, installationId)
         }
 
     }
@@ -147,8 +146,7 @@ fun StudyApp(
             } while (remainingMillis > 0L)
 
             if (!trialExpired) {
-                studyDatabase.clearTrialData(installationId)
-                PomodoroNotificationService.reset(context)
+                PomodoroNotificationService.pauseAndStop(context, installationId)
                 trialExpired = true
             }
 
@@ -159,6 +157,7 @@ fun StudyApp(
     if (accountSession == null && (trialExpired || showAccountScreen)) {
         AccountScreen(
             installationId = installationId,
+            trialExpired = trialExpired,
             onAuthenticated = { session ->
                 showAccountScreen = false
                 accountSession = session

@@ -44,7 +44,7 @@ ALTER TABLE app_users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL D
 ALTER TABLE study_entries ADD COLUMN IF NOT EXISTS user_id VARCHAR(36);
 ALTER TABLE scheduled_studies ADD COLUMN IF NOT EXISTS user_id VARCHAR(36);
 ALTER TABLE review_schedules ADD COLUMN IF NOT EXISTS user_id VARCHAR(36);
-ALTER TABLE review_schedules ALTER COLUMN subject_key VARCHAR(200);
+ALTER TABLE review_schedules ALTER COLUMN subject_key SET DATA TYPE VARCHAR(200);
 CREATE INDEX IF NOT EXISTS idx_study_entries_user_date
     ON study_entries (user_id, study_date);
 CREATE INDEX IF NOT EXISTS idx_scheduled_studies_user_date
@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS sync_change_log (
     entity_id VARCHAR(36) NOT NULL,
     operation VARCHAR(16) NOT NULL,
     version BIGINT NOT NULL,
-    payload CLOB
+    payload TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_sync_change_log_user_sequence
     ON sync_change_log (user_id, change_sequence);

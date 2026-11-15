@@ -1,0 +1,128 @@
+# Plano de implementação — Study App
+
+Atualizado em 2026-11-15 (America/Sao_Paulo).
+
+## Uso deste documento
+
+Leia este plano junto com [PROGRESS.md](PROGRESS.md) antes de implementar.
+Os IDs T01–T24 preservam as 24 tarefas da análise inicial. A alteração aprovada
+de preservação do trial é registrada separadamente como E01, sem renumerá-las.
+O status real de execução e as evidências ficam exclusivamente no progresso.
+Nenhuma linha deste plano constitui aprovação para iniciar uma implementação.
+
+## Requisitos e decisões de produto
+
+- Android Kotlin/Jetpack Compose com backend Java/Spring Boot e PostgreSQL.
+- Manter arquitetura offline-first e SQLite como fonte imediata da interface;
+  servidor autenticado como registro sincronizado privado por conta.
+- Trial local de 30 dias. No vencimento, preservar registros, fila e progresso,
+  pausar Pomodoro e exigir autenticação para continuar. Permitir vínculo posterior.
+  O fluxo atual bloqueia o acesso pela tela de conta; leitura independente não
+  foi implementada como funcionalidade adicional.
+- Primeiro lançamento pessoal, para o proprietário testar o sistema completo.
+- Custo mensal máximo R$ 0, incluindo infraestrutura e IA. Não adotar planos
+  pagos, cobranças por excedente ou fallback pago para contornar cotas gratuitas.
+- Backend, banco e geração real de flashcards devem funcionar na nuvem sem o
+  computador pessoal. Android é distribuído como APK para os testes pessoais.
+- Avaliar Gemini Free primeiro. Prever adaptação futura a provedores por chave
+  de API, sem codificar segredos no aplicativo/repositório.
+- Não presumir que login/assinatura ChatGPT ou Claude disponibilize créditos de
+  API. Benefícios específicos precisam de verificação oficial no momento do uso.
+- Reutilizar `StudyRepository`, `FlashcardGenerator`, `AccountEmailSender`, a
+  infraestrutura de autenticação e o protocolo de sincronização existentes.
+
+## Prioridades e critérios gerais
+
+**P0:** risco imediato de perda de dados/falha no fluxo principal.
+**P1:** necessário para integração confiável ou publicação pessoal.
+**P2:** melhoria incremental, sem anteceder os bloqueios de integridade.
+Complexidade baixa/média/alta é estimativa técnica, não prazo fechado.
+
+Tipos: **C** correção; **M** melhoria; **N** nova funcionalidade.
+
+Estados no progresso: `pendente`, `em andamento`, `implementada — validação
+pendente`, `concluída` ou `bloqueada` (com motivo). Para concluir, atender aos
+critérios específicos, executar verificações pertinentes, revisar a alteração
+e registrar evidências. Aprovação para próxima tarefa é separada da conclusão.
+
+## Tarefas em ordem recomendada
+
+| ID | Tipo | Prioridade | Entrega | Complexidade | Dependências | Critérios de conclusão |
+|---|---|---|---|---|---|---|
+| T01 | C | P0 | Corrigir inserção/atualização no SQLite | Média | — | Salvar repetidamente estudos/agendamentos e atualizar revisões sem erro de unicidade, sem duplicar ou apagar registros; testes de persistência e reabertura. |
+| T02 | C | P0 | Tornar entidade, revisão e fila uma operação atômica | Média | T01 | Falha simulada não deixa dados/fila divergentes; sucesso confirma todos; interface reflete o resultado persistido. |
+| T03 | C | P0 | Finalizar Pomodoro somente após salvar | Média | T02 | Falha mantém progresso recuperável; repetição não duplica estudo; agendamento só é removido com sucesso da finalização. |
+| T04 | C | P1 | Separar demonstração e garantir IDs estáveis | Média | T01 | Mocks não afetam contas reais nem regras de produção; revisão mantém identidade por conta/assunto após reabrir e entre dispositivos. |
+| T05 | C/M | P1 | Corrigir resumo mensal e testar PostgreSQL real | Média | — | Resumo funciona no PostgreSQL configurado, inclusive limites de mês/ano; teste com banco real e procedimento reproduzível. |
+| T06 | C | P1 | Padronizar chaves de assunto e migrar dados | Média | T05 | REST e sync consultam os mesmos registros; contagem/exclusão coerentes; migração de valores antigos preserva dados e respeita limites das colunas. |
+| T07 | C | P1 | Aceitar sincronização tardia de agendamentos | Baixa | T05 | Agendamento válido quando criado offline sincroniza depois da data sem bloquear o lote; criação corrente mantém validações. |
+| T08 | C | P1 | Alinhar limites Android/API e tratar fila inválida | Média | T02, T07 | Assunto, descrição, duração acumulada e demais limites coerentes; operação inválida identificável e corrigível/descartável explicitamente, sem perda silenciosa. |
+| T09 | C | P1 | Proteger versões e cursor contra concorrência | Alta | T05, T06 | Testes PostgreSQL simultâneos demonstram ausência de sobrescrita silenciosa e de eventos perdidos por ordem de confirmação; repetição idempotente e paginação corretas. |
+| T10 | C | P1 | Atualizar e resolver conflitos na interface | Média | T02, T09 | Conflito recém-criado aparece sem reiniciar; escolhas servidor/local funcionam e retomam fila; versões e exclusões permanecem consistentes. |
+| T11 | C | P1 | Coordenar refresh, logout, troca de conta e recuperação | Alta | T02 | Renovação em voo não restaura sessão encerrada/trocada; revogação pendente tratada; sessão cifrada inválida pede login preservando estudos; testes de corrida/isolamento. |
+| T12 | M | P1 | Limitar abuso da autenticação | Média | T05 | Limites por conta/origem, respostas claras e testes de excesso/recuperação; preservar proteções dos códigos e não expor existência da conta indevidamente. |
+| T13 | M | P1 | Versionar migrações e fortalecer integridade | Média | T06 | Banco novo e existente atualizam por migrações reproduzíveis; proprietário/relacionamentos protegidos; dados legados tratados segundo decisão existente; validar restauração. |
+| T14 | M | P2 | Tirar operações de dados da UI e exibir sincronização | Média | T02, T10, T11 | Operações de dados fora da thread principal; estado observável, carregamento/erro, pendências e nova tentativa; preservar navegação e uso offline. Implementar em incrementos revisáveis. |
+| T15 | N | P1 | Excluir conta no backend | Alta | T11, T13 | Excluir dados associados, tokens e metadados; credenciais antigas não permitem acesso/recriação por fila antiga; exclusão isolada e transacional, testada. |
+| T16 | N | P1 | Excluir conta pelo Android | Média | T15 | Confirmação clara, tratamento de erro/reautenticação e limpeza correspondente; falha remota não informa sucesso; operações antigas não ressuscitam a conta/dados. |
+| T17 | N | P1 | Modelo persistente e CRUD de flashcards no backend | Média | T13 | Cartões com identidade, proprietário e assunto; criar/listar/editar/excluir persiste após reinício; validações e isolamento em todas as operações. |
+| T18 | N | P1 | Persistir e sincronizar flashcards no Android | Alta | T09, T17 | SQLite e fila suportam cartões; leitura/edição offline e reabertura; sincronização entre dispositivos, conflitos e exclusões com testes. |
+| T19 | N | P1 | Editor e revisão antes de salvar cartões gerados | Média | T18 | Revisar/editar/excluir/selecionar cartões; salvar somente os escolhidos; cancelar não persiste; estados vazio/erro/carregamento e avaliação atual preservados. |
+| T20 | N | P1 | Gerador real no backend com cotas | Alta | T12, T17 | Integração real avaliada com Gemini Free, prompt versionado e JSON validado; limites, timeout, repetição e cotas; chave protegida; cota esgotada não aciona opção paga; evidência de geração real. |
+| T21 | N | P1 | Ligar geração Android por assunto/texto | Média | T19, T20 | Entrada por assunto ou texto chega ao backend HTTPS; cartões reais revisáveis e persistentes; erros de rede/cota e nova tentativa tratados. |
+| T22 | M/N | P1 | Entrega de e-mail compatível com hospedagem gratuita | Média | Escolha de provedor gratuito | Reutilizar `AccountEmailSender`; cadastro/verificação/recuperação entregues realmente ao e-mail pessoal por HTTPS, sem bypass; testar falhas e limites. |
+| T23 | M | P1 | Deploy, HTTPS, segredos, saúde e backup | Média | T09, T12, T13, T22 | Backend e PostgreSQL remotos acessíveis sem PC; reinício/redeploy preservam dados; migrações, saúde e restauração verificadas; memória/cold start tratados e sem cobrança habilitada. |
+| T24 | M | P1 | Release Android e validação ponta a ponta | Média | T23; T16, T21 para o escopo completo | API HTTPS obrigatória, APK assinado/configurado e instalado; validar conta, trial, estudo, sync, exclusão e IA reais na nuvem; testes/lint/build e roteiro reproduzível. |
+
+T05 e T22 têm dependências independentes de parte da cadeia local, mas o trabalho
+continua sendo uma tarefa aprovada por vez. T14 pode ser repartida em subtarefas
+durante seu planejamento, sem transformá-la em reescrita geral.
+
+## Ajuste já aprovado fora da lista original
+
+**E01 — preservar dados ao fim do trial (C/M, P0).** Substituir limpeza automática
+por bloqueio e pausa, preservar todas as tabelas locais e permitir vínculo
+posterior. Critérios: expiração durante uso, ao abrir e por worker não apagam
+dados; sessão preserva progresso; conta autenticada não é pausada pelo vencimento;
+mensagem explica o bloqueio. Ver estado e validação pendente em PROGRESS.md.
+
+## Proposta de nuvem com custo zero — ainda não implantada
+
+- Render Free para Spring Boot; Neon Free para PostgreSQL; Gemini Free para IA.
+- Para testes apenas no próprio e-mail, avaliar Resend via HTTPS usando o domínio
+  de teste do serviço, sujeito à restrição de destinatário.
+- Sem PC ligado, mas com cold start e cotas; não prometer backend sempre pronto
+  ou geração ilimitada. Tratar esgotamento como indisponibilidade temporária.
+- Não usar banco gratuito temporário do Render como armazenamento permanente.
+- APK direto no aparelho para teste pessoal; não depender de publicação paga.
+- Contas, disponibilidade regional, elegibilidade, limites e regras precisam ser
+  verificados no momento da implantação. Não são contratações já aprovadas nem
+  garantias permanentes de gratuidade. Não habilitar billing/recarga automática.
+- Gemini Free pode usar conteúdo para melhorar produtos; verificar termos e
+  informar o usuário antes da integração real.
+
+Referências consultadas na discussão de 2026-11-15 (revalidar antes de usar):
+[Render Free](https://render.com/docs/free), [Neon](https://neon.com/pricing),
+[Gemini billing](https://ai.google.dev/gemini-api/docs/billing),
+[Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing),
+[Resend: restrição de destinatário](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain),
+[OpenAI: faturamento separado](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform),
+[Claude: API e plano de chat](https://support.claude.com/en/articles/9876003-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan).
+
+## Evolução futura de IA
+
+Configurar provedores por chave pessoal é requisito futuro, sem implementação
+ou ID T01–T24 concluído por antecipação. Antes de executar, planejar e aprovar
+uma tarefa própria para cadastro seguro da chave, seleção de provedor/modelo,
+armazenamento cifrado, revogação e limites. Login no chat não substitui chave de
+API. Créditos eventualmente incluídos em planos precisam de confirmação e não
+justificam gasto adicional. Importação manual de cartões gerados num chat gratuito
+foi apresentada como alternativa, não foi escolhida nem implementada.
+
+## Principais cuidados
+
+Preservar alterações existentes; migrar chaves sem perda; testar concorrência
+em PostgreSQL; impedir ressurreição após exclusão; preservar histórico/fila em
+falhas; respeitar isolamento por conta e cotas. Não substituir SQLite/JDBC ou
+outras tecnologias sem demonstrar benefício. O diagnóstico estático inicial
+identificou problemas; reproduzi-los na tarefa correspondente antes de corrigir.

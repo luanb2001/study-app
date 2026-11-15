@@ -2,6 +2,7 @@
 
 - **Status:** Implementado (limitações operacionais abaixo)
 - **Data:** 2026-10-12
+- **Atualização:** 2026-11-15 — preservar dados ao vencer o período sem conta.
 
 ## Contexto
 
@@ -22,10 +23,11 @@ sincronização por conta**:
 
 - Durante a fase inicial, o banco local do Android é a única fonte de dados. O
   app não envia registros nem o identificador do dispositivo ao backend.
-- A fase inicial termina 30 dias corridos após o primeiro uso. Antes do prazo,
-  criar uma conta ou entrar vincula todos os registros da partição local deste
-  aparelho à conta autenticada e inicia a sincronização. Depois do prazo, a
-  autenticação é obrigatória; dados que não foram vinculados são apagados.
+- A fase inicial termina 30 dias corridos após o primeiro uso. Criar uma conta ou
+  entrar, antes ou depois do prazo, vincula todos os registros da partição local
+  deste aparelho à conta autenticada e inicia a sincronização. Depois do prazo,
+  a autenticação é obrigatória para continuar. Dados ainda não vinculados são
+  preservados; o Pomodoro é pausado com o progresso salvo.
 - O identificador local é o Android ID (escopado a app/assinatura/usuário), com
   UUID aleatório como fallback. Não se solicita IMEI nem permissão de telefone;
   o identificador é usado somente para particionar dados localmente e não é
@@ -58,9 +60,11 @@ sincronização por conta**:
   preservando dados locais. Durante o trial, cada instalação usa sua partição;
   ao autenticar, os registros atuais são transferidos atomicamente para a conta
   e a fila é reconstruída a partir do estado local mais recente.
-- A limpeza local é agendada para o prazo com WorkManager e também executada
-  quando o app abre depois do vencimento. Ela remove estudos, agendamentos,
-  revisões, operações pendentes e a sessão Pomodoro ainda não vinculados.
+- A verificação de vencimento é agendada com WorkManager e também executada
+  quando o app abre ou permanece em uso depois do prazo. Ela bloqueia o uso sem
+  conta e pausa o Pomodoro sem apagar estudos, agendamentos, revisões, operações
+  pendentes, versões, conflitos ou a sessão ainda não vinculados. A autenticação
+  posterior permite recuperar o uso e vincular esses dados à conta.
 - Ao autenticar, a sessão Pomodoro em andamento também passa para a partição
   local da conta. Ela não é enviada ao backend nem sincronizada entre aparelhos:
   o cronômetro usa o relógio monotônico do dispositivo e representa estado
@@ -122,9 +126,11 @@ e privacidade antes de existir um caso de uso definido.
   O SQLite já é necessário para uso offline e serve como origem única durante
   esse período; o fluxo de vínculo transfere snapshots atuais, sem reproduzir
   no servidor todo o histórico de operações temporárias.
-- **Prazo de 30 dias e limpeza local:** aplica o limite solicitado sem manter
-  dados abandonados indefinidamente. A limpeza é local porque, antes da conta,
-  o servidor deliberadamente não conhece a instalação nem seus dados.
+- **Prazo de 30 dias com preservação local:** aplica o limite de uso sem conta
+  sem descartar o histórico de estudos. O bloqueio é local porque, antes da
+  conta, o servidor deliberadamente não conhece a instalação nem seus dados.
+  O vínculo permanece disponível depois do vencimento; a sessão Pomodoro é
+  pausada para impedir a continuação do cronômetro sem autenticação.
 - **Android ID em vez de IMEI:** IMEI é um identificador restrito e excessivo
   para um app de estudos. O ID escopado do Android não exige permissão de
   telefone e não precisa sair do aparelho; o UUID é fallback para ambientes em
@@ -146,11 +152,9 @@ e privacidade antes de existir um caso de uso definido.
 - **Access token curto e refresh token opaco rotativo:** reduz o tempo útil de
   um access token exposto; guardar somente o hash do refresh token no servidor
   permite revogação e impede reutilização do token anterior.
-- **SQLiteOpenHelper no Android e JDBC/H2 no backend:** preserva a stack já
-  presente no app e na API sem acrescentar uma camada ORM; SQLite oferece
-  transações locais e consultas por conta, e JDBC reutiliza as consultas
-  account-scoped existentes. A troca do H2 por banco de produção continua sendo
-  decisão operacional separada.
+- **SQLiteOpenHelper no Android e JDBC/PostgreSQL no backend:** mantém o banco
+  local do app e usa PostgreSQL como persistência compartilhada do backend, sem
+  acrescentar uma camada ORM; JDBC reutiliza as consultas por conta existentes.
 - **Códigos de verificação/recuperação de uso único:** são simples de digitar no
   app sem depender de links profundos, têm validade curta e são armazenados
   somente como hash para limitar o impacto de vazamento do banco.

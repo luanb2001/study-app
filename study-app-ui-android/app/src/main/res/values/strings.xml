@@ -25,6 +25,7 @@
     <string name="trial_account_title">Modo local gratuito</string>
     <string name="trial_days_remaining">Você tem %1$d dias restantes para criar uma conta e sincronizar seus registros.</string>
     <string name="trial_create_account">Criar conta e vincular meus registros</string>
+    <string name="trial_expired_preserved">Seu período gratuito terminou. Seus registros e sua sessão Pomodoro continuam salvos neste aparelho. Entre ou crie uma conta para continuar.</string>
     <string name="account_already_have_account">Já tenho uma conta</string>
     <string name="account_need_account">Criar uma conta nova</string>
     <string name="account_unexpected_response">O servidor retornou uma resposta inválida.</string>

@@ -1,20 +1,29 @@
 # Study App Backend
 
 API REST independente para o app Study App, implementada com **Java 25 LTS**,
-Spring Boot 3.5, JDBC e banco H2.
+Spring Boot 3.5, JDBC e PostgreSQL.
 
 ## Requisitos e execução
 
 - JDK 25
 - Maven 3.8+
+- Docker Compose (para iniciar o PostgreSQL local)
 
 ```bash
-cd backend
+docker compose up -d
+export JWT_SECRET="$(openssl rand -base64 32)"
 mvn spring-boot:run
 ```
 
 A API fica disponível em `http://localhost:8080`. No emulador Android, use
-`http://10.0.2.2:8080`. Execute os testes com `mvn test`.
+`http://10.0.2.2:8080`. Execute os testes com `mvn test`. O volume
+`studyapp-postgres` mantém os dados entre reinicializações; `docker compose down`
+para o banco sem apagar o volume.
+
+Execute os comandos acima dentro de `backend/`. O backend lê `DATABASE_URL`,
+`DATABASE_USERNAME` e `DATABASE_PASSWORD`; por padrão, conecta ao PostgreSQL
+local iniciado pelo Compose. O schema é criado automaticamente. Os testes
+continuam usando H2 em memória.
 
 ## Endpoints
 
@@ -60,9 +69,10 @@ Contas criadas antes da implantação deste fluxo ficam não verificadas até o
 usuário pedir um novo código e concluir a verificação.
 
 O segredo JWT é obrigatório. Gere um valor aleatório com pelo menos 32 bytes e
-configure-o em `JWT_SECRET` antes de iniciar o backend. O H2 é armazenado em
-`backend/data/`, ignorado pelo Git. Configure JDBC usando `DATABASE_URL`,
-`DATABASE_USERNAME` e `DATABASE_PASSWORD`.
+configure-o em `JWT_SECRET` antes de iniciar o backend. Configure a conexão JDBC
+usando `DATABASE_URL`, `DATABASE_USERNAME` e `DATABASE_PASSWORD`. O arquivo
+`compose.yaml` contém credenciais locais apenas para desenvolvimento; use
+credenciais fortes e um serviço PostgreSQL gerenciado em produção.
 
 Verificação de e-mail e recuperação usam códigos numéricos de seis dígitos,
 armazenados como hashes BCrypt, válidos por 15 minutos e limitados a cinco

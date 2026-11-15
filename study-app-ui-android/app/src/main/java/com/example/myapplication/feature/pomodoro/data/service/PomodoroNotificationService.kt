@@ -17,6 +17,7 @@ import android.os.Vibrator
 import android.os.ext.SdkExtensions
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.annotation.MainThread
 import com.example.myapplication.MainActivity
 import com.example.myapplication.R
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
@@ -309,6 +310,25 @@ class PomodoroNotificationService : Service() {
         fun reset(context: Context) {
             PomodoroSessionStore.clear(context)
             context.stopService(Intent(context, PomodoroNotificationService::class.java))
+        }
+
+        @MainThread
+        fun pauseAndStop(context: Context, ownerId: String) {
+            val session = PomodoroSessionStore.load(context, ownerId)
+
+            if (session?.isRunning == true) {
+                PomodoroSessionStore.save(
+                    context,
+                    session.copy(
+                        remainingSeconds = session.currentRemainingSeconds(),
+                        isRunning = false,
+                        deadlineElapsedRealtime = 0L
+                    ),
+                    ownerId
+                )
+            }
+
+            this.stop(context)
         }
 
         fun stop(context: Context) {

@@ -26,9 +26,9 @@ public class LegacyDataRepository {
                  AND tc.CONSTRAINT_SCHEMA = kcu.CONSTRAINT_SCHEMA
                  AND tc.CONSTRAINT_NAME = kcu.CONSTRAINT_NAME
                 WHERE tc.TABLE_SCHEMA = CURRENT_SCHEMA()
-                  AND tc.TABLE_NAME = 'REVIEW_SCHEDULES'
+                  AND LOWER(tc.TABLE_NAME) = 'review_schedules'
                   AND tc.CONSTRAINT_TYPE = 'UNIQUE'
-                  AND kcu.COLUMN_NAME = 'SUBJECT_KEY'
+                  AND LOWER(kcu.COLUMN_NAME) = 'subject_key'
                 """, (rs, row) -> rs.getString(1)).forEach(constraint -> {
             String safeName = constraint.replace("\"", "\"\"");
             this.jdbcTemplate.execute("ALTER TABLE review_schedules DROP CONSTRAINT \"" + safeName + "\"");

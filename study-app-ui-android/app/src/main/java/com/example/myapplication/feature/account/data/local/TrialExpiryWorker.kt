@@ -7,6 +7,8 @@ import androidx.work.WorkerParameters
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.data.service.PomodoroNotificationService
 import com.example.myapplication.feature.study.data.local.StudyDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class TrialExpiryWorker(
     context: Context,
@@ -34,8 +36,10 @@ class TrialExpiryWorker(
             return Result.success()
         }
 
-        studyDatabase.clearTrialData(installationId)
-        PomodoroNotificationService.reset(super.applicationContext)
+        withContext(Dispatchers.Main.immediate) {
+            PomodoroNotificationService.pauseAndStop(super.applicationContext, installationId)
+        }
+
         return Result.success()
     }
 
