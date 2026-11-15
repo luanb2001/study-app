@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
+import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 
@@ -14,6 +15,21 @@ class LocalStudyDataStore(
             ?: DeviceIdentityStore(context).installationId(),
     private val studyDatabase: StudyDatabase = StudyDatabase(context)
 ) {
+
+    fun recordStudy(entry: StudyEntry, review: ReviewSchedule) =
+        this.studyDatabase.recordStudyAndEnqueue(this.accountId, entry, review)
+
+    fun saveReview(review: ReviewSchedule) =
+        this.studyDatabase.saveReviewAndEnqueue(this.accountId, review)
+
+    fun scheduleStudy(study: ScheduledStudy) =
+        this.studyDatabase.scheduleStudyAndEnqueue(this.accountId, study)
+
+    fun deleteStudyWithReviews(studyId: String, reviewIds: List<String>) =
+        this.studyDatabase.deleteStudyAndEnqueue(this.accountId, studyId, reviewIds)
+
+    fun cancelScheduledStudy(studyId: String) =
+        this.studyDatabase.cancelScheduledStudyAndEnqueue(this.accountId, studyId)
 
     fun loadStudies(): List<StudyEntry> = this@LocalStudyDataStore.studyDatabase.loadStudies(this@LocalStudyDataStore.accountId)
 

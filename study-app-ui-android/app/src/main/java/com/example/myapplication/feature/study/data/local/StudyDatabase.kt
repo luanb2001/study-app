@@ -209,6 +209,66 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
+    fun recordStudyAndEnqueue(accountId: String, study: StudyEntry, review: ReviewSchedule) {
+        this.inTransaction {
+            val db = super.writableDatabase
+            this.upsertLocalEntity(db, "study_entries", accountId, study.id, this.studyValues(accountId, study))
+            this.upsertLocalEntity(db, "review_schedules", accountId, review.id, this.reviewValues(accountId, review))
+            this.enqueueStudyUpsert(accountId, study)
+            this.enqueueReviewUpsert(accountId, review)
+        }
+    }
+
+    fun saveReviewAndEnqueue(accountId: String, review: ReviewSchedule) {
+        this.inTransaction {
+            this.upsertLocalEntity(
+                super.writableDatabase, "review_schedules", accountId, review.id, this.reviewValues(accountId, review)
+            )
+            this.enqueueReviewUpsert(accountId, review)
+        }
+    }
+
+    fun scheduleStudyAndEnqueue(accountId: String, study: ScheduledStudy) {
+        this.inTransaction {
+            this.upsertLocalEntity(
+                super.writableDatabase, "scheduled_studies", accountId, study.id, this.scheduledValues(accountId, study)
+            )
+            this.enqueueScheduledStudyUpsert(accountId, study)
+        }
+    }
+
+    fun deleteStudyAndEnqueue(accountId: String, studyId: String, reviewIds: List<String>) {
+        this.inTransaction {
+            this.deleteStudy(accountId, studyId)
+            this.enqueueStudyDelete(accountId, studyId)
+            this.deleteReviews(accountId, reviewIds)
+
+            reviewIds.forEach { reviewId ->
+                this.enqueueReviewDelete(accountId, reviewId)
+            }
+
+        }
+    }
+
+    fun cancelScheduledStudyAndEnqueue(accountId: String, studyId: String) {
+        this.inTransaction {
+            this.deleteScheduledStudy(accountId, studyId)
+            this.enqueueScheduledStudyDelete(accountId, studyId)
+        }
+    }
+
+    private fun inTransaction(operation: () -> Unit) {
+        val db = super.writableDatabase
+        db.beginTransaction()
+
+        try {
+            operation()
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     fun enqueueStudyUpsert(accountId: String, study: StudyEntry) {
         enqueueChange(accountId, STUDY, study.id, UPSERT, study.toPayload())
     }

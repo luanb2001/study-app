@@ -2,6 +2,7 @@ package com.example.myapplication.feature.study.data.local
 
 import android.content.Context
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.snapshots.Snapshot
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.study.data.mock.Data
@@ -68,8 +69,6 @@ class LocalStudyRepository(
         all().filter { it.subject.equals(subject, ignoreCase = true) }
 
     override fun recordStudy(entry: StudyEntry, isReview: Boolean) {
-        this@LocalStudyRepository.studyEntries.add(0, entry)
-
         val scheduleIndex = this@LocalStudyRepository.reviewSchedules.indexOfFirst {
             it.subject.equals(entry.subject, ignoreCase = true)
         }
@@ -84,16 +83,8 @@ class LocalStudyRepository(
             stableReviewId(this@LocalStudyRepository.accountId, entry.subject)
         )
 
-        if (scheduleIndex == -1) {
-            this@LocalStudyRepository.reviewSchedules.add(nextSchedule)
-        } else {
-            this@LocalStudyRepository.reviewSchedules[scheduleIndex] = nextSchedule
-        }
-
-        this@LocalStudyRepository.studyDataStore.enqueueStudyUpsert(entry)
-        this@LocalStudyRepository.reviewScheduleStore.enqueueUpsert(nextSchedule)
-        this@LocalStudyRepository.studyDataStore.saveStudies(this@LocalStudyRepository.studyEntries)
-        this@LocalStudyRepository.reviewScheduleStore.save(this@LocalStudyRepository.reviewSchedules)
+        this.studyDataStore.recordStudy(entry, nextSchedule)
+        this.refreshFromDatabase()
         this.scheduleSynchronization()
     }
 
@@ -115,89 +106,61 @@ class LocalStudyRepository(
             intervalIndex = nextIntervalIndex,
             id = existingSchedule?.id ?: stableReviewId(this@LocalStudyRepository.accountId, subject)
         )
-        val scheduleIndex = this@LocalStudyRepository.reviewSchedules.indexOfFirst {
-            it.subject.equals(subject, ignoreCase = true)
-        }
-
-        if (scheduleIndex == -1) {
-            this@LocalStudyRepository.reviewSchedules.add(nextSchedule)
-        } else {
-            this@LocalStudyRepository.reviewSchedules[scheduleIndex] = nextSchedule
-        }
-
-        this@LocalStudyRepository.reviewScheduleStore.enqueueUpsert(nextSchedule)
-        this@LocalStudyRepository.reviewScheduleStore.save(this@LocalStudyRepository.reviewSchedules)
+        this.studyDataStore.saveReview(nextSchedule)
+        this.refreshFromDatabase()
         this.scheduleSynchronization()
         return nextSchedule
     }
 
     override fun schedule(study: ScheduledStudy) {
-        this@LocalStudyRepository.scheduledStudies.add(study)
-        this@LocalStudyRepository.studyDataStore.enqueueScheduledStudyUpsert(study)
-        this@LocalStudyRepository.studyDataStore.saveScheduledStudies(this@LocalStudyRepository.scheduledStudies)
+        this.studyDataStore.scheduleStudy(study)
+        this.refreshFromDatabase()
         this.scheduleSynchronization()
     }
 
     override fun rescheduleReview(review: ReviewSchedule, newDate: LocalDate) {
-        val scheduleIndex = this@LocalStudyRepository.reviewSchedules.indexOfFirst {
-            it.subject.equals(review.subject, ignoreCase = true)
-        }
-        val updatedSchedule = review.copy(dueDate = newDate)
-
-        if (scheduleIndex == -1) {
-            this@LocalStudyRepository.reviewSchedules.add(updatedSchedule)
-        } else {
-            this@LocalStudyRepository.reviewSchedules[scheduleIndex] = updatedSchedule
-        }
-
-        this@LocalStudyRepository.reviewScheduleStore.enqueueUpsert(updatedSchedule)
-        this@LocalStudyRepository.reviewScheduleStore.save(this@LocalStudyRepository.reviewSchedules)
+        this.studyDataStore.saveReview(review.copy(dueDate = newDate))
+        this.refreshFromDatabase()
         this.scheduleSynchronization()
     }
 
     override fun deleteStudy(study: StudyEntry) {
-        this@LocalStudyRepository.studyEntries.removeAll { it.id == study.id }
-        this@LocalStudyRepository.studyDataStore.enqueueStudyDelete(study.id)
-        this@LocalStudyRepository.studyDataStore.deleteStudy(study.id)
-        this@LocalStudyRepository.deletedStudyIds.add(study.id)
-        this@LocalStudyRepository.studyDataStore.saveDeletedStudyIds(this@LocalStudyRepository.deletedStudyIds)
-
-        if (all().none { it.subject.equals(study.subject, ignoreCase = true) }) {
-            val removedReviews = this@LocalStudyRepository.reviewSchedules.filter {
-                it.subject.equals(study.subject, ignoreCase = true)
-            }
-
-            if (removedReviews.isNotEmpty()) {
-                this@LocalStudyRepository.reviewSchedules.removeAll(removedReviews.toSet())
-                removedReviews.forEach { this@LocalStudyRepository.reviewScheduleStore.enqueueDelete(it.id) }
-                this@LocalStudyRepository.reviewScheduleStore.deleteReviews(removedReviews)
-            }
-
+        val remainingStudies = this.all().filterNot { it.id == study.id }
+        val removedReviews = if (remainingStudies.none { it.subject.equals(study.subject, ignoreCase = true) }) {
+            this.reviewSchedules.filter { it.subject.equals(study.subject, ignoreCase = true) }
+        } else {
+            emptyList()
         }
-
+        this.studyDataStore.deleteStudyWithReviews(study.id, removedReviews.map { it.id })
+        this.deletedStudyIds.add(study.id)
+        this.studyDataStore.saveDeletedStudyIds(this.deletedStudyIds)
+        this.refreshFromDatabase()
         this.scheduleSynchronization()
-
     }
 
     override fun cancelScheduledStudy(study: ScheduledStudy) {
         val removed = this@LocalStudyRepository.scheduledStudies.any { it.id == study.id }
 
         if (removed) {
-            this@LocalStudyRepository.studyDataStore.enqueueScheduledStudyDelete(study.id)
-            this@LocalStudyRepository.studyDataStore.deleteScheduledStudy(study.id)
-            this@LocalStudyRepository.scheduledStudies.removeAll { it.id == study.id }
+            this.studyDataStore.cancelScheduledStudy(study.id)
+            this.refreshFromDatabase()
             this.scheduleSynchronization()
         }
 
     }
 
     fun refreshFromDatabase() {
-        this@LocalStudyRepository.studyEntries.clear()
-        this@LocalStudyRepository.studyEntries.addAll(this@LocalStudyRepository.studyDataStore.loadStudies())
-        this@LocalStudyRepository.scheduledStudies.clear()
-        this@LocalStudyRepository.scheduledStudies.addAll(this@LocalStudyRepository.studyDataStore.loadScheduledStudies())
-        this@LocalStudyRepository.reviewSchedules.clear()
-        this@LocalStudyRepository.reviewSchedules.addAll(this@LocalStudyRepository.reviewScheduleStore.load())
+        val studies = this.studyDataStore.loadStudies()
+        val scheduled = this.studyDataStore.loadScheduledStudies()
+        val reviews = this.reviewScheduleStore.load()
+        Snapshot.withMutableSnapshot {
+            this.studyEntries.clear()
+            this.studyEntries.addAll(studies)
+            this.scheduledStudies.clear()
+            this.scheduledStudies.addAll(scheduled)
+            this.reviewSchedules.clear()
+            this.reviewSchedules.addAll(reviews)
+        }
     }
 
     private fun scheduleSynchronization() {

@@ -6,10 +6,10 @@ Atualizado em 2026-11-15 (America/Sao_Paulo).
 
 1. Ler [AGENTS.md](../AGENTS.md) e [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 2. Conferir status/diffs e inspecionar o código da tarefa pretendida.
-3. O usuário autorizou e foi implementada somente **T01** nesta conversa.
-   Não iniciar T02 ou outra tarefa sem nova aprovação.
-4. Próxima implementação recomendada: **T02 — atomicidade de entidade/revisão/fila**.
-   A execução instrumentada de E01 continua pendente; os testes de T01 não a substituem.
+3. **T01 e T02 concluídas**, cada uma com autorização separada do usuário.
+   Não iniciar T03 ou outra tarefa sem nova aprovação.
+4. Próxima implementação recomendada: **T03 — finalizar Pomodoro somente após salvar**.
+   E01 também foi validada e concluída; ver o registro de validação ao final.
 
 ## Situação geral e evidência
 
@@ -19,7 +19,7 @@ isso não comprova seu funcionamento completo em execução. Foram identificados
 problemas de persistência, SQL e sincronização que originaram T01–T24.
 
 **Na conversa inicial, nenhuma das 24 tarefas havia sido concluída.**
-Nesta etapa, T01 foi concluída com as evidências registradas abaixo. A implementação
+Nesta etapa, T01 e T02 foram concluídas com as evidências registradas abaixo. A implementação
 adicional aprovada anteriormente foi E01. O backend, banco remoto e IA real ainda não foram
 implantados nem validados nesta sessão. Flashcards continuam demonstrativos;
 separação dos dados de demonstração permanece em T04. A documentação antiga
@@ -60,7 +60,7 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 | ID | Estado | Observação |
 |---|---|---|
 | T01 | Concluída | Gravação por conta/ID corrigida; 5 testes instrumentados executados e aprovados. |
-| T02 | Pendente | Atomicidade de entidade/revisão/fila. |
+| T02 | Concluída | Entidade/revisão/fila transacionais; estado observável atualizado após commit; 12 testes instrumentados aprovados. |
 | T03 | Pendente | Salvar antes de limpar Pomodoro; E01 não resolve finalização. |
 | T04 | Pendente | Mocks e identidade estável. |
 | T05 | Pendente | SQL mensal e testes PostgreSQL. |
@@ -86,7 +86,7 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 
 ## E01 — preservação do trial
 
-**Estado: implementada — validação instrumentada pendente.**
+**Estado: concluída — validação instrumentada registrada em 2026-11-15 ao final deste documento.**
 
 **Autorização:** o usuário aprovou explicitamente preservar os dados após os
 30 dias em vez de apagá-los. Não foi aprovação para executar T01–T24 em sequência.
@@ -169,7 +169,10 @@ testes futuros passaram. Revalidar quando mudanças novas exigirem.
 - ADB não encontrou aparelhos; a pasta de AVDs estava vazia. Não foi executado
   `connectedDebugAndroidTest`; nenhum resultado instrumentado foi aprovado.
 
-### Pendências de E01
+### Pendências originais de E01 — resolvidas na validação posterior
+
+O trecho abaixo preserva o histórico da primeira entrega. Os três testes e os
+cenários de interface foram executados posteriormente; ver evidências ao final.
 
 Executar `TrialExpiryWorkerTest` em aparelho/emulador de teste adequado. Os três
 cenários criados são:
@@ -341,3 +344,222 @@ Evidências locais regeneráveis (não versionadas): XMLs em
 
 **Próxima recomendada:** T02, somente após aprovação do usuário. Não há pendência
 nos critérios de T01 cobertos acima; permanecem os riscos das tarefas seguintes.
+
+## T02 — atomicidade de entidade, revisão e fila
+
+**Data:** 2026-11-15 (America/Sao_Paulo). **Estado: concluída.**
+
+**Autorização:** pedido explícito para executar T02, consultar continuidade,
+confirmar dependências e seguir implementação, testes, revisão e documentação.
+T03 permanece sem autorização. T01 foi conferida no código e no progresso;
+o commit `89029da` já continha sua implementação ao iniciar T02. O diretório
+estava sem alterações no início desta tarefa.
+
+### Problema confirmado antes da correção
+
+`LocalStudyRepository` alterava listas observáveis antes de confirmar os dados,
+e chamava gravações de estudo/revisão/fila separadamente. Mesmo após T01,
+falhas podiam deixar eventos sem entidade, exclusões parciais ou memória
+diferente do banco.
+
+Foram criados e executados primeiro nove testes instrumentados com triggers
+SQLite `RAISE(ABORT, ...)`: **9 executados, 7 falharam por divergências esperadas
+no banco/fila/estado visível e 2 cenários de sucesso passaram**. A reprodução
+ocorreu no Android antes de alterar o código funcional. As falhas abrangeram
+registro, agendamento, reagendamento, revisão por flashcards, cancelamento e
+exclusão do último estudo com sua revisão.
+
+### Implementação e arquivos
+
+- `study-app-ui-android/app/src/main/java/com/example/myapplication/feature/study/data/local/StudyDatabase.kt`:
+  operações transacionais para registrar estudo com revisão e dois eventos,
+  salvar revisão e evento, agendar e enfileirar, cancelar e enfileirar, excluir
+  estudo/revisões e enfileirar suas exclusões. Um helper privado confirma apenas
+  quando todas as etapas passam; exceções desfazem a operação inteira. Mantidos
+  mapeamentos, IDs, filtros por conta e cálculo das versões-base existentes.
+- `study-app-ui-android/app/src/main/java/com/example/myapplication/feature/study/data/local/LocalStudyDataStore.kt`:
+  delegação das operações completas ao mesmo `StudyDatabase`, evitando transação
+  dividida entre helpers diferentes.
+- `study-app-ui-android/app/src/main/java/com/example/myapplication/feature/study/data/local/LocalStudyRepository.kt`:
+  cálculo sem mutação antecipada; persistência antes de recarregar o estado.
+  As três listas são lidas antes de alterar memória e publicadas juntas usando
+  `Snapshot.withMutableSnapshot`. A sincronização é agendada após a confirmação.
+  Ao excluir, a revisão continua sendo removida apenas com o último estudo,
+  preservando a regra existente de consideração dos mocks.
+- `study-app-ui-android/app/src/androidTest/java/com/example/myapplication/LocalStudyRepositoryAtomicityTest.kt`:
+  12 testes instrumentados; banco e preferências exclusivos com prefixo
+  `t02-test-`, operações do repositório na thread principal e falhas simuladas
+  somente no banco de teste. Comparação das sete tabelas e do estado consumido
+  pela interface antes/depois das falhas.
+- `docs/PROGRESS.md`: continuidade e evidências desta entrega.
+
+Não houve mudança de esquema, nova dependência, alteração do contrato
+`StudyRepository`, backend ou finalização do Pomodoro. O marcador legado em
+SharedPreferences usado para ocultar estudos de demonstração foi preservado e
+é escrito somente após o sucesso da operação SQLite; não é parte do protocolo
+de sincronização nem da transação SQLite. Separação dos mocks continua em T04.
+
+### Testes, comandos e resultados
+
+Diretório: `study-app-ui-android/`. JDK local:
+`/home/luan/.jdks/ms-25.0.4.1`. Imagem Android API 37 x86_64 já instalada,
+emulador temporário com KVM, sem conta/dados pessoais.
+
+Compilação antes da correção: `:app:assembleDebug :app:assembleDebugAndroidTest`
+e, após ajustar a captura de asserções na thread principal do teste,
+`:app:assembleDebugAndroidTest`, com as mesmas opções offline/JDK abaixo:
+**BUILD SUCCESSFUL**. Execução inicial via ADB da classe
+`com.example.myapplication.LocalStudyRepositoryAtomicityTest`: **9 testes, 7 falhas**,
+registradas como reprodução, não como validação aprovada.
+
+Verificação final:
+
+```bash
+JAVA_HOME=/home/luan/.jdks/ms-25.0.4.1 ./gradlew --offline --no-daemon --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+/home/luan/Android/Sdk/platform-tools/adb -e install -r app/build/outputs/apk/debug/app-debug.apk
+/home/luan/Android/Sdk/platform-tools/adb -e install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+/home/luan/Android/Sdk/platform-tools/adb -e shell am instrument -w -r -e class com.example.myapplication.LocalStudyRepositoryAtomicityTest,com.example.myapplication.StudyDatabasePersistenceTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+- Gradle: **BUILD SUCCESSFUL**, saída 0; APKs gerados e instalados com sucesso.
+- Unitários: **8 passaram**, sem falhas/erros/ignorados (3 de progresso, 4 de
+  revisão espaçada e 1 do template). Na execução final, a tarefa estava atualizada;
+  os XMLs correspondem à execução após a alteração funcional desta tarefa.
+- Instrumentação: **OK (17 tests)**, 12 de T02 e os 5 de T01, sem falhas ou
+  testes ignorados. São testes executados, não apenas compilados.
+- Lint final: **0 erros, 97 avisos e 2 sugestões**. O helper transacional mantém
+  o padrão existente; há uma sugestão adicional `UseKtx` para usar extensão de
+  transação, sem necessidade de alterar o padrão do restante do banco.
+- Revisão: filtros por conta/ID, rollback, versões-base, exclusões, chamadas do
+  repositório e escopo dos arquivos conferidos. `git diff --check` passou.
+
+Cenários T02 aprovados: dez cenários de falha nas escritas de entidade ou fila,
+incluindo rollback de estudo/revisão/eventos, atualização de registro existente,
+preservação de cursor e metadados de conflito, cancelamento e exclusão conjunta;
+dois cenários de sucesso conferem persistência/reabertura, estado observável,
+payload de revisão, sequência de versões-base, remoção da revisão apenas no
+último estudo e isolamento das exclusões por conta. A regressão T01 confirma
+gravações repetidas, ausência de duplicatas, identidade e reabertura.
+
+Evidências locais regeneráveis (não versionadas):
+`app/build/reports/t02/before-instrumentation.txt`,
+`app/build/reports/t02/instrumentation.txt`,
+`app/build/reports/t02/build.txt`, XMLs em
+`app/build/test-results/testDebugUnitTest/` e relatório
+`app/build/reports/lint-results-debug.html`.
+
+### Problemas, limites e continuidade
+
+- Primeira instalação no emulador foi tentada enquanto ele ainda iniciava;
+  aguardada a conclusão e repetida com sucesso.
+- Uma execução intermediária do lint foi interrompida após permanecer sem
+  avanço; inspeção da JVM mostrou processamento repetido na análise de comentários
+  Kotlin. Arquivos de teste haviam sido ajustados durante aquela execução;
+  a causa não foi estabelecida. A execução final, com fontes estabilizadas,
+  passou. A execução interrompida não foi contada como aprovação.
+- Instrumentação via ADB, reutilizando a alternativa da T01 para não depender do
+  componente UTP ausente no cache offline. Emulador de teste encerrado ao final.
+- Testado o estado observável consumido pelas telas; não foi executado roteiro
+  visual completo, sincronização remota ou testes de concorrência de backend.
+- E01 continua com sua validação instrumentada pendente; sua classe foi
+  compilada, mas não executada aqui. T14 continua responsável pela evolução de
+  operações assíncronas e apresentação de erros/sincronização na interface.
+- Finalizar Pomodoro ainda limpa a sessão antes de salvar e cancela o agendamento
+  em uma chamada separada: **T03 permanece pendente**, sem implementação nesta
+  entrega. Mocks e identidade entre dispositivos permanecem em T04.
+
+**Próxima recomendada:** T03, somente após aprovação do usuário.
+
+## E01 — validação instrumentada da preservação do trial
+
+**Data:** 2026-11-15 (America/Sao_Paulo). **Estado: concluída.**
+
+**Autorização:** pedido explícito “valide a e01”. Escopo: executar a validação
+pendente, complementar a cobertura dos critérios e atualizar documentação.
+T03 não foi iniciada. As alterações de T02 já presentes foram preservadas.
+Nenhum código funcional ou dependência foi alterado nesta validação.
+
+### Execução e cobertura
+
+Emulador temporário Android API 37 x86_64, KVM, sem conta ou registros pessoais.
+Reutilizada a imagem já instalada; concedida a permissão de notificações somente
+nessa instalação de teste para validar o serviço sem diálogo de permissão.
+
+- `TrialExpiryWorkerTest`: **OK (3 tests)**, três aprovações, nenhuma falha ou
+  teste ignorado. Comparação das sete tabelas antes/depois do vencimento;
+  pausa com minutos/sessões e origem preservados; vínculo local dos dados/fila
+  e sessão pausada a uma conta; sessão local autenticada não é pausada.
+- Novo `study-app-ui-android/app/src/androidTest/java/com/example/myapplication/TrialExpiryUiTest.kt`:
+  **OK (2 tests)**, duas aprovações, nenhuma falha ou teste ignorado.
+  Abre a `MainActivity` real via `ActivityScenario` e verifica o conteúdo de
+  acessibilidade da tela. Usa pré-condições para não interferir em conta,
+  Pomodoro ou registros existentes e restaura as preferências alteradas.
+  - Abertura já vencida: mensagem de preservação exibida, opção de continuar sem
+    conta ausente, dados/fila preservados e sessão pausada com progresso salvo.
+  - Vencimento durante uso: prazo reduzido a dez segundos para o teste, serviço
+    Pomodoro iniciado e observado ativo, transição para a tela de conta,
+    preservação dos registros/progresso e encerramento efetivo do serviço.
+
+O snapshot do worker cobre estudos, agendamentos, revisões, fila, versões,
+cursor e conflitos com dados de teste. Os testes de interface comparam as mesmas
+sete tabelas da partição local, com estudos, agendamentos, revisão e fila
+preenchidos. Nenhum teste foi considerado aprovado por simples compilação.
+
+### Comandos e resultados
+
+Diretório: `study-app-ui-android/`; JDK local:
+`/home/luan/.jdks/ms-25.0.4.1`.
+
+```bash
+JAVA_HOME=/home/luan/.jdks/ms-25.0.4.1 ./gradlew --offline --no-daemon --no-configuration-cache :app:assembleDebug :app:assembleDebugAndroidTest
+/home/luan/Android/Sdk/platform-tools/adb -e install -r app/build/outputs/apk/debug/app-debug.apk
+/home/luan/Android/Sdk/platform-tools/adb -e install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+/home/luan/Android/Sdk/platform-tools/adb -e shell am instrument -w -r -e class com.example.myapplication.TrialExpiryWorkerTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+**BUILD SUCCESSFUL**, saída 0, instalação com sucesso, instrumentação:
+**OK (3 tests)**. Depois de adicionar/ajustar apenas os testes de interface:
+
+```bash
+JAVA_HOME=/home/luan/.jdks/ms-25.0.4.1 ./gradlew --offline --no-daemon --no-configuration-cache :app:assembleDebugAndroidTest :app:lintDebug
+/home/luan/Android/Sdk/platform-tools/adb -e shell pm grant com.example.myapplication android.permission.POST_NOTIFICATIONS
+/home/luan/Android/Sdk/platform-tools/adb -e install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+/home/luan/Android/Sdk/platform-tools/adb -e shell am instrument -w -r -e class com.example.myapplication.TrialExpiryUiTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+**BUILD SUCCESSFUL**, saída 0, instalação com sucesso, instrumentação:
+**OK (2 tests)**. Lint final: **0 erros, 97 avisos e 2 sugestões**.
+Revisados os testes e o escopo dos diffs; `git diff --check` passou. Os testes
+unitários e as suítes de T01/T02 não foram repetidos: nenhum código funcional
+foi alterado e suas últimas evidências permanecem nos registros respectivos.
+
+### Problemas encontrados e solução
+
+- A primeira compilação do novo teste apontou um import incorreto de
+  `assertDoesNotExist`, corrigido na preparação dos testes.
+- Uma tentativa com a infraestrutura Compose/Espresso falhou antes de executar
+  os cenários: `NoSuchMethodException: android.hardware.input.InputManager.getInstance`.
+  O Espresso 3.5.1 existente é incompatível com esse caminho no Android API 37.
+  Substituída a preparação do novo teste por `ActivityScenario` e inspeção da
+  acessibilidade com `UiAutomation`, sem mudar dependências ou código do app.
+  As duas falhas dessa tentativa não são defeitos reproduzidos da E01 e não
+  foram contadas como aprovação. A versão final executou os dois cenários.
+- Evidências locais regeneráveis, não versionadas:
+  `app/build/reports/e01/worker.txt`, `app/build/reports/e01/ui.txt`,
+  `app/build/reports/e01/build.txt` e relatório lint em
+  `app/build/reports/lint-results-debug.html`.
+
+### Limites e continuidade
+
+Os critérios locais da E01 foram validados. A conta autenticada do teste do
+worker usa uma sessão de teste cifrada, e o vínculo posterior foi verificado
+localmente pelos componentes usados no aplicativo. Não houve login real,
+envio de credenciais de teste ao backend nem sincronização com a nuvem;
+essas integrações continuam com a validação própria das tarefas posteriores.
+O emulador temporário foi encerrado ao final.
+
+Arquivos desta validação: novo `TrialExpiryUiTest.kt`, `docs/PROGRESS.md` e
+ajuste pontual em `docs/IMPLEMENTATION_PLAN.md` para não descrever a validação
+de E01 como ainda pendente. Histórico das limitações anteriores preservado.
+
+**Próxima tarefa recomendada:** T03, somente após aprovação do usuário.

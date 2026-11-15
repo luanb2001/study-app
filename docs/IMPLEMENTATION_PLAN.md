@@ -84,7 +84,7 @@ durante seu planejamento, sem transformá-la em reescrita geral.
 por bloqueio e pausa, preservar todas as tabelas locais e permitir vínculo
 posterior. Critérios: expiração durante uso, ao abrir e por worker não apagam
 dados; sessão preserva progresso; conta autenticada não é pausada pelo vencimento;
-mensagem explica o bloqueio. Ver estado e validação pendente em PROGRESS.md.
+mensagem explica o bloqueio. Ver estado e evidências em PROGRESS.md.
 
 ## Proposta de nuvem com custo zero — ainda não implantada
 
