@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
@@ -134,6 +135,42 @@ class LocalStudyRepositoryAtomicityTest {
         this.failWrite("pending_changes", "INSERT", "NEW.entity_type = 'REVIEW'")
         this.assertFailedOperationPreservesState {
             this.localStudyRepository.recordStudy(this.study.copy(description = "Atualizado"), isReview = true)
+        }
+    }
+
+    @Test
+    fun studyAndReviewBecomeObservableOnlyAfterTheirQueueEventsAreCommitted() = this.onMain {
+        val repositoryState = mutableSetOf<Any>()
+        Snapshot.observe(readObserver = { repositoryState.add(it) }, writeObserver = null) {
+            this.visibleState()
+        }
+        Snapshot.sendApplyNotifications()
+
+        val transactionsAtPublication = mutableListOf<Boolean>()
+        val queueSizesAtPublication = mutableListOf<Int>()
+        val observer = Snapshot.registerApplyObserver { changes, _ ->
+
+            if (changes.any { it in repositoryState }) {
+                transactionsAtPublication.add(this.studyDatabase.readableDatabase.inTransaction())
+                queueSizesAtPublication.add(this.studyDatabase.pendingChanges(this.accountId, 100).size)
+                this.assertVisibleStateMatchesDatabase()
+            }
+
+        }
+
+        try {
+            this.failWrite("pending_changes", "INSERT", "NEW.entity_type = 'REVIEW'")
+            assertThrows(SQLiteConstraintException::class.java) { this.localStudyRepository.recordStudy(this.study) }
+            Snapshot.sendApplyNotifications()
+            assertEquals(emptyList<Boolean>(), transactionsAtPublication)
+            this.studyDatabase.writableDatabase.execSQL("DROP TRIGGER test_failure")
+
+            this.localStudyRepository.recordStudy(this.study)
+            Snapshot.sendApplyNotifications()
+            assertEquals(listOf(false), transactionsAtPublication)
+            assertEquals(listOf(2), queueSizesAtPublication)
+        } finally {
+            observer.dispose()
         }
     }
 

@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-11-15 (America/Sao_Paulo).
+Atualizado em 2026-11-29 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -59,8 +59,8 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 
 | ID | Estado | Observação |
 |---|---|---|
-| T01 | Concluída | Gravação por conta/ID corrigida; 5 testes instrumentados executados e aprovados. |
-| T02 | Concluída | Entidade/revisão/fila transacionais; estado observável atualizado após commit; 12 testes instrumentados aprovados. |
+| T01 | Concluída | Gravação por conta/ID corrigida e revalidada em 2026-11-29 com 5 testes SQLite e 1 teste de interface offline aprovados. |
+| T02 | Concluída | Revalidada em 2026-11-29 com 13 testes instrumentados. Entidade, revisão e fila são transacionais, com publicação do estado após o commit. |
 | T03 | Pendente | Salvar antes de limpar Pomodoro; E01 não resolve finalização. |
 | T04 | Pendente | Mocks e identidade estável. |
 | T05 | Pendente | SQL mensal e testes PostgreSQL. |
@@ -563,3 +563,187 @@ ajuste pontual em `docs/IMPLEMENTATION_PLAN.md` para não descrever a validaçã
 de E01 como ainda pendente. Histórico das limitações anteriores preservado.
 
 **Próxima tarefa recomendada:** T03, somente após aprovação do usuário.
+
+## 2026-11-28 — proposta incremental de regressão ponta a ponta
+
+O usuário autorizou a análise e solicitou aprovação separada antes de implementar.
+T01, T02 e E01 continuam concluídas. A primeira automação proposta usa o fluxo já
+entregue por T01/T02 e antecipa parte do roteiro de T24. T03 continua sendo a
+próxima correção funcional recomendada.
+
+**Base conferida.** Leitura dos fluxos de navegação, registro, Pomodoro, vínculo
+e sincronização, dos testes Android e de `StudyApiIntegrationTest`. Há oito
+unitários Android (um de exemplo), cinco instrumentados de persistência, doze
+de atomicidade, três de worker e dois de UI para o trial, além do instrumentado
+de exemplo. As aprovações anteriores constam acima. Os onze testes do backend
+usam MockMvc, H2 e remetente simulado. Faltam percursos que atravessem as telas
+de estudo e a reabertura, e que liguem Android, HTTP e PostgreSQL. O Android usa
+`Data.ENABLED = true` e `MockFlashcardGenerator`. O endpoint de geração também
+devolve cartões de demonstração.
+
+| Incremento e IDs | Pré-requisito e ambiente isolado | Comportamento esperado e critério de aprovação |
+|---|---|---|
+| Registro manual offline (T01, T02 → T24) | APK debug e instrumentação em emulador descartável, sem rede ou conta, trial válido, assunto exclusivo. Reutilizar MainActivity, ActivityScenario e acessibilidade. | Pular onboarding, registrar pela tela um estudo na data D com resumo, 25 minutos e 1 sessão. Fechar a Activity e abri-la de novo. Histórico com exatamente um estudo e campos corretos, calendário com uma revisão em D+1, SQLite da instalação com os mesmos IDs antes/depois e exatamente dois eventos do cenário, um UPSERT por entidade. |
+| Finalização do Pomodoro (T03, após T02) | Mesmo ambiente, agendamento sintético e sessão concluída retomável. Injetar falha somente no SQLite de teste, conforme precedente de T02. | Acionar Finalizar, falhar ao persistir e reabrir. Progresso e origem recuperáveis, agendamento preservado e nenhuma escrita parcial. Remover a falha e repetir. Um estudo, uma revisão, uma exclusão do agendamento e respectivos eventos, mesmo ao tentar finalizar novamente. Investigar também falha na exclusão do agendamento. |
+| Banco real e contrato (T05–T07, T13) | Backend local, PostgreSQL 17 com porta, banco e volume exclusivos. Massa com dois proprietários, virada do ano e legado sintético. Tratar cada caso junto ao seu ID. | Conferir total do mês com datas dos dois lados da virada, igualdade de resultados entre REST e sync para o mesmo assunto, e aceitação do agendamento criado offline que chega atrasado. Em T13, migrar e restaurar em banco novo e conferir proprietários, contagens e política documentada dos órfãos. |
+| Trial → conta → segundo aparelho (E01, T04, T07, T11, T22, T24) | Dois emuladores limpos, backend local na porta de debug, banco exclusivo e caixa SMTP local de captura. Usar código entregue e autenticação pelo app. | Estudo criado no trial permanece no bloqueio e sincroniza após autenticar. A segunda instalação da mesma conta recebe estudo e revisão uma vez. O Pomodoro pausado permanece no aparelho de origem. Outra conta não recebe esses registros. |
+| Sincronização sob falhas (T08–T10, T14) | Ambiente anterior, mesma conta nos dois clientes, rede controlável, dados para mais de uma página. Em T09 acrescentar transações concorrentes coordenadas no PostgreSQL. | Reenviar após perda da resposta, resolver 409 pela tela em cada direção e propagar exclusão. Aprovar com IDs/versões convergentes, exclusão preservada, cursor sem saltar eventos e fila drenada. Item inválido deve ser identificável e resolvido explicitamente para liberar as pendências válidas. |
+| Sessão e exclusão (T11–T12, T15–T16) | Contas A/B descartáveis, renovação atrasada de forma controlada, backend e SMTP locais. Habilitar o caso de exclusão após T15/T16. | Trocar conta/sair durante renovação mantém o proprietário correto; recuperação revoga a sessão anterior e limites permitem nova tentativa após o prazo. Falha de exclusão fica visível; após confirmação bem-sucedida, token e fila antigos não restauram A. B conserva seus dados. |
+| Flashcards (T17–T21) | CRUD e sincronização entregues nos IDs correspondentes, duas instalações, respostas controladas do gerador no backend de teste. | Gerar por assunto/texto, editar, selecionar, cancelar e rever offline. Só os selecionados persistem e reaparecem no outro aparelho. Resposta inválida, timeout e cota esgotada têm tratamento visível, sem gravação parcial nem fallback pago. |
+| Release pessoal (T20–T24) | Aprovação de publicação própria, APK assinado, API HTTPS, banco, caixa de e-mail e conteúdo de teste isolados. Verificar elegibilidade e condições de custo zero antes de ativar serviços. | Com o PC desligado, verificar e-mail, autenticar, sincronizar, gerar cartões reais e reabrir após reinício remoto. Validar restauração em base separada e exclusão com conta descartável. Cota esgotada interrompe a operação com mensagem clara e custo de R$ 0. |
+
+Executar o primeiro cenário nas mudanças de registro, navegação e persistência;
+adicionar os demais quando a respectiva entrega oferecer o comportamento
+testável. Registrar versão, ambiente, casos executados, falhas ou casos
+ignorados. Emulador dedicado por execução, esperas por condições observáveis
+com prazo e identificadores por cenário permitem repetir a suíte sem dados
+pessoais. Reservar chamadas reais a serviços para a validação de release.
+
+**Evidência desta análise.** Inspeção com `rg`, leitura dos arquivos, `git status
+--short` e `git diff`. Único arquivo editado nesta análise: `docs/PROGRESS.md`.
+Nenhum build ou teste executado. A alteração anterior em
+`study-app-ui-android/.idea/workspace.xml` foi preservada. Pendente de aprovação:
+automatizar somente o primeiro cenário.
+
+## 2026-11-29 — registro manual offline ponta a ponta (T01, T02 → T24)
+
+**Autorização e escopo.** O usuário aprovou a implementação do primeiro cenário
+da proposta de regressão. O novo teste instrumentado é
+`study-app-ui-android/app/src/androidTest/java/com/example/myapplication/ManualStudyOfflineE2eTest.kt`.
+
+O teste abre a `MainActivity` com trial novo, pula o onboarding pela interface e
+registra um assunto exclusivo com resumo, 25 minutos e uma sessão na data
+preenchida pelo formulário. Fecha a Activity e abre outra com `ActivityScenario`.
+Confere o registro no histórico e a revisão no dia seguinte no calendário.
+Antes e depois da reabertura, lê o SQLite da instalação e valida um estudo,
+uma revisão e dois eventos pendentes `UPSERT`, com IDs, conteúdo e versão-base
+preservados.
+
+### Reprodução
+
+No diretório `study-app-ui-android/`, use JDK 25 e um emulador descartável
+desbloqueado. Substitua `emulator-5570` pelo serial correspondente. Use uma
+instalação nova a cada execução, pois o cenário passa pelo primeiro acesso e
+grava um estudo. A instalação com `-g` concede a permissão de notificações
+para o diálogo do sistema ficar fora do percurso de registro.
+
+```bash
+./gradlew --no-configuration-cache :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+adb -s emulator-5570 shell cmd connectivity airplane-mode enable
+adb -s emulator-5570 shell svc wifi disable
+adb -s emulator-5570 shell svc data disable
+adb -s emulator-5570 install -g app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5570 install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s emulator-5570 shell am instrument -w -r -e class com.example.myapplication.ManualStudyOfflineE2eTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+### Validação e continuidade
+
+- Ambiente usado: emulador temporário Android API 37 x86_64, JDK 25.0.2,
+  modo avião, Wi-Fi e dados móveis desativados e ausência de rede ativa
+  confirmada durante o cenário.
+- Gradle: APKs e lint concluídos com sucesso. A versão final do teste foi
+  recompilada com `--offline` depois de carregar as dependências existentes
+  que faltavam no cache. Lint final com 0 erros, 99 avisos e 2 sugestões.
+- Instrumentação: três execuções finais em instalações limpas, cada uma com
+  **OK (1 test)**, sem falhas ou testes ignorados. A terceira usou o relógio
+  do emulador ajustado para 30/11/2026 via `adb shell cmd alarm set-time`
+  para conferir a revisão no mês seguinte. O emulador temporário foi encerrado.
+  `git diff --check` passou.
+- Nas tentativas iniciais, a aba Histórico já estava selecionada ao abrir o
+  assunto. O teste passou a verificar o conteúdo da aba, aguardar a ação
+  de exclusão do registro aparecer e atualizar a leitura da árvore de
+  acessibilidade para acompanhar a troca de dia no calendário.
+- Evidências locais em `app/build/reports/manual-study-e2e/`
+  (`build.txt`, `final-build.txt`, `lint.txt`, `instrumentation.txt` e
+  `repeat-instrumentation.txt` e `month-end-instrumentation.txt`).
+
+**Estado:** primeiro cenário concluído. A cobertura é do fluxo Android
+e da persistência local. T24 permanece pendente para a validação do release
+com a API publicada. A próxima correção recomendada é T03, mediante aprovação.
+
+## 2026-11-29 — revalidação da T01
+
+O usuário autorizou repetir a validação da persistência SQLite e documentar
+qualquer regressão reproduzida. Foi usado o checkout em `bb00096`, com as
+alterações locais preexistentes preservadas, em uma instalação descartável
+no emulador Android API 37 x86_64, em modo avião, com Wi-Fi e dados móveis
+desativados. Somente este documento foi editado na revalidação.
+
+### Comandos e resultados
+
+No diretório `study-app-ui-android/`, com `adb` no PATH e o serial do emulador
+descartável no lugar de `emulator-5570`:
+
+```bash
+JAVA_HOME=/home/luan/.jdks/openjdk-25.0.2 ./gradlew --offline --no-configuration-cache :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s emulator-5570 install -g app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5570 install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s emulator-5570 shell am instrument -w -r -e class com.example.myapplication.StudyDatabasePersistenceTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5570 shell am instrument -w -r -e class com.example.myapplication.ManualStudyOfflineE2eTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+- Gradle retornou `BUILD SUCCESSFUL` com as tarefas de montagem atualizadas.
+- `StudyDatabasePersistenceTest` retornou **OK (5 tests)**. Em estudos,
+  agendamentos e revisões, o mesmo ID pôde ser gravado novamente e atualizado.
+  Após fechar e reabrir o banco, cada conta manteve os IDs e valores esperados.
+  A partição principal tinha exatamente dois registros de cada entidade, e a
+  outra conta manteve o registro com o mesmo ID. Listas parciais e vazias
+  preservaram os registros omitidos. Também passaram as verificações de
+  rollback por conflito de identidade da revisão, preservação do `rowid` do
+  estudo e da fila, e persistência de uma exclusão explícita.
+- `ManualStudyOfflineE2eTest` retornou **OK (1 test)**. Após reabrir a tela do
+  app, o histórico e o calendário mostraram respectivamente o estudo e a
+  revisão do dia seguinte. O SQLite conservou um registro de cada entidade
+  com os mesmos IDs e dois eventos de gravação pendentes.
+- As duas execuções terminaram sem falhas ou testes ignorados. Os logs ficaram
+  em `app/build/reports/t01-revalidation/` (`build.txt`, `instrumentation.txt`
+  e `manual-study-instrumentation.txt`). O emulador foi encerrado após os testes.
+  `git diff --check` passou.
+
+**Estado:** T01 continua concluída. Nenhuma regressão foi observada nos
+cenários executados. A reabertura de agendamentos foi verificada no SQLite.
+A cobertura de interface foi a de registro manual e revisão offline. A próxima
+correção recomendada segue sendo T03, mediante aprovação.
+
+## 2026-11-29 — revalidação da T02
+
+O usuário autorizou reexecutar os cenários de falha e sucesso e confirmar a
+ordem entre o commit no SQLite e a atualização do estado consumido pelas telas.
+A validação partiu de `bb00096` e preservou as alterações locais existentes.
+Foi acrescentado um teste em `LocalStudyRepositoryAtomicityTest.kt` para
+observar a publicação do estado pelo Compose. O código de produção foi
+conferido e permaneceu intacto.
+
+### Comandos e resultados
+
+Executados em `study-app-ui-android/` com JDK 25.0.2 e emulador descartável
+Android API 37 x86_64, em modo avião, com Wi-Fi e dados móveis desativados.
+Para repetir, use o serial do emulador descartável no lugar de `emulator-5570`.
+
+```bash
+JAVA_HOME=/home/luan/.jdks/openjdk-25.0.2 ./gradlew --offline --no-configuration-cache :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s emulator-5570 install app/build/outputs/apk/debug/app-debug.apk
+adb -s emulator-5570 install app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s emulator-5570 shell am instrument -w -r -e class com.example.myapplication.LocalStudyRepositoryAtomicityTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+- Gradle retornou `BUILD SUCCESSFUL`. A instrumentação retornou
+  **OK (13 tests)**, sem falhas ou testes ignorados.
+- Os dez cenários de falha reproduziram erros controlados de escrita no banco
+  de teste. As sete tabelas e o estado observado ficaram iguais aos de antes
+  da operação. Quando falhou a gravação do evento da revisão, o SQLite
+  reverteu também o estudo, a revisão e o evento do estudo gravados antes.
+- Os cenários de sucesso confirmaram estudos, agendamentos, revisões e seus
+  eventos após reabrir o banco. As exclusões preservaram os dados da outra conta.
+- No novo teste, abortar o evento da revisão não gerou publicação de estado.
+  Ao retirar a falha e repetir o registro, o Compose recebeu uma atualização
+  com estudo e revisão juntos. No momento da publicação, a transação SQLite
+  estava encerrada, os dois eventos estavam na fila e o estado lido pelo
+  Compose correspondia aos registros persistidos.
+- Os logs ficaram em `app/build/reports/t02-revalidation/` (`build.txt` e
+  `instrumentation.txt`). O emulador foi encerrado. `git diff --check` passou.
+
+**Estado:** T02 continua concluída. Nenhuma regressão foi observada. A revalidação
+cobriu o estado que alimenta as telas e a fila SQLite local. A próxima correção
+recomendada segue sendo T03, mediante aprovação.
