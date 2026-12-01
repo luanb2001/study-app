@@ -1,12 +1,27 @@
 package com.example.myapplication.feature.pomodoro.data.local
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 object PomodoroSessionStore {
+    private val completionMutex = Mutex()
+
     private const val PREFERENCES_NAME = "pomodoro_session"
     private const val KEY_SUBJECT = "subject"
     private const val KEY_STUDY_MINUTES = "study_minutes"
@@ -21,41 +36,98 @@ object PomodoroSessionStore {
     private const val KEY_COMPLETED_SESSIONS = "completed_sessions"
     private const val KEY_IS_REVIEW = "is_review"
     private const val KEY_SCHEDULED_STUDY_ID = "scheduled_study_id"
+    private const val KEY_STUDY_ENTRY_ID = "study_entry_id"
 
-    fun load(context: Context): PomodoroSessionState? = load(context, this.ownerId(context))
+    fun observe(context: Context, ownerId: String): Flow<PomodoroSessionState?> = callbackFlow {
+        val preferences = this@PomodoroSessionStore.preferences(context)
+        val ownerPrefix = "$ownerId."
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+
+            if (key == null || key.startsWith(ownerPrefix)) trySend(Unit)
+
+        }
+
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        trySend(Unit)
+        awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate().map { this.load(context, ownerId) }.distinctUntilChanged().flowOn(Dispatchers.IO)
+
+    fun load(context: Context): PomodoroSessionState? = this.load(context, this.ownerId(context))
 
     fun load(context: Context, ownerId: String): PomodoroSessionState? {
         this.migrateLegacySession(context)
-        val preferences = this.preferences(context)
+        val values = this.preferences(context).all
         val key = { name: String -> this.scopedKey(ownerId, name) }
-        val subject = preferences.getString(key(KEY_SUBJECT), null) ?: return null
-        val phaseName = preferences.getString(key(KEY_PHASE), null) ?: return null
+        val subject = values[key(KEY_SUBJECT)] as String? ?: return null
+        val phaseName = values[key(KEY_PHASE)] as String? ?: return null
         val phase = PomodoroPhase.entries.firstOrNull { it.name == phaseName } ?: return null
         return PomodoroSessionState(
             subject = subject,
-            studyMinutes = preferences.getInt(key(KEY_STUDY_MINUTES), 25),
-            breakMinutes = preferences.getInt(key(KEY_BREAK_MINUTES), 5),
-            sessionCount = preferences.getInt(key(KEY_SESSION_COUNT), 4),
-            currentSession = preferences.getInt(key(KEY_CURRENT_SESSION), 1),
+            studyMinutes = values[key(KEY_STUDY_MINUTES)] as Int? ?: 25,
+            breakMinutes = values[key(KEY_BREAK_MINUTES)] as Int? ?: 5,
+            sessionCount = values[key(KEY_SESSION_COUNT)] as Int? ?: 4,
+            currentSession = values[key(KEY_CURRENT_SESSION)] as Int? ?: 1,
             phase = phase,
-            remainingSeconds = preferences.getInt(key(KEY_REMAINING_SECONDS), 0),
-            isRunning = preferences.getBoolean(key(KEY_IS_RUNNING), false),
-            deadlineElapsedRealtime = preferences.getLong(key(KEY_DEADLINE), 0L),
-            completedStudyMinutes = preferences.getInt(key(KEY_COMPLETED_MINUTES), 0),
-            completedSessionCount = preferences.getInt(key(KEY_COMPLETED_SESSIONS), 0),
-            isReview = preferences.getBoolean(key(KEY_IS_REVIEW), false),
-            scheduledStudyId = preferences.getString(key(KEY_SCHEDULED_STUDY_ID), "").orEmpty()
+            remainingSeconds = values[key(KEY_REMAINING_SECONDS)] as Int? ?: 0,
+            isRunning = values[key(KEY_IS_RUNNING)] as Boolean? ?: false,
+            deadlineElapsedRealtime = values[key(KEY_DEADLINE)] as Long? ?: 0L,
+            completedStudyMinutes = values[key(KEY_COMPLETED_MINUTES)] as Int? ?: 0,
+            completedSessionCount = values[key(KEY_COMPLETED_SESSIONS)] as Int? ?: 0,
+            isReview = values[key(KEY_IS_REVIEW)] as Boolean? ?: false,
+            scheduledStudyId = (values[key(KEY_SCHEDULED_STUDY_ID)] as String?).orEmpty(),
+            studyEntryId = (values[key(KEY_STUDY_ENTRY_ID)] as String?).orEmpty()
         ).snapshot()
     }
 
     fun save(context: Context, state: PomodoroSessionState) =
-        save(context, state, this.ownerId(context))
+        this.save(context, state, this.ownerId(context))
 
     fun save(context: Context, state: PomodoroSessionState, ownerId: String) {
+        this.editSession(context, state, ownerId).apply()
+    }
+
+    suspend fun complete(
+        context: Context,
+        ownerId: String,
+        expected: PomodoroSessionState,
+        record: suspend (PomodoroSessionState) -> Boolean
+    ): Boolean = withContext(Dispatchers.IO) {
+        this@PomodoroSessionStore.completionMutex.withLock {
+            val current = this@PomodoroSessionStore.load(context, ownerId) ?: return@withLock false
+
+            if (current.phase != PomodoroPhase.COMPLETED ||
+                current.copy(studyEntryId = expected.studyEntryId) != expected ||
+                (expected.studyEntryId.isNotEmpty() && current.studyEntryId != expected.studyEntryId)
+            ) {
+                return@withLock false
+            }
+
+            val pending = current.copy(studyEntryId = current.studyEntryId.ifEmpty { UUID.randomUUID().toString() })
+
+            // Persist the identity even for timers restored from versions without a study ID.
+            if (!this@PomodoroSessionStore.editSession(context, pending, ownerId).commit() ||
+                !record(pending)
+            ) {
+                return@withLock false
+            }
+
+            if (this@PomodoroSessionStore.load(context, ownerId) == pending) {
+                this@PomodoroSessionStore.clear(context, ownerId)
+            }
+
+            true
+        }
+    }
+
+    private fun editSession(
+        context: Context,
+        state: PomodoroSessionState,
+        ownerId: String
+    ): SharedPreferences.Editor {
         this.migrateLegacySession(context)
         val snapshot = state.snapshot()
         val key = { name: String -> this.scopedKey(ownerId, name) }
-        this.preferences(context).edit()
+        return this.preferences(context).edit()
             .putString(key(KEY_SUBJECT), snapshot.subject)
             .putInt(key(KEY_STUDY_MINUTES), snapshot.studyMinutes)
             .putInt(key(KEY_BREAK_MINUTES), snapshot.breakMinutes)
@@ -69,22 +141,22 @@ object PomodoroSessionStore {
             .putInt(key(KEY_COMPLETED_SESSIONS), snapshot.completedSessionCount)
             .putBoolean(key(KEY_IS_REVIEW), snapshot.isReview)
             .putString(key(KEY_SCHEDULED_STUDY_ID), snapshot.scheduledStudyId)
-            .apply()
+            .putString(key(KEY_STUDY_ENTRY_ID), snapshot.studyEntryId)
     }
 
-    fun clear(context: Context) = clear(context, this.ownerId(context))
+    fun clear(context: Context) = this.clear(context, this.ownerId(context))
 
     fun clear(context: Context, ownerId: String) {
         this.migrateLegacySession(context)
         val editor = this.preferences(context).edit()
-        SESSION_KEYS.forEach { editor.remove(this.scopedKey(ownerId, it)) }
+        this.SESSION_KEYS.forEach { editor.remove(this.scopedKey(ownerId, it)) }
         editor.apply()
     }
 
     fun claimDeviceSession(context: Context, installationId: String, accountId: String) {
-        val deviceSession = load(context, installationId) ?: return
-        save(context, deviceSession, accountId)
-        clear(context, installationId)
+        val deviceSession = this.load(context, installationId) ?: return
+        this.save(context, deviceSession, accountId)
+        this.clear(context, installationId)
     }
 
     private fun ownerId(context: Context): String =
@@ -101,7 +173,7 @@ object PomodoroSessionStore {
 
         if (preferences.getString(subjectKey, null) == null) {
             val editor = preferences.edit()
-            SESSION_KEYS.forEach { key ->
+            this.SESSION_KEYS.forEach { key ->
 
                 when (val value = preferences.all[key]) {
                     is String -> editor.putString(this.scopedKey(currentOwnerId, key), value)
@@ -115,7 +187,7 @@ object PomodoroSessionStore {
         }
 
         val editor = preferences.edit()
-        SESSION_KEYS.forEach(editor::remove)
+        this.SESSION_KEYS.forEach(editor::remove)
         editor.apply()
     }
 
@@ -135,6 +207,7 @@ object PomodoroSessionStore {
         KEY_COMPLETED_MINUTES,
         KEY_COMPLETED_SESSIONS,
         KEY_IS_REVIEW,
-        KEY_SCHEDULED_STUDY_ID
+        KEY_SCHEDULED_STUDY_ID,
+        KEY_STUDY_ENTRY_ID
     )
 }

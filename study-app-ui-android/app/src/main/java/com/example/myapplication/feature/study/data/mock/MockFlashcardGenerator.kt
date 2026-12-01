@@ -12,7 +12,7 @@ object MockFlashcardGenerator : FlashcardGenerator {
             .filter { it.isNotBlank() }
             .distinct()
             .joinToString(separator = "\n\n")
-            .ifBlank { "Conteúdo de demonstração sobre ${request.subject}." }
+            .ifBlank { "Em Kotlin, val impede reatribuir uma variável e var permite reatribuí-la." }
 
         return Result.success(
             listOf(

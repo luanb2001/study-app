@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS study_entries (
     user_id VARCHAR(36),
     study_date DATE NOT NULL,
     subject VARCHAR(120) NOT NULL,
-    subject_key VARCHAR(120) NOT NULL,
+    subject_key VARCHAR(240) NOT NULL,
     description VARCHAR(2000) NOT NULL,
     duration_minutes INTEGER NOT NULL,
     session_count INTEGER NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS review_schedules (
     id VARCHAR(36) PRIMARY KEY,
     user_id VARCHAR(36),
     subject VARCHAR(120) NOT NULL,
-    subject_key VARCHAR(200) NOT NULL,
+    subject_key VARCHAR(240) NOT NULL,
     due_date DATE NOT NULL,
     interval_index INTEGER NOT NULL
 );
@@ -44,7 +44,7 @@ ALTER TABLE app_users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL D
 ALTER TABLE study_entries ADD COLUMN IF NOT EXISTS user_id VARCHAR(36);
 ALTER TABLE scheduled_studies ADD COLUMN IF NOT EXISTS user_id VARCHAR(36);
 ALTER TABLE review_schedules ADD COLUMN IF NOT EXISTS user_id VARCHAR(36);
-ALTER TABLE review_schedules ALTER COLUMN subject_key SET DATA TYPE VARCHAR(200);
+
 CREATE INDEX IF NOT EXISTS idx_study_entries_user_date
     ON study_entries (user_id, study_date);
 CREATE INDEX IF NOT EXISTS idx_scheduled_studies_user_date
@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS sync_change_log (
 );
 CREATE INDEX IF NOT EXISTS idx_sync_change_log_user_sequence
     ON sync_change_log (user_id, change_sequence);
+CREATE INDEX IF NOT EXISTS idx_sync_change_log_user_change
+    ON sync_change_log (user_id, change_id);
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     token_hash VARCHAR(64) PRIMARY KEY,
     user_id VARCHAR(36) NOT NULL,
@@ -83,6 +85,8 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     revoked BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE refresh_tokens ADD COLUMN IF NOT EXISTS session_id VARCHAR(64);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_session ON refresh_tokens (user_id, session_id);
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user
     ON refresh_tokens (user_id, revoked);
 CREATE TABLE IF NOT EXISTS auth_action_tokens (
@@ -96,3 +100,11 @@ CREATE TABLE IF NOT EXISTS auth_action_tokens (
 );
 CREATE INDEX IF NOT EXISTS idx_auth_action_tokens_user_purpose
     ON auth_action_tokens (user_id, purpose, created_at);
+
+CREATE TABLE IF NOT EXISTS data_migrations (
+    name VARCHAR(80) PRIMARY KEY,
+    completed BOOLEAN NOT NULL
+);
+INSERT INTO data_migrations (name, completed)
+SELECT 'normalized_subject_keys', FALSE
+WHERE NOT EXISTS (SELECT 1 FROM data_migrations WHERE name = 'normalized_subject_keys');

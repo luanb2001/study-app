@@ -1,12 +1,12 @@
 package com.example.myapplication.feature.study.data.local
 
 import android.content.Context
-import com.example.myapplication.core.data.APP_PREFERENCES_NAME
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
+import java.time.LocalDate
 
 class LocalStudyDataStore(
     private val context: Context,
@@ -19,14 +19,22 @@ class LocalStudyDataStore(
     fun recordStudy(entry: StudyEntry, review: ReviewSchedule) =
         this.studyDatabase.recordStudyAndEnqueue(this.accountId, entry, review)
 
+    fun recordStudyOnce(entry: StudyEntry, isReview: Boolean, scheduledStudyId: String) =
+        this.studyDatabase.recordStudyOnceAndEnqueue(this.accountId, entry, isReview, scheduledStudyId)
+
+    fun pendingChangeCount(): Int = this.studyDatabase.pendingChangeCount(this.accountId)
+
     fun saveReview(review: ReviewSchedule) =
         this.studyDatabase.saveReviewAndEnqueue(this.accountId, review)
 
     fun scheduleStudy(study: ScheduledStudy) =
         this.studyDatabase.scheduleStudyAndEnqueue(this.accountId, study)
 
-    fun deleteStudyWithReviews(studyId: String, reviewIds: List<String>) =
-        this.studyDatabase.deleteStudyAndEnqueue(this.accountId, studyId, reviewIds)
+    fun rescheduleReview(reviewId: String, newDate: LocalDate) =
+        this.studyDatabase.rescheduleReviewAndEnqueue(this.accountId, reviewId, newDate)
+
+    fun deleteStudyAndReviewIfLast(studyId: String) =
+        this.studyDatabase.deleteStudyAndReviewIfLast(this.accountId, studyId)
 
     fun cancelScheduledStudy(studyId: String) =
         this.studyDatabase.cancelScheduledStudyAndEnqueue(this.accountId, studyId)
@@ -35,17 +43,6 @@ class LocalStudyDataStore(
 
     fun saveStudies(studies: List<StudyEntry>) {
         this@LocalStudyDataStore.studyDatabase.replaceStudies(this@LocalStudyDataStore.accountId, studies)
-    }
-
-    fun loadDeletedStudyIds(): Set<String> =
-        this.contextPreferences().getStringSet(DELETED_STUDY_IDS_KEY, emptySet())
-            .orEmpty()
-            .toSet()
-
-    fun saveDeletedStudyIds(ids: Set<String>) {
-        this.contextPreferences().edit()
-            .putStringSet(DELETED_STUDY_IDS_KEY, ids.toSet())
-            .apply()
     }
 
     fun loadScheduledStudies(): List<ScheduledStudy> = this@LocalStudyDataStore.studyDatabase.loadScheduledStudies(this@LocalStudyDataStore.accountId)
@@ -71,11 +68,4 @@ class LocalStudyDataStore(
 
     fun claimDeviceDataForAccount(installationId: String, accountId: String) =
         this@LocalStudyDataStore.studyDatabase.claimDeviceData(installationId, this@LocalStudyDataStore.accountId)
-
-    private fun contextPreferences() =
-        this@LocalStudyDataStore.context.getSharedPreferences(APP_PREFERENCES_NAME, Context.MODE_PRIVATE)
-
-    private companion object {
-        const val DELETED_STUDY_IDS_KEY = "deleted_study_ids"
-    }
 }

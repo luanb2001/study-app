@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -62,26 +63,23 @@ fun SubjectDetailScreen(
     onStartStudy: () -> Unit,
     onRegisterStudy: () -> Unit,
     onScheduleStudy: () -> Unit,
-    onDeleteStudy: (StudyEntry) -> Unit,
+    onDeleteStudy: suspend (String) -> Boolean,
     modifier: Modifier = Modifier,
     canStartStudy: Boolean = true
 ) {
-    var studyPendingDeletion by remember { mutableStateOf<StudyEntry?>(null) }
+    var studyPendingDeletion by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedTab by remember { mutableIntStateOf(1) }
     val entries = studyRepository.forSubject(subject).sortedByDescending { it.date }
     val review = studyRepository.reviewSchedules()
         .firstOrNull { it.subject.equals(subject, ignoreCase = true) }
     val locale = Locale.forLanguageTag("pt-BR")
 
-    studyPendingDeletion?.let { entry ->
+    studyPendingDeletion?.let { studyId ->
         ConfirmActionDialog(
             titleResource = R.string.delete_study_title,
             messageResource = R.string.delete_study_confirmation,
             confirmResource = R.string.delete,
-            onConfirm = {
-                onDeleteStudy(entry)
-                studyPendingDeletion = null
-            },
+            onConfirm = { onDeleteStudy(studyId) },
             onDismiss = { studyPendingDeletion = null }
         )
     }
@@ -167,7 +165,7 @@ fun SubjectDetailScreen(
                                 subject = subject,
                                 entry = entry,
                                 locale = locale,
-                                onDelete = { studyPendingDeletion = entry }
+                                onDelete = { studyPendingDeletion = entry.id }
                             )
                             Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
                         }

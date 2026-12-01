@@ -46,6 +46,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,6 +58,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +71,8 @@ import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.ui.components.ConfirmActionDialog
+import com.example.myapplication.ui.components.LocalSaveFeedback
+import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.theme.AttentionAmber
 import com.example.myapplication.ui.theme.SuccessGreen
 import com.example.myapplication.ui.theme.spacing
@@ -76,16 +81,20 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
+
+private val calendarDayDescription = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
+    .withLocale(Locale.forLanguageTag("pt-BR"))
 
 @Composable
 fun CalendarScreen(
     studyRepository: StudyRepository,
     modifier: Modifier = Modifier,
     onScheduleStudy: () -> Unit = {},
-    onDeleteStudy: (StudyEntry) -> Unit,
-    onCancelScheduledStudy: (ScheduledStudy) -> Unit,
-    onRescheduleReview: (ReviewSchedule, LocalDate) -> Unit
+    onDeleteStudy: suspend (String) -> Boolean,
+    onCancelScheduledStudy: suspend (String) -> Boolean,
+    onRescheduleReview: suspend (String, LocalDate) -> Boolean
 ) {
     val today = LocalDate.now()
     var displayedMonthValue by rememberSaveable {
@@ -94,10 +103,8 @@ fun CalendarScreen(
     val month = LocalDate.parse(displayedMonthValue)
     val currentMonth = today.withDayOfMonth(1)
     var selectedDateValue by rememberSaveable { mutableStateOf(today.toString()) }
-    var studyPendingDeletion by remember { mutableStateOf<StudyEntry?>(null) }
-    var schedulePendingCancellation by remember {
-        mutableStateOf<ScheduledStudy?>(null)
-    }
+    var studyPendingDeletion by rememberSaveable { mutableStateOf<String?>(null) }
+    var schedulePendingCancellation by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedDate = LocalDate.parse(selectedDateValue)
     val locale = Locale.forLanguageTag("pt-BR")
     val studyRecords = studyRepository.all().groupBy { it.date }
@@ -120,28 +127,22 @@ fun CalendarScreen(
             .toString()
     }
 
-    studyPendingDeletion?.let { study ->
+    studyPendingDeletion?.let { studyId ->
         ConfirmActionDialog(
             titleResource = R.string.delete_study_title,
             messageResource = R.string.delete_study_confirmation,
             confirmResource = R.string.delete,
-            onConfirm = {
-                onDeleteStudy(study)
-                studyPendingDeletion = null
-            },
+            onConfirm = { onDeleteStudy(studyId) },
             onDismiss = { studyPendingDeletion = null }
         )
     }
 
-    schedulePendingCancellation?.let { study ->
+    schedulePendingCancellation?.let { studyId ->
         ConfirmActionDialog(
             titleResource = R.string.cancel_scheduled_study_title,
             messageResource = R.string.cancel_scheduled_study_confirmation,
             confirmResource = R.string.cancel_schedule,
-            onConfirm = {
-                onCancelScheduledStudy(study)
-                schedulePendingCancellation = null
-            },
+            onConfirm = { onCancelScheduledStudy(studyId) },
             onDismiss = { schedulePendingCancellation = null }
         )
     }
@@ -191,8 +192,8 @@ fun CalendarScreen(
             studies = studyRecords[selectedDate].orEmpty(),
             scheduledStudies = scheduledRecords[selectedDate].orEmpty(),
             reviews = reviewRecords[selectedDate].orEmpty(),
-            onDeleteStudy = { studyPendingDeletion = it },
-            onCancelScheduledStudy = { schedulePendingCancellation = it },
+            onDeleteStudy = { studyPendingDeletion = it.id },
+            onCancelScheduledStudy = { schedulePendingCancellation = it.id },
             onRescheduleReview = onRescheduleReview
         )
 
@@ -228,7 +229,7 @@ private fun CalendarSelectedDayCard(
     reviews: List<ReviewSchedule>,
     onDeleteStudy: (StudyEntry) -> Unit,
     onCancelScheduledStudy: (ScheduledStudy) -> Unit,
-    onRescheduleReview: (ReviewSchedule, LocalDate) -> Unit
+    onRescheduleReview: suspend (String, LocalDate) -> Boolean
 ) {
     val locale = Locale.forLanguageTag("pt-BR")
     Card(
@@ -286,10 +287,12 @@ private fun CalendarSelectedDayCard(
                 )
 
                 reviews.forEach { review ->
-                    ReviewScheduleRow(
-                        review = review,
-                        onReschedule = { date -> onRescheduleReview(review, date) }
-                    )
+                    key(review.id) {
+                        ReviewScheduleRow(
+                            review = review,
+                            onReschedule = { date -> onRescheduleReview(review.id, date) }
+                        )
+                    }
                 }
 
             }
@@ -499,7 +502,7 @@ private fun CalendarMonthGrid(
                     if (dayNumber in 1..month.lengthOfMonth()) {
                         val date = month.withDayOfMonth(dayNumber)
                         CalendarDay(
-                            day = dayNumber,
+                            date = date,
                             studies = studyRecords[date].orEmpty(),
                             scheduledStudies = scheduledRecords[date].orEmpty(),
                             reviews = reviewRecords[date].orEmpty(),
@@ -522,7 +525,7 @@ private fun CalendarMonthGrid(
 
 @Composable
 private fun CalendarDay(
-    day: Int,
+    date: LocalDate,
     studies: List<StudyEntry>,
     scheduledStudies: List<ScheduledStudy>,
     reviews: List<ReviewSchedule>,
@@ -535,6 +538,7 @@ private fun CalendarDay(
     Column(
         modifier = modifier
             .height(54.dp)
+            .semantics { contentDescription = date.format(calendarDayDescription) }
             .selectable(
                 selected = isSelected,
                 role = Role.Button,
@@ -571,7 +575,7 @@ private fun CalendarDay(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = day.toString(),
+            text = date.dayOfMonth.toString(),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = if (studies.isNotEmpty() || isToday || isSelected) {
                 FontWeight.Bold
@@ -635,9 +639,9 @@ private fun CalendarLegend() {
 @Composable
 private fun ReviewScheduleRow(
     review: ReviewSchedule,
-    onReschedule: (LocalDate) -> Unit
+    onReschedule: suspend (LocalDate) -> Boolean
 ) {
-    var showDatePicker by rememberSaveable(review.subject) { mutableStateOf(false) }
+    var showDatePicker by rememberSaveable(review.id) { mutableStateOf(false) }
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
 
     Row(
@@ -678,29 +682,41 @@ private fun ReviewScheduleRow(
                 .toEpochMilli(),
             selectableDates = FutureReviewDates
         )
+        val newDate = datePickerState.selectedDateMillis?.let {
+            Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()
+        }?.takeUnless { it.isBefore(LocalDate.now()) }
+        val saveAction = rememberLocalSaveAction(
+            save = { newDate?.let { onReschedule(it) } == true },
+            onSaved = { showDatePicker = false }
+        )
         DatePickerDialog(
-            onDismissRequest = { showDatePicker = false },
+            onDismissRequest = {
+                if (!saveAction.saving) showDatePicker = false
+            },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            onReschedule(
-                                Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                            )
-                        }
-                        showDatePicker = false
-                    }
-                ) {
-                    Text(stringResource(R.string.confirm))
+                TextButton(onClick = saveAction::submit, enabled = !saveAction.saving && newDate != null) {
+                    Text(stringResource(when {
+                        saveAction.saving -> R.string.study_change_saving
+                        saveAction.failed -> R.string.try_again
+                        else -> R.string.confirm
+                    }))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
+                TextButton(onClick = { showDatePicker = false }, enabled = !saveAction.saving) {
                     Text(stringResource(R.string.cancel))
                 }
             }
         ) {
-            DatePicker(state = datePickerState, title = null)
+            Column {
+                if (!saveAction.saving) {
+                    DatePicker(state = datePickerState, title = null)
+                }
+
+                Box(modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large)) {
+                    LocalSaveFeedback(saveAction, R.string.study_change_save_error)
+                }
+            }
         }
     }
 

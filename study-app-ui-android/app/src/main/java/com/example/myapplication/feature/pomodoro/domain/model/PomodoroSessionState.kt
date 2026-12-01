@@ -22,7 +22,8 @@ data class PomodoroSessionState(
     val completedStudyMinutes: Int,
     val completedSessionCount: Int,
     val isReview: Boolean,
-    val scheduledStudyId: String
+    val scheduledStudyId: String,
+    val studyEntryId: String = ""
 ) {
     fun currentRemainingSeconds(nowElapsedRealtime: Long = SystemClock.elapsedRealtime()): Int {
 

@@ -1,5 +1,6 @@
 package com.studyapp.backend.service;
 
+import com.studyapp.backend.domain.SubjectKey;
 import com.studyapp.backend.api.ApiModels.*;
 import com.studyapp.backend.repository.StudyDataRepository;
 import com.studyapp.backend.security.AccountPrincipal;
@@ -12,7 +13,6 @@ import com.studyapp.backend.service.SyncService.SyncOperation;
 import java.time.LocalDate;
 import java.util.List;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -51,13 +51,16 @@ public class StudyService {
 
     @Transactional
     public StudyEntryResponse recordStudy(StudyRequest request, boolean isReview) {
+        return this.recordStudy(this.syncService.lockAccountForWrite(), request, isReview);
+    }
+
+    private StudyEntryResponse recordStudy(String userId, StudyRequest request, boolean isReview) {
 
         if (request.date().isAfter(LocalDate.now())) {
             throw new IllegalArgumentException("A data do estudo deve ser hoje ou anterior.");
         }
 
         String subject = request.subject().trim();
-        String userId = this.accountId();
         ReviewScheduleResponse previous = this.studyDataRepository.reviewForSubject(subject, userId).orElse(null);
         int interval = isReview && previous != null
                 ? Math.min(previous.intervalIndex() + 1, INTERVAL_DAYS.length - 1) : 0;
@@ -85,7 +88,7 @@ public class StudyService {
         }
 
         String id = this.studyDataRepository.newId();
-        String userId = this.accountId();
+        String userId = this.syncService.lockAccountForWrite();
         String subject = request.subject().trim();
         this.studyDataRepository.insertScheduledStudy(id, userId, request.date(), subject, request.sessionCount(),
                 request.studyMinutes(), request.breakMinutes());
@@ -98,7 +101,7 @@ public class StudyService {
 
     @Transactional
     public void deleteStudy(String id) {
-        String userId = this.accountId();
+        String userId = this.syncService.lockAccountForWrite();
         StudyEntryResponse entry = this.studyDataRepository.study(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Estudo não encontrado."));
         this.studyDataRepository.deleteStudy(id, userId);
@@ -119,7 +122,7 @@ public class StudyService {
 
     @Transactional
     public void cancelScheduledStudy(String id) {
-        String userId = this.accountId();
+        String userId = this.syncService.lockAccountForWrite();
 
         if (!this.studyDataRepository.deleteScheduledStudy(id, userId)) {
             throw new ResourceNotFoundException("Agendamento não encontrado.");
@@ -136,7 +139,7 @@ public class StudyService {
             throw new IllegalArgumentException("A revisão deve ser reagendada para hoje ou uma data futura.");
         }
 
-        String userId = this.accountId();
+        String userId = this.syncService.lockAccountForWrite();
         ReviewScheduleResponse review = this.studyDataRepository.review(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Revisão não encontrada."));
         this.studyDataRepository.rescheduleReview(id, userId, request.dueDate());
@@ -150,7 +153,7 @@ public class StudyService {
     @Transactional
     public ReviewScheduleResponse completeFlashcardReview(
             String id, FlashcardReviewRequest request) {
-        String userId = this.accountId();
+        String userId = this.syncService.lockAccountForWrite();
         ReviewScheduleResponse review = this.studyDataRepository.review(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Revisão não encontrada."));
         int current = review.intervalIndex();
@@ -171,14 +174,15 @@ public class StudyService {
 
     @Transactional
     public void completeReview(String id, StudyRequest request) {
-        ReviewScheduleResponse review = this.studyDataRepository.review(id, this.accountId())
+        String userId = this.syncService.lockAccountForWrite();
+        ReviewScheduleResponse review = this.studyDataRepository.review(id, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Revisão não encontrada."));
 
-        if (!review.subject().equalsIgnoreCase(request.subject().trim())) {
+        if (!SubjectKey.of(review.subject()).equals(SubjectKey.of(request.subject()))) {
             throw new IllegalArgumentException("O assunto deve corresponder à revisão.");
         }
 
-        recordStudy(request, true);
+        this.recordStudy(userId, request, true);
     }
 
     private String accountId() {
@@ -188,7 +192,7 @@ public class StudyService {
     }
 
     private String stableReviewId(String userId, String subject) {
-        String key = userId + ":" + subject.trim().toLowerCase(Locale.ROOT);
+        String key = userId + ":" + SubjectKey.of(subject);
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString();
     }
 }

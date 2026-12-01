@@ -1,15 +1,15 @@
 # Progresso — Study App
 
-Atualizado em 2026-11-29 (America/Sao_Paulo).
+Atualizado em 2026-12-01 (America/Sao_Paulo).
 
 ## Retomada rápida
 
 1. Ler [AGENTS.md](../AGENTS.md) e [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 2. Conferir status/diffs e inspecionar o código da tarefa pretendida.
-3. **T01 e T02 concluídas**, cada uma com autorização separada do usuário.
-   Não iniciar T03 ou outra tarefa sem nova aprovação.
-4. Próxima implementação recomendada: **T03 — finalizar Pomodoro somente após salvar**.
-   E01 também foi validada e concluída; ver o registro de validação ao final.
+3. **T01 a T14 e E01 concluídas.** Os registros por tarefa preservam as
+   respectivas autorizações e evidências.
+4. O último incremento da T14 validou a sessão da conta, o vínculo do
+   trial e a regressão offline. A T15 aguarda autorização.
 
 ## Situação geral e evidência
 
@@ -19,16 +19,14 @@ isso não comprova seu funcionamento completo em execução. Foram identificados
 problemas de persistência, SQL e sincronização que originaram T01–T24.
 
 **Na conversa inicial, nenhuma das 24 tarefas havia sido concluída.**
-Nesta etapa, T01 e T02 foram concluídas com as evidências registradas abaixo. A implementação
-adicional aprovada anteriormente foi E01. O backend, banco remoto e IA real ainda não foram
-implantados nem validados nesta sessão. Flashcards continuam demonstrativos;
-separação dos dados de demonstração permanece em T04. A documentação antiga
-informa mocks desativados, mas a análise encontrou `Data.ENABLED = true` em
-`feature/study/data/mock/MockData.kt`; conferir o estado atual ao iniciar T04.
+T01 a T14 e a implementação adicional E01 foram concluídas com as evidências
+registradas abaixo. O PostgreSQL local foi usado na validação do resumo mensal
+e na sincronização de estudos e revisões entre dois clientes. A publicação do
+backend e a validação do banco remoto e da IA real seguem pendentes.
+O app oferece uma demonstração isolada de flashcards.
 
-Há 11 testes de integração de backend identificados no código, com H2 e e-mail
-simulado; não foram executados nesta sessão. Não há evidência aqui de aprovação
-do backend em PostgreSQL real nem medição de cobertura.
+Na T05, passaram os 11 testes de integração com H2 e os 7 casos de resumo
+mensal com PostgreSQL 17.7 real. As suítes usam e-mail simulado.
 
 ## Decisões tomadas pelo usuário
 
@@ -61,18 +59,18 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 |---|---|---|
 | T01 | Concluída | Gravação por conta/ID corrigida e revalidada em 2026-11-29 com 5 testes SQLite e 1 teste de interface offline aprovados. |
 | T02 | Concluída | Revalidada em 2026-11-29 com 13 testes instrumentados. Entidade, revisão e fila são transacionais, com publicação do estado após o commit. |
-| T03 | Pendente | Salvar antes de limpar Pomodoro; E01 não resolve finalização. |
-| T04 | Pendente | Mocks e identidade estável. |
-| T05 | Pendente | SQL mensal e testes PostgreSQL. |
-| T06 | Pendente | Chaves de assunto e migração. |
-| T07 | Pendente | Sincronização tardia de agendamentos. |
-| T08 | Pendente | Limites e operações inválidas na fila. |
-| T09 | Pendente | Concorrência de versões e cursor. |
-| T10 | Pendente | Conflitos na interface. |
-| T11 | Pendente | Sessão, refresh/logout e troca de conta. |
-| T12 | Pendente | Limites contra abuso de autenticação. |
-| T13 | Pendente | Migrações versionadas e integridade. |
-| T14 | Pendente | Operações fora da UI e estado de sincronização. |
+| T03 | Concluída | O Pomodoro agendado foi recuperado após falhas de gravação e remoção. A nova tentativa confirmou um único estudo e a remoção do agendamento. |
+| T04 | Concluída | Dados de demonstração isolados. ID da revisão validado após reabertura, vínculo e sincronização entre dois clientes autenticados. |
+| T05 | Concluída | Consulta corrigida e validada com 7 casos em PostgreSQL 17.7 isolado, incluindo viradas de mês e ano. |
+| T06 | Concluída | REST e sync usam a mesma chave. Migração, limites Unicode e exclusão por conta validados no PostgreSQL 17.7. |
+| T07 | Concluída | Agendamento atrasado sincroniza junto com estudo e revisão. A criação direta rejeita datas inválidas. |
+| T08 | Concluída | Limites validados e fila retomada após correção e descarte na interface, com PostgreSQL. |
+| T09 | Concluída | Escritas por conta ordenadas no PostgreSQL. Sete testes coordenados validaram versões, cursores, reenvios, exclusões e paginação. |
+| T10 | Concluída | Aviso imediato e as duas resoluções validadas no emulador com PostgreSQL. |
+| T11 | Concluída | Renovação atrasada, revogação após falha de rede e novo login com estudos preservados validados no emulador e no PostgreSQL. |
+| T12 | Concluída | Limites por conta e IP, respostas equivalentes e recuperação após o prazo validados com PostgreSQL. |
+| T13 | Concluída | PostgreSQL 17.7 novo e legado chegaram à V3. Vínculos por conta, rollback e restauração em banco separado validados. |
+| T14 | Concluída | Fluxos de estudo, sincronização e sessão de conta em I/O. Persistência, navegação offline, nova tentativa e isolamento por proprietário validados no emulador API 37. |
 | T15 | Pendente | Exclusão de conta no backend. |
 | T16 | Pendente | Exclusão de conta no Android. |
 | T17 | Pendente | CRUD persistente de flashcards no backend. |
@@ -747,3 +745,1008 @@ adb -s emulator-5570 shell am instrument -w -r -e class com.example.myapplicatio
 **Estado:** T02 continua concluída. Nenhuma regressão foi observada. A revalidação
 cobriu o estado que alimenta as telas e a fila SQLite local. A próxima correção
 recomendada segue sendo T03, mediante aprovação.
+
+## T05 — resumo mensal no PostgreSQL
+
+**Data:** 2026-11-29 (America/Sao_Paulo). **Estado:** concluída.
+
+O usuário autorizou implementar a T05, reproduzir o defeito antes da correção,
+conferir os totais nas viradas de mês e ano e entregar um roteiro com banco
+isolado. O diretório de trabalho estava limpo no início.
+
+### Reprodução e correção
+
+- Com o SQL original, `StudySummaryPostgresIT` executou 7 casos e os 7
+  falharam com `function year(date) does not exist` no PostgreSQL 17.7.
+  A reprodução incluiu `GET /api/studies/summary` com um JWT de teste.
+- `StudyDataRepository.java` passou a consultar por `user_id` e pelo intervalo
+  entre o primeiro dia do mês, inclusive, e o primeiro dia do mês seguinte,
+  exclusivo. Os parâmetros são `LocalDate`. O filtro pode usar o índice
+  existente `(user_id, study_date)`. A API continua retornando horas inteiras.
+- `StudySummaryPostgresIT.java` cobre dezembro → janeiro, janeiro → fevereiro,
+  fevereiro bissexto → março, janeiro de anos diferentes, total zero para uma
+  conta sem registros no mês e exclusão dos estudos de outra conta.
+- `backend/scripts/test-postgres-summary.sh` cria uma instância temporária em
+  loopback com porta própria e senha gerada por execução. O script removeu o
+  diretório da instância após a falha reproduzida e após a execução aprovada.
+  O procedimento está em `backend/README.md`.
+
+### Comandos, resultados e limites
+
+Em `backend/`, com JDK 25.0.2, Maven 3.9.12 e binários PostgreSQL 17.7 no `PATH`:
+
+```bash
+./scripts/test-postgres-summary.sh
+mvn verify
+```
+
+- Após a correção, o script retornou `BUILD SUCCESS` com **7 casos aprovados**
+  no PostgreSQL real. `mvn verify` retornou `BUILD SUCCESS` com **11 testes
+  aprovados** em H2. Ambas as suítes terminaram sem testes ignorados.
+- Na preparação, dois literais JSON inválidos em `StudyApiIntegrationTest.java`
+  bloqueavam a compilação. Os mesmos valores passaram a ser serializados pelo
+  `ObjectMapper` já usado no teste. A suíte PostgreSQL inicializa explicitamente
+  o schema e usa o remetente de e-mail simulado, seguindo o padrão da suíte H2.
+- `bash -n backend/scripts/test-postgres-summary.sh` e `git diff --check`
+  passaram. Evidências locais regeneráveis em `backend/target/t05/`
+  (`before.log`, `after.log`, `verify.log`) e `backend/target/surefire-reports/`.
+- Os critérios da T05 foram validados localmente. Publicação e operação em nuvem
+  seguem reservadas às respectivas tarefas.
+
+**Próxima tarefa recomendada:** T03, mediante aprovação.
+
+## T03 — finalizar Pomodoro somente após salvar
+
+**Data:** 2026-11-29 (America/Sao_Paulo). **Estado:** concluída.
+
+O usuário autorizou corrigir o fluxo de finalização, reproduzir falhas na
+gravação e na remoção do agendamento, e executar os testes de atomicidade
+e de registro offline. As alterações preexistentes da T05 foram preservadas.
+
+### Reprodução e correção
+
+- No APK original, um gatilho SQLite que abortava a inserção em
+  `study_entries` encerrou o processo com `SQLiteConstraintException` ao
+  tocar em **Finalizar estudo**. A tela chamava o reset antes da gravação.
+  Nessa reprodução, o arquivo de preferências ainda continha a sessão após
+  o encerramento, pois a limpeza usava gravação assíncrona.
+- `PomodoroScreen.kt`, `PomodoroSessionState.kt` e
+  `PomodoroSessionStore.kt` mantêm a sessão recuperável em caso de falha.
+  O ID do estudo é gravado nas preferências antes da transação e reaproveitado
+  na tentativa seguinte. Sessões antigas recebem um ID ao finalizar. A tela
+  informa o erro e só limpa a sessão quando a gravação retorna com sucesso.
+- `AppNavigation.kt` usa minutos, sessões e origem do estado do Pomodoro.
+  `StudyRepository.kt`, `LocalStudyRepository.kt`, `LocalStudyDataStore.kt` e
+  `StudyDatabase.kt` gravam estudo, revisão, remoção do agendamento da conta e
+  eventos de sincronização na mesma transação. Após o commit, a existência do
+  estudo com o mesmo ID evita repetir a gravação e os eventos. A mensagem
+  fica em `strings.xml`, e a regra foi registrada em `APP_RULES.md`.
+
+### Comandos e resultados
+
+Em `study-app-ui-android/`, com JDK 25.0.2 e um emulador descartável Android
+API 37 x86_64 em modo avião, com Wi-Fi e dados móveis desativados:
+
+```bash
+JAVA_HOME=/home/luan/.jdks/openjdk-25.0.2 ./gradlew --offline --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+adb -s emulator-5570 shell am instrument -w -r -e class com.example.myapplication.PomodoroFinalizationTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5570 shell am instrument -w -r -e class com.example.myapplication.LocalStudyRepositoryAtomicityTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5570 shell am instrument -w -r -e class com.example.myapplication.ManualStudyOfflineE2eTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+- Gradle retornou `BUILD SUCCESSFUL`, com **8 testes unitários aprovados**,
+  os dois APKs gerados e lint com 0 erros, 98 avisos e 2 sugestões.
+- `PomodoroFinalizationTest.kt` passou **1 teste instrumentado**. O cenário
+  iniciou pelo agendamento na tela Início e usou o serviço real para avançar
+  o cronômetro. Gatilhos abortaram a inserção do estudo e, em outra tentativa,
+  a remoção do agendamento. Em ambas as falhas, a reabertura da atividade
+  restaurou os 50 minutos, as duas sessões e o ID de origem. O agendamento e
+  seu evento original foram preservados, sem estudo, revisão ou novos eventos.
+- A nova tentativa confirmou um único estudo de 50 minutos e duas sessões,
+  uma revisão e uma remoção, com os respectivos eventos. Restaurar a sessão
+  anterior para simular interrupção entre o commit e a limpeza e finalizar
+  novamente manteve os mesmos registros e eventos.
+- Passaram os **13 testes instrumentados de atomicidade** e **1 teste de
+  registro manual offline**, sem falhas ou testes ignorados. O teste de
+  registro offline usou uma instalação limpa.
+- Evidências locais em `app/build/reports/t03/` (`before-instrumentation.txt`,
+  `before-crash.txt`, `final-build.txt`, `instrumentation.txt`,
+  `atomicity.txt` e `manual-study-offline.txt`). O emulador foi encerrado.
+  `git diff --check` passou.
+
+**Pendências da T03:** nenhuma. **Próxima tarefa recomendada:** T04,
+mediante aprovação.
+
+## T04 — separar demonstração e garantir IDs estáveis
+
+**Data:** 2026-11-29 (America/Sao_Paulo). **Estado:** concluída.
+
+O usuário autorizou isolar a demonstração, verificar as regras e os dados de
+contas autenticadas e testar a identidade da revisão depois de reabrir e entre
+dois clientes. As alterações locais preexistentes de T03 e T05 foram preservadas.
+
+### Alterações
+
+- O teste de repositório autenticado reproduziu no APK anterior a presença de
+  estudos de exemplo em uma conta com SQLite vazio. `LocalStudyRepository.kt`
+  passou a consultar só os dados da partição ativa para histórico, agendamentos,
+  revisões, resumo e regras de gravação/exclusão. Os exemplos de registros
+  ficaram em `DemoStudyData.kt`, no código de testes. `LocalStudyDataStore.kt`
+  deixou de escrever a preferência usada para ocultar exemplos excluídos.
+- `AppNavigation.kt`, `StudyApp.kt`, `FlashcardsScreen.kt`,
+  `MockFlashcardGenerator.kt` e `strings.xml` mantêm uma prévia de flashcards
+  com conteúdo de exemplo. Ela não usa resumos do usuário e não grava a
+  avaliação na revisão. A regra está em `APP_RULES.md`.
+- `ReviewIdentity.kt` concentra o cálculo pelo ID da conta e pelo assunto sem
+  espaços nas extremidades e em minúsculas. `LocalStudyRepository.kt` reutiliza
+  a revisão gravada para aquele assunto. Ao vincular o dispositivo,
+  `StudyDatabase.kt` reaproveita o ID já conhecido na partição da conta, ou
+  calcula o ID da conta para a revisão que veio do trial. Registros existentes
+  foram preservados. A fila usa o mesmo ID da revisão gravada.
+
+### Comandos e resultados
+
+O Gradle rodou em `study-app-ui-android/` com JDK 25.0.2. O cenário de
+sincronização usou Android API 37 x86_64, o Spring Boot local e PostgreSQL
+17.7 descartável. As contas sintéticas `t04-first@example.test` e
+`t04-other@example.test` foram cadastradas e verificadas com SMTP local
+de captura. A API ouviu na porta 8080 do host. Antes do teste, instale os
+dois APKs no emulador descartável e use contas sem estudos nem revisões no
+servidor de teste.
+
+```bash
+JAVA_HOME=/home/luan/.jdks/openjdk-25.0.2 ./gradlew --offline --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+adb -s emulator-5570 reverse tcp:18080 tcp:8080
+adb -s emulator-5570 shell am instrument -w -r -e t04ApiUrl http://127.0.0.1:18080 -e t04Password "$T04_TEST_PASSWORD" -e class com.example.myapplication.StudyReviewIdentityTest com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+- `StudyReviewIdentityTest.kt`: **4 testes aprovados**. Uma conta vazia ficou
+  sem exemplos no resumo, nas listas e na fila. O primeiro estudo em Kotlin,
+  assunto que existia na demonstração, iniciou no primeiro intervalo. O mesmo
+  ID foi reaproveitado com outra grafia e após reabrir. O vínculo manteve o ID
+  que a conta já conhecia e gerou o mesmo ID que um segundo cliente ao criar
+  uma revisão para uma conta que ainda não a tinha.
+- Dois clientes com bancos SQLite e sessões separados no mesmo emulador
+  autenticaram na mesma conta e usaram o `StudyApiClient` para enviar e receber
+  dados de `/api/sync`. O segundo recebeu a revisão, avançou seu intervalo e
+  sincronizou. O primeiro recebeu o novo vencimento com o mesmo ID. Após
+  reabrir, ambos liam uma única revisão. Outra conta não recebeu esses dados;
+  ao registrar Kotlin, recebeu um ID próprio. Uma chamada autenticada a
+  `GET /api/reviews` retornou uma revisão por conta, com dois IDs distintos.
+- Na interface, uma conta autenticada concluiu os três cartões da demonstração.
+  O estudo, o vencimento, o intervalo, o ID da revisão e a fila local foram
+  conferidos ao encerrar a atividade.
+- Build e lint passaram com **8 testes unitários**, 0 erros de lint, 97 avisos
+  e 2 sugestões. Em modo avião, passaram **19 testes instrumentados** de
+  persistência SQLite, atomicidade e finalização do Pomodoro, mais **1 teste
+  de registro manual offline** em instalação limpa.
+- Na primeira execução das regressões, o teste de Pomodoro acionou um controle
+  homônimo durante a transição. `PomodoroFinalizationTest.kt` passou a aguardar
+  a tela de conclusão antes do último clique. A primeira tentativa do teste
+  em rede também atingiu um timeout no endereço do gateway do emulador. O
+  redirecionamento com `adb reverse` permitiu o acesso ao mesmo backend local.
+- Evidências em `app/build/reports/t04/` (`before-mocks.txt`, `final-build.txt`,
+  `identity-final.txt`, `postgres-check.txt`, `regressions-final.txt` e
+  `manual-offline.txt`). Os serviços locais de teste e o emulador foram
+  encerrados. `git diff --check` passou.
+
+**Próxima tarefa recomendada:** T06, mediante aprovação.
+
+## 2026-11-29 — revalidação da T05
+
+O usuário solicitou reproduzir o defeito e validar novamente o resumo mensal
+com PostgreSQL isolado. A consulta por intervalo, os testes e o roteiro já
+estavam presentes nas alterações locais. Foram preservados.
+
+- Em uma cópia temporária de `HEAD`, os testes atuais rodaram contra a
+  consulta original. Os **7 casos** reproduziram o erro
+  `function year(date) does not exist` no PostgreSQL 17.7.
+- No checkout de trabalho, `./scripts/test-postgres-summary.sh` retornou
+  `BUILD SUCCESS`, com **7 casos aprovados**, incluindo viradas de mês e
+  ano, fevereiro bissexto, conta sem registros no período e endpoint
+  autenticado. O filtro passou a usar o início do mês inclusivo e o início
+  do mês seguinte exclusivo. As duas execuções usaram instâncias separadas
+  em loopback, encerradas e removidas pelo script.
+- Com JDK 25.0.2 e Maven 3.9.12, `mvn -o verify` passou os **11 testes em H2**.
+  `bash -n scripts/test-postgres-summary.sh` e `git diff --check` passaram.
+  Logs em `backend/target/t05-revalidation/` (`before.log`, `after.log`
+  e `verify.log`). O roteiro está no [README do backend](../backend/README.md).
+
+**Estado:** T05 continua concluída. **Próxima tarefa recomendada:** T06,
+mediante aprovação.
+
+## T06 — chaves de assunto no REST e na sincronização
+
+Em 2026-11-29, o usuário autorizou unificar as chaves do backend, validar
+leitura, contagem e exclusão, e testar a migração em PostgreSQL isolado.
+
+- Antes da correção, o histórico REST retornou apenas um dos dois estudos
+  do mesmo assunto. A sincronização gravava o prefixo da conta na chave e
+  o REST consultava os estudos pela chave sem prefixo. Também foi reproduzido
+  o erro PostgreSQL de valor longo demais para `VARCHAR(120)`.
+- `SubjectKey.java`, `StudyDataRepository.java`, `SyncDataRepository.java`,
+  `StudyService.java` e `SyncService.java` usam a mesma regra para o assunto.
+  A identificação da conta continua vindo da autenticação. A grafia exibida,
+  os acentos e os espaços internos são preservados.
+- `LegacyDataCleanup.java`, `LegacyDataRepository.java` e `schema.sql`
+  aplicam a migração uma vez, na inicialização. Ela deriva a chave do nome
+  armazenado e mantém IDs, datas, intervalos e versões. O teste incluiu
+  nomes com dois-pontos e prefixo literal, chaves antigas de 120 e 200
+  caracteres, e comprimento expandido de 240 após a conversão Unicode.
+- Se duas revisões da mesma conta convergirem para a mesma chave, o
+  PostgreSQL reverte a transação. A reconciliação desses IDs exige uma
+  decisão sobre os dados daquela conta. A execução em base de teste
+  confirmou a preservação das duas revisões e das chaves anteriores.
+- `SubjectKeyPostgresIT.java` exercitou os endpoints autenticados, o
+  histórico por assunto, contagem, exclusão do último estudo, propagação de
+  exclusões, isolamento entre contas, migração e repetição da inicialização.
+  Uma revisão com assunto de 121 caracteres foi rejeitada pelo sync.
+- Em `backend/`, com JDK 25.0.2, Maven 3.9.12 e PostgreSQL 17.7,
+  `./scripts/test-postgres-summary.sh 'SubjectKeyPostgresIT,StudySummaryPostgresIT'`
+  passou **13 testes** (6 da T06 e 7 da T05). O script encerrou e removeu o
+  banco temporário. `mvn -o verify` passou os **11 testes com H2**.
+  `bash -n scripts/test-postgres-summary.sh` e `git diff --check` passaram.
+  Relatórios locais em `backend/target/t06/`, arquivos `before.log`,
+  `final-postgres.log` e `final-verify.log`. O procedimento está no
+  [README do backend](../backend/README.md).
+
+**Estado:** T06 concluída. **Próxima tarefa recomendada:** T07, mediante aprovação.
+
+## T07 — sincronização tardia de agendamentos
+
+Em 2026-11-29, o usuário autorizou corrigir a rejeição de agendamentos
+válidos recebidos depois da data e validar o lote e a criação corrente.
+
+- Em PostgreSQL 17.7, o lote original com estudo, agendamento de ontem e
+  revisão retornou HTTP 400. O teste registrou uma falha esperada em três casos.
+- `SyncService.java` aceita a data original ao sincronizar agendamentos
+  atrasados. A validação dos demais campos e a exigência de uma data foram
+  verificadas. `backend/README.md` documenta a diferença entre o envio da
+  fila offline e a criação direta.
+- `ScheduledStudySyncPostgresIT.java` confirmou que os três eventos foram
+  aceitos e os registros persistiram. Uma consulta posterior confirmou a data,
+  os minutos, o número de sessões e o ID do agendamento. O reenvio do lote
+  conservou os três eventos, sem duplicar o agendamento. A criação direta
+  rejeitou data passada, ausente e impossível, e aceitou uma data futura.
+  O sync rejeitou agendamento sem data ou com intervalo inválido.
+- Em `backend/`, com JDK 25.0.2 e Maven 3.9.12,
+  `./scripts/test-postgres-summary.sh 'ScheduledStudySyncPostgresIT,SubjectKeyPostgresIT,StudySummaryPostgresIT'`
+  passou **16 testes** no PostgreSQL isolado. O script encerrou a instância.
+  `mvn -o verify` passou **11 testes** em H2. `git diff --check` passou.
+  Evidências em `backend/target/t07/` nos arquivos `before.log`,
+  `postgres.log` e `verify.log`.
+
+T07 concluída. A próxima tarefa recomendada é T08, mediante aprovação.
+
+## T08 — limites Android/API e recuperação da fila
+
+Em 2026-11-29, o usuário autorizou alinhar os limites e permitir correção ou
+descarte explícito de uma operação que bloqueia a sincronização.
+
+- Android e API validam assunto de 1 a 120 caracteres, descrição opcional
+  de até 2.000 e duração total de 1 a 1.440 minutos. REST e sync usam as
+  mesmas anotações de validação nos DTOs de estudo e agendamento.
+  `StudyModels.kt`, `LocalStudyRepository.kt` e as telas de registro,
+  agendamento e início de estudo aplicam os limites no Android.
+- `PomodoroScreen.kt` verifica o total ao iniciar e ao adicionar ciclos,
+  contando o progresso anterior. A finalização permite informar valores
+  válidos para sessões legadas com assunto ou duração fora do limite.
+- `SyncService.java` e `ApiExceptionHandler.java` devolvem `changeId`
+  e o motivo quando uma alteração específica falha, com rollback do lote.
+  `StudyDatabase.kt` migra o SQLite para a versão 4, persiste a rejeição
+  por conta e resolve o item em transação. A correção mantém a entidade e
+  a posição, com um novo identificador de operação. O descarte conserva
+  o registro local e ajusta a versão-base das operações posteriores da
+  mesma entidade, preservando as demais operações.
+- `StudySyncWorker.kt`, `StudyApp.kt` e `RejectedSyncChangeDialog.kt`
+  pausam a reexecução do lote rejeitado, mostram a entidade e o motivo,
+  pedem confirmação para o descarte e solicitam nova sincronização após
+  a decisão. Os textos ficam em `strings.xml`. As regras atualizadas
+  estão em `APP_RULES.md` e no README do backend.
+- `InvalidSyncChangePostgresIT.java` verificou os valores exatos e
+  imediatamente superiores aos limites, a duração zero e a retomada
+  depois de corrigir ou remover operações. O lote inicial não gravou
+  dados e o lote resolvido gravou três estudos. Em `backend/`, com JDK
+  25.0.2, Maven 3.9.12 e PostgreSQL 17.7, foram executados:
+
+  ```bash
+  ./scripts/test-postgres-summary.sh 'InvalidSyncChangePostgresIT,ScheduledStudySyncPostgresIT,SubjectKeyPostgresIT,StudySummaryPostgresIT'
+  mvn -o verify
+  ```
+
+- `StudyLimitsTest.kt` e a suíte Android foram executados com
+  `./gradlew --offline --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest`.
+  Passaram 11 testes unitários. No emulador Android API 37, passaram 14
+  testes de atomicidade e Pomodoro, 1 de registro manual offline e 2 de
+  recuperação da fila. A massa de atomicidade usa um agendamento futuro.
+- A instrumentação de `RejectedSyncChangeTest` foi executada com
+  `adb shell am instrument -w -r` e PostgreSQL local descartável, com
+  `adb reverse tcp:18088 tcp:18088`, `t08ApiUrl=http://127.0.0.1:18088`,
+  `t08AccountId` e um `t08Token` assinado para a conta de teste. A tela
+  corrigiu 1.441 para 1.440 minutos e confirmou o descarte do envio de um
+  assunto de 121 caracteres. O worker esvaziou a fila e o servidor
+  recebeu os três estudos válidos. O quarto estudo permaneceu no SQLite.
+  Também foi conferido o ajuste de versão-base após reabrir o SQLite e o
+  isolamento entre contas.
+- Evidências em `backend/target/t08/` e
+  `study-app-ui-android/app/build/reports/t08/`. A instância do backend
+  usada pelo emulador e o PostgreSQL correspondente foram encerrados.
+
+- Passaram 18 testes no PostgreSQL e 11 no H2. A execução separada de
+  `./gradlew --offline --no-daemon --no-configuration-cache :app:lintDebug`
+  passou com 0 erros, 100 avisos e 2 sugestões após uma falha interna do
+  analisador de Kotlin na primeira execução. `git diff --check` passou.
+
+T08 concluída. A próxima tarefa recomendada é T09, mediante aprovação.
+
+## T09 — versões e cursor sob concorrência
+
+O usuário autorizou a correção da concorrência entre transações REST e sync.
+Na reprodução em PostgreSQL isolado, duas edições com a mesma versão-base
+receberam HTTP 200. Em outro cenário, um download entre dois commits recebeu
+o evento de sequência maior e perdeu o anterior ao retomar do cursor.
+Uma revisão concorrente também avançou para o intervalo 1 quando deveria
+ter avançado para o 3.
+
+- `StudyService`, `SyncService` e `SyncDataRepository` bloqueiam a linha da
+  conta autenticada antes da primeira leitura usada para gravar. O bloqueio
+  abrange a validação da versão, os dados da entidade e a publicação de todos
+  os eventos até o commit. Downloads e escritas de outras contas puderam
+  prosseguir durante uma transação aberta.
+- O sync consulta o evento original por conta e `changeId`, com índice em
+  `schema.sql`. Um reenvio confirma a versão da operação mesmo depois de
+  alterações ou exclusões posteriores. Uma reutilização do ID com conteúdo
+  diferente identifica o item inválido. A API aceita exclusões com o campo
+  de conteúdo omitido ou nulo.
+- Uma única consulta lê até 501 eventos para devolver até 500 e calcular
+  `hasMore`. O cursor aponta para o último evento entregue. Foram conferidas
+  páginas de 500 e 1 eventos e uma página vazia que conservou o cursor.
+- `SyncConcurrencyPostgresIT` mantém aberta a transação de uma requisição
+  autenticada, aguarda o commit da segunda requisição ou a espera por bloqueio
+  observada pelo PostgreSQL e lê por uma terceira conexão. Os sete casos
+  cobrem criação, edição, rollback do lote em conflito, reenvio, exclusão
+  do último estudo e de sua revisão, cálculo de intervalo REST, paginação
+  e independência de contas. As suítes T06–T08 usam `PostgresTestAccount`
+  para criar a conta correspondente ao token das requisições de escrita.
+
+Em `backend/`, passaram **25 testes no PostgreSQL isolado**, incluindo os
+sete da T09, e **11 testes no H2**. A instância temporária foi encerrada.
+Foram executados os comandos abaixo.
+
+```bash
+./scripts/test-postgres-summary.sh 'SyncConcurrencyPostgresIT,InvalidSyncChangePostgresIT,ScheduledStudySyncPostgresIT,SubjectKeyPostgresIT,StudySummaryPostgresIT'
+mvn -o verify
+```
+
+O procedimento da T09 está no [README do backend](../backend/README.md).
+Evidências locais em `backend/target/t09/`, nos arquivos `before.log`,
+`postgres-final.log` e `verify.log`. A verificação `git diff --check` passou.
+
+T09 concluída. A próxima tarefa recomendada é a T10, mediante aprovação.
+
+## T10 — conflitos na interface e retomada da sincronização
+
+Em 2026-11-30, o usuário autorizou exibir conflitos na tela aberta e validar
+separadamente as duas opções de resolução.
+
+- `StudyApp.kt` relê os conflitos da conta ao receber o aviso do worker. O
+  banner e o diálogo usam o conflito persistido. `SyncConflictDialog.kt`
+  mantém a escolha explícita e avisa se ela não puder ser salva.
+- `StudySyncWorker.kt` pausa os envios enquanto houver conflito. O trabalho
+  que detecta HTTP 409 conclui depois de persistir a pausa, permitindo que
+  o WorkManager execute a retomada agendada pela escolha.
+- `StudyDatabase.kt` registra a última operação local e grava a escolha
+  em transação. Manter o servidor aplica seus dados ou sua exclusão e
+  remove da fila as operações substituídas desse registro. Manter o
+  dispositivo preserva o resultado local e reenvia sua última alteração
+  com ID novo e a versão do servidor como base. Os demais itens permanecem
+  na fila. Confirmações, downloads e cursor são gravados atomicamente por
+  página, com proteção contra versões anteriores do mesmo registro.
+- `SyncConflictResolutionTest.kt` abriu a atividade antes do HTTP 409 e
+  usou duas contas de teste com o Spring Boot e PostgreSQL 17.7 isolados.
+  **Manter servidor** preservou a exclusão na versão 2 e **Manter neste
+  dispositivo** enviou a exclusão local com base 2, confirmada na versão 3.
+  Ambos drenaram a fila e enviaram o item vizinho com seu ID original.
+  O terceiro teste reabriu o SQLite e confirmou que uma página mais antiga
+  não desfez uma exclusão já resolvida.
+
+Em `study-app-ui-android/`, foram executados os comandos abaixo com JDK 25.0.2.
+
+```bash
+./gradlew --offline --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+```
+
+Passaram 11 testes unitários. No emulador Android API 37, os 3 testes da T10
+e as 16 regressões selecionadas de atomicidade, Pomodoro, descarte na fila e
+registro manual offline passaram via `adb shell am instrument -w -r`. Os cenários da T10
+usaram `adb reverse tcp:18089 tcp:18089`, `t10ApiUrl=http://127.0.0.1:18089`
+e os argumentos `t10ServerAccount`, `t10ServerToken`, `t10DeviceAccount` e
+`t10DeviceToken` de duas contas descartáveis no backend. O WorkManager de teste
+liberou a restrição de rede para cada trabalho verificando o agendamento feito
+pela própria interface. O backend, o PostgreSQL e o emulador descartáveis
+foram encerrados.
+
+A primeira execução do lint encontrou uma falha interna do analisador Kotlin
+nos testes instrumentados. A nova execução de
+`./gradlew --offline --no-daemon --no-configuration-cache --max-workers=2 :app:lintDebug`
+passou com 0 erros, 92 avisos e 2 sugestões. `git diff --check` passou.
+Evidências locais em `study-app-ui-android/app/build/reports/t10/`.
+
+T10 concluída. A próxima tarefa recomendada é a T11, mediante aprovação.
+
+## T11 — renovação em andamento, logout e recuperação
+
+Em 2026-11-30, o usuário autorizou continuar a T11. A retomada encontrou a
+coordenação de sessão, a revogação no backend e cinco testes instrumentados
+já implementados no diretório. Nesta etapa, as respostas de erro do worker
+passaram a respeitar a mesma verificação de sessão usada para aplicar uma
+página de sincronização. A validação passou a exercitar também o trabalho
+agendado pelo app, a perda da chave e os dois casos de HTTP 401.
+
+- No Android, `AccountSessionStore.kt` só grava a rotação se a sessão que
+  iniciou o pedido ainda estiver ativa. Sair ou entrar novamente substitui as
+  credenciais e persiste a revogação numa única gravação de preferências.
+  `SessionRevocationWorker.kt` usa a cópia cifrada do refresh token e retoma
+  o envio quando há rede. Uma resposta de renovação superada também entra
+  na fila de revogação.
+- `StudySyncWorker.kt` verifica a sessão ao aplicar resultados e erros ao
+  SQLite e ao estado da sincronização. Um HTTP 401 definitivo da sessão atual
+  exige login e libera a cadeia do WorkManager para a próxima autenticação.
+  `StudyApp.kt` observa as credenciais, `AccountScreen.kt` apresenta o pedido
+  de login e `TrialExpiryWorker.kt` confirma a sessão antes de vincular dados.
+- No backend, `AuthenticationService.java`, `AuthenticationRepository.java` e
+  `schema.sql` associam as rotações ao login de origem. Renovação e logout
+  coordenam as transações pela linha da conta. Um token anterior permite
+  revogar o sucessor inclusive se a resposta se perder. Outro login da mesma
+  conta continua válido. O JWT de acesso já emitido mantém a validade de até
+  15 minutos. A revogação remota depende de conectividade e de uma credencial
+  de revogação legível. A cópia atual usa uma chave separada da chave da sessão.
+
+### Validação
+
+- Em `AccountSessionLifecycleTest.kt`, uma barreira retém o resultado depois
+  da resposta real do backend e antes de o worker aplicá-la. Logout, troca de
+  A para B e novo login em A aconteceram enquanto a resposta estava retida.
+  Após liberá-la, a sessão esperada, os IDs da fila e o cursor estavam
+  preservados. A conta B continuou isolada.
+- A falha de rede simulada manteve a revogação cifrada pendente após reabrir
+  o armazenamento. Liberar a restrição de rede do trabalho enfileirado pelo
+  app esvaziou a fila. O backend recusou a renovação do token sucessor com
+  HTTP 401. Uma renovação válida enviou apenas a fila da conta ativa.
+- O emulador também recebeu um 401 da sessão atual e um 401 atrasado após
+  novo login na mesma conta. Só a sessão atual exigiu novo login. Em dois
+  outros testes, a alteração do conteúdo cifrado e a remoção da chave do
+  Android Keystore levaram à tela de login mesmo após recriar a atividade.
+  A autenticação pela interface recuperou o estudo e a fila com os mesmos IDs.
+- No emulador API 37, os **8 testes da T11 passaram** com Spring Boot e
+  PostgreSQL 17.7 locais. A execução usou duas contas verificadas descartáveis
+  (`t11-a@example.test` e `t11-b@example.test`) com a senha de teste fornecida
+  ao runner em `t11Password`. Com a API local em 8080, usou-se
+  `adb reverse tcp:18081 tcp:8080`, o build abaixo e
+  `adb shell am instrument -w -r` selecionando a classe
+  `com.example.myapplication.AccountSessionLifecycleTest`.
+  Sem o argumento de senha, a suíte instrumentada pula esses cenários.
+- Em `study-app-ui-android/`, com JDK 25.0.2, o build dos dois APKs e os 11
+  testes unitários passaram.
+
+  ```bash
+  ./gradlew --offline --no-configuration-cache --max-workers=2 \
+    -PstudyAppApiBaseUrl=http://127.0.0.1:18081 \
+    :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+  ```
+
+- Os relatórios da execução anterior no backend foram conferidos. Em
+  `backend/`, `mvn verify` passou os 11 testes com H2 e
+  `./scripts/test-postgres-summary.sh 'RefreshLogoutPostgresIT,SyncConcurrencyPostgresIT'`
+  passou 8 testes com PostgreSQL. `RefreshLogoutPostgresIT.java` aguardou o
+  bloqueio real da transação de logout, confirmou a rotação de um token legado
+  e verificou a revogação do sucessor e a independência do segundo login.
+- Passaram também as 5 regressões instrumentadas de fila rejeitada e conflitos
+  (`RejectedSyncChangeTest` e `SyncConflictResolutionTest`), com três contas
+  descartáveis adicionais no mesmo backend. A execução final de
+  `:app:lintDebug`, offline e sem daemon, terminou com 0 erros, 92 avisos e
+  2 sugestões. A primeira execução emitiu mensagens internas do gerador de
+  sugestões de correção. `git diff --check` passou.
+
+Os relatórios locais desta retomada estão em
+`study-app-ui-android/app/build/reports/t11/` e as evidências do backend
+em `backend/target/t11/`. T11 concluída. A próxima tarefa recomendada é a
+T12, mediante aprovação.
+
+## T12 — limites de autenticação por conta e origem
+
+Em 2026-11-30, o usuário autorizou limitar os fluxos de autenticação por
+conta e origem, preservar a proteção dos códigos e validar a recuperação
+após o prazo e a equivalência das respostas.
+
+- `AuthenticationRateLimiter.java`, `AuthenticationController.java` e
+  `ApiExceptionHandler.java` aplicam limites por operação em janelas de
+  15 minutos. Solicitações válidas contam por IP da conexão e por e-mail
+  normalizado, inclusive para endereços inexistentes. Na renovação, a conta
+  é identificada por um token válido. No logout, vale o limite por IP.
+  HTTP 429 traz o tempo restante em `Retry-After`. Os contadores têm
+  capacidade limitada, expiram sem prolongar a janela em tentativas
+  bloqueadas e são reiniciados junto com cada instância.
+- `AuthenticationService.java` realiza uma verificação BCrypt também
+  quando não encontra a conta no login ou um código utilizável. Cadastro,
+  reenvio e recuperação mantêm as respostas condicionais. Quando o
+  `SmtpAccountEmailSender.java` falha, a transação reverte a emissão e o log
+  recebe um aviso sem dados de credenciais. A entrega ainda é síncrona e
+  pode influenciar o tempo da resposta.
+- `AuthenticationRepository.java` bloqueia a conta antes de emitir ou
+  verificar um código. O prazo continua em 15 minutos, com cinco tentativas
+  por código. O registro esgotado preserva o horário de emissão para manter
+  os 60 segundos de intervalo antes de um reenvio.
+- No Android, `AccountScreen.kt` e `strings.xml` apresentam a mensagem em
+  português. `StudySyncWorker.kt` trata o 429 como temporário e retorna a
+  tentativa ao WorkManager, preservando a sessão e os estudos pendentes.
+  `AccountSessionLifecycleTest.kt` confirma a fila preservada e o envio na
+  próxima tentativa.
+- Os valores dos limites e a configuração de origem estão no
+  [README do backend](../backend/README.md). O padrão em
+  `application.properties` ignora cabeçalhos de encaminhamento do cliente.
+  A origem atrás do proxy de produção precisa ser configurada na T23.
+
+### Validação
+
+- Em `backend/`, com JDK 25.0.2 e Maven 3.9.12, `mvn -o verify` passou
+  18 testes com H2. O comando abaixo passou oito testes com PostgreSQL
+  17.7 temporário, incluindo a regressão de renovação e logout da T11.
+
+  ```bash
+  ./scripts/test-postgres-summary.sh 'AuthenticationRateLimitTest,RefreshLogoutPostgresIT'
+  ```
+
+- `AuthenticationRateLimitTest.java` comparou status, corpo e
+  `Retry-After` para endereços existentes e inexistentes. Exercitou
+  limites por conta e IP, concorrência por conta, cabeçalhos forjados,
+  expiração da janela, recuperação com o mesmo refresh token, tentativas
+  e reenvio dos dois tipos de código, além de rollback com falha de SMTP.
+  O relógio de teste avançou sem aguardar os 15 minutos. A primeira
+  execução em PostgreSQL precisou de inicialização explícita do esquema
+  na nova suíte. A execução com essa correção passou.
+- Em `study-app-ui-android/`, com o mesmo JDK, passaram 11 testes
+  unitários e os dois builds de APK.
+
+  ```bash
+  ./gradlew --offline --no-configuration-cache --max-workers=2 \
+    -PstudyAppApiBaseUrl=http://127.0.0.1:18081 \
+    :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+  ```
+
+- No emulador API 37, `adb shell am instrument -w -r` executou os nove
+  testes de `AccountSessionLifecycleTest`, com o backend local e as contas
+  de teste da T11. O novo caso injeta o 429 no retorno de renovação.
+  O segundo envio usa a renovação real e sincroniza o estudo pendente.
+- A execução de `:app:lintDebug` offline, sem daemon e com dois workers
+  concluiu com zero erros, 92 avisos e duas sugestões.
+  `git diff --check` passou.
+
+As evidências locais estão em `backend/target/t12/` e
+`study-app-ui-android/app/build/reports/t12/`. T12 concluída. A próxima
+tarefa recomendada é a T13, mediante aprovação.
+
+## T13 — migrações versionadas e integridade por proprietário
+
+**Concluída em 2026-11-30.** O usuário autorizou implementar a T13 e validar
+PostgreSQL novo, legado sintético, órfãos, integridade por proprietário e
+restauração em um banco separado.
+
+- O Flyway passou a executar o antigo `schema.sql` como V1. V2 incorpora a
+  limpeza autorizada dos três tipos de registro sem proprietário e reutiliza
+  a normalização da T06 quando pendente. V3 exige proprietário existente nas
+  oito tabelas e protege os vínculos entre evento, versão e operação aplicada
+  pela conta. A sincronização grava o evento antes da marca de aplicação na
+  mesma transação. A referência à versão preserva o histórico de exclusões.
+- A primeira adoção de um esquema preenchido é explícita, com baseline 0.
+  O PostgreSQL aplica V1–V3 em grupo. Proprietário preenchido sem conta
+  correspondente ou colisão de revisões interrompe a atualização e reverte
+  as mudanças, inclusive a limpeza. A cópia sintética com referência
+  inválida conservou todas as linhas e migrou após corrigir a referência.
+- Arquivos principais em `backend/`: `pom.xml`, `application.properties`,
+  `src/main/resources/db/migration/`, migração Java V2 em `src/main/java/db/migration/`,
+  `LegacyDataRepository` e `SyncService`. O Flyway substitui o antigo
+  `LegacyDataCleanup` de inicialização. Os testes usam o mesmo caminho de
+  migração do backend. Foram atualizados os testes de inicialização e suas
+  massas de contas, e adicionados `MigrationPostgresIT`, `PostgresMigrationDatabase`
+  e os SQLs em `src/test/resources/migration/`. O procedimento de backup,
+  adoção e restauração está no README do backend. A regra consta no ADR 0001.
+
+### Validação local
+
+Em `backend/`, com JDK 25.0.2, Maven 3.9.12, PostgreSQL 17.7 e clientes
+`pg_dump` e `pg_restore` 18.6, passaram **18 testes com H2** e **37 com
+PostgreSQL**, sem falhas ou testes ignorados.
+
+```bash
+mvn verify
+./scripts/test-postgres-summary.sh 'MigrationPostgresIT,SubjectKeyPostgresIT,StudySummaryPostgresIT,InvalidSyncChangePostgresIT,ScheduledStudySyncPostgresIT,SyncConcurrencyPostgresIT,RefreshLogoutPostgresIT,AuthenticationRateLimitTest'
+```
+
+- Um banco vazio aplicou as três versões e uma segunda inicialização do
+  migrador aplicou zero. Também foi adotado um esquema anterior à T13 com
+  a T06 já concluída, chave Unicode expandida e sessão existente.
+- Foi gerado um dump do esquema anterior à T06, com duas contas e um órfão
+  em cada tabela de estudo. O dump foi restaurado em um banco vazio. Após a
+  migração dessa cópia, a comparação das linhas preservou ambas as contas e
+  seus dados nas oito tabelas. Apenas os três órfãos saíram. Backup e
+  restauração da V3 em outro banco preservaram os dados, as restrições,
+  o histórico Flyway e o cursor. Um novo evento avançou a sequência.
+- O PostgreSQL rejeitou proprietário nulo ou inexistente, referência de
+  sincronização cruzada, exclusão de conta com dependências e revisão
+  duplicada por conta. O mesmo assunto em contas distintas foi aceito.
+  As regressões cobriram normalização, idempotência, concorrência, resumo
+  mensal, autenticação e agendamentos.
+- O JAR de `mvn verify` iniciou em um cluster isolado com o legado sintético
+  usando `--spring.flyway.baseline-on-migrate=true`. A consulta via `psql`
+  confirmou baseline 0 e V1–V3 com sucesso e um estudo por conta.
+- Nos primeiros ensaios, a criação de banco dentro da transação do teste e a
+  conexão implícita de `pg_dump` impediram duas validações. A suíte final cria
+  bancos fora dessa transação e passa a URL explícita aos dois clientes.
+- Evidências atuais em `backend/target/surefire-reports/`. Uma execução
+  inicial de `mvn clean verify` recriou `backend/target/`. Os diretórios de
+  logs históricos citados em tarefas anteriores não estão mais disponíveis
+  nesse local. Os registros anteriores deste documento foram preservados.
+  `git diff --check` passou.
+
+A validação utilizou apenas bancos locais sintéticos. A validação em
+hospedagem pertence à T23. A próxima tarefa recomendada é a T14, mediante
+aprovação.
+
+## T14 — primeiro incremento do registro manual
+
+O usuário autorizou implementar a T14 em incrementos revisáveis a partir do
+registro manual e repetir a regressão offline. Neste incremento:
+
+- O formulário chama uma operação suspensa em `StudyRepository`. A
+  implementação em `LocalStudyRepository` valida e grava no contexto de I/O.
+  A transação em `StudyDatabase` preserva estudo, revisão e fila juntos.
+  Reutiliza a verificação de identidade que já protege a conclusão do Pomodoro.
+  O identificador permanece com o formulário durante a gravação e a retomada.
+- `RegisterStudiedStudyScreen` indica gravação em andamento, impede envios
+  repetidos e conserva os campos quando a gravação falha. `AppNavigation`
+  volta à tela anterior após a confirmação do SQLite, se o formulário ainda
+  estiver aberto.
+- `StudyApp` carrega o repositório e lê o estado da sincronização em I/O.
+  A interface observa a contagem na fila da conta ou do trial e a execução
+  do WorkManager. Falhas transitórias levam a uma nova tentativa automática.
+  Erros terminais do servidor com possibilidade de nova tentativa exibem
+  o botão para reenfileirar. Os avisos de conflito e rejeição continuam
+  levando aos fluxos de resolução existentes.
+- `StudySyncWorker` executa o acesso local e HTTP em I/O. O erro de uma
+  tentativa transitória é registrado no estado da conta ativa. As mensagens
+  foram adicionadas a `values/strings.xml`, e o comportamento foi registrado
+  em `study-app-ui-android/APP_RULES.md`.
+
+### Validação do incremento
+
+Em `study-app-ui-android/`, com JDK 25.0.2 e Android API 37 x86_64 descartável,
+em modo avião e com Wi-Fi e dados móveis desativados:
+
+```bash
+./gradlew --offline --no-configuration-cache --max-workers=2   :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+```
+
+O Gradle montou os dois APKs e executou **11 testes unitários**. O lint
+registrou **0 erros, 92 avisos e 2 sugestões**. `git diff --check` passou.
+
+A instrumentação usou `adb shell am instrument -w -r -e class`, com as classes
+`ManualStudyOfflineE2eTest`, `LocalStudyRepositoryAtomicityTest`,
+`StudyDatabasePersistenceTest` e `PomodoroFinalizationTest` no pacote
+`com.example.myapplication`.
+
+- O cenário manual usou instalação limpa. Um escritor reteve o SQLite
+  enquanto o formulário passou a mostrar progresso. Um gatilho rejeitou a
+  primeira gravação da revisão. O rollback deixou as três tabelas do fluxo
+  vazias e o formulário manteve os dados após recriar a Activity. A nova
+  tentativa voltou à lista de assuntos. Após reabrir o app, o histórico e
+  o calendário mostraram o estudo e a revisão do dia seguinte. Os IDs e as
+  duas operações pendentes foram preservados e a interface mostrou a contagem
+  antes e depois da reabertura. Resultado **OK (1 test)**.
+- As regressões de atomicidade, persistência e Pomodoro passaram juntas,
+  **OK (20 tests)**. O primeiro ensaio do Pomodoro encontrou o estudo criado
+  pelo cenário manual. Na repetição, a instalação descartável foi limpa
+  entre as suítes. O teste de repetição do registro manual manteve os mesmos
+  dois IDs de fila quando o mesmo estudo foi submetido novamente.
+
+- A regressão de sessão em `AccountSessionLifecycleTest` usou Spring Boot
+  e PostgreSQL 17.7 isolados e o APK debug apontado para a API local por
+  `adb reverse`. Cinco cenários passaram no primeiro lote. Os demais
+  atingiram o limite de login das contas de teste e passaram em um segundo
+  lote após reiniciar a instância local, totalizando **9 cenários**. A suíte
+  inclui renovação limitada com fila preservada e recuperação da sessão.
+  A instrumentação cobriu a nova tentativa de gravação pela interface.
+  O botão de nova tentativa para erro terminal de envio segue sem cenário
+  instrumentado de interface.
+
+Os resultados ficam em `app/build/reports/t14/`. O emulador, o backend e o
+PostgreSQL descartáveis foram encerrados. A T14 permanece em andamento.
+O próximo incremento recomendado é a migração das operações de agendamento
+e calendário. A atualização dos demais caminhos de dados, incluindo as ações
+dos diálogos de sincronização, continua no escopo da T14.
+
+## T14 — incremento de agendamento e calendário
+
+O usuário autorizou continuar a T14. Este incremento migra a criação e o
+cancelamento de agendamentos, a exclusão de estudos e o reagendamento de
+revisões para operações suspensas. A exclusão no histórico reaproveita o
+mesmo diálogo do calendário.
+
+- `StudyRepository`, `LocalStudyRepository`, `LocalStudyDataStore` e
+  `StudyDatabase` aplicam as gravações em I/O e mantêm os eventos da fila na
+  mesma transação. O reagendamento lê o índice atual da revisão dentro da
+  transação. A exclusão verifica os estudos do assunto e remove a revisão
+  somente após excluir o último estudo da mesma conta.
+- `ScheduleStudyScreen`, `CalendarScreen`, `SubjectDetailScreen` e
+  `AppNavigation` tratam progresso e falha local. O formulário volta à tela
+  de origem após salvar. No calendário os diálogos preservam a ação e permitem
+  nova tentativa, e a tela conserva o dia selecionado. O reagendamento exige
+  uma data de hoje em diante.
+- `LocalSaveAction` reúne o estado restaurável e o feedback usados pelos
+  formulários e confirmações, inclusive o registro manual. A nova tentativa
+  reaproveita a identidade do agendamento. Se a gravação já ocorreu, os
+  registros existentes, a fila ou a versão conhecida impedem novo envio com
+  o mesmo ID. A proteção também vale para o registro manual restaurado.
+  `strings.xml` e `APP_RULES.md` registram o comportamento visível.
+
+### Validação do incremento
+
+Executado em `study-app-ui-android/` com JDK 25.0.2.
+
+```bash
+./gradlew --offline --no-configuration-cache --max-workers=2 \
+  :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+```
+
+- Passaram 11 testes unitários e os builds dos dois APKs. O lint registrou
+  zero erros, 92 avisos e duas sugestões. `git diff --check` passou.
+- Emulador descartável Android API 37 em modo avião, com Wi-Fi e dados móveis
+  desativados. A instrumentação usou `adb shell am instrument -w -r -e class`
+  e AndroidJUnitRunner. Os cenários de interface usaram instalações limpas.
+- `ManualStudyOfflineE2eTest` passou novamente. Passaram também os 22 testes
+  de `LocalStudyRepositoryAtomicityTest`,
+  `StudyDatabasePersistenceTest` e `PomodoroFinalizationTest`. A repetição de
+  um agendamento cancelado preservou a exclusão e os mesmos eventos.
+  Uma revisão alterada no banco manteve o intervalo atual após reagendar,
+  e a exclusão preservou a revisão quando havia outro estudo do assunto.
+- O caso de isolamento local de `StudyReviewIdentityTest` passou. Ele usa
+  uma sessão de teste e SQLite local.
+- `CalendarStudyOfflineE2eTest` passou. Com o SQLite ocupado, o formulário
+  mostrou progresso. Falhas injetadas na fila reverteram a criação e o
+  cancelamento. A nova tentativa funcionou, e o formulário preservou os
+  campos após recriar a Activity. O cenário navegou ao mês seguinte,
+  reagendou mantendo o ID e o intervalo, reabriu o calendário e excluiu
+  o último estudo com a revisão. A contagem observável refletiu a fila
+  confirmada ao longo do percurso.
+- A primeira tentativa encontrou um aviso de travamento do Android System UI.
+  As seguintes usaram a interface desbloqueada. Para estabilizar a automação,
+  a massa colocou o estudo e o agendamento em dias distintos, o seletor foi
+  acionado pela descrição completa da data e o último ensaio usou o emulador
+  com `wm size 864x1920` e `wm density 320`. O APK de instrumentação foi
+  recompilado após o ajuste do seletor.
+
+Os 25 testes instrumentados e as evidências de build estão registrados em
+`app/build/reports/t14-calendar/`. O emulador descartável foi encerrado.
+A T14 permanece em andamento. O próximo incremento recomendado é migrar
+a finalização do Pomodoro e as ações dos diálogos de sincronização para I/O
+e testar a nova tentativa manual de envio.
+
+## T14 — finalização do Pomodoro e diálogos de sincronização
+
+O usuário autorizou continuar a melhoria T14 em 2026-11-30. Este incremento
+retoma os três itens recomendados após o calendário.
+
+- `PomodoroScreen`, `PomodoroSessionStore`, `AppNavigation` e
+  `StudyRepository` coordenam a identidade persistida do cronômetro, a
+  confirmação do SQLite e a limpeza da sessão na partição que iniciou a
+  operação. O formulário usa `LocalSaveAction`, indica progresso e conserva
+  os campos para nova tentativa. A navegação para o início verifica se a
+  tela de origem ainda está aberta.
+- `LocalStudyRepository`, `LocalStudyDataStore` e `StudyDatabase` calculam a
+  próxima revisão do Pomodoro a partir do registro da conta lido na própria
+  transação de finalização. Repetir o mesmo ID preserva a revisão e a fila.
+- `StudyApp`, `SyncConflictDialog` e `RejectedSyncChangeDialog` executam em
+  I/O a escolha entre versões, a correção e o descarte. Durante a gravação,
+  os controles indicam progresso e impedem nova submissão. Uma falha local
+  mantém o diálogo aberto. Após o commit, o app agenda o envio e atualiza os
+  dados pelo mesmo aviso que já observa do worker.
+- `APP_RULES.md` descreve o comportamento das telas. Os cenários de regressão
+  ficam em `PomodoroFinalizationTest`, `LocalStudyRepositoryAtomicityTest`,
+  `SyncConflictResolutionTest` e `RejectedSyncChangeTest`.
+
+### Validação do incremento
+
+Em `study-app-ui-android/`, os relatórios de `:app:testDebugUnitTest` confirmam
+**11 testes unitários aprovados**, sem casos ignorados. As tarefas
+`:app:assembleDebug` e `:app:assembleDebugAndroidTest` geraram os APKs
+instalados no emulador descartável Android API 37.
+
+A instrumentação usou `adb shell am instrument -w -r -e class` com
+`AndroidJUnitRunner`. Passaram **23 testes instrumentados**.
+
+- Nos cenários locais passaram os 17 testes de `LocalStudyRepositoryAtomicityTest`,
+  o registro manual offline e a finalização do Pomodoro. O teste do cronômetro
+  começou com uma sessão legada sem ID, reteve o SQLite até a tela indicar
+  gravação, injetou falhas no registro do estudo e na remoção do agendamento
+  e recriou a Activity. Ao retomar, confirmou um único estudo, a mesma revisão
+  e os mesmos eventos, inclusive ao simular uma reabertura logo após o commit.
+- Os quatro cenários de sincronização usaram contas descartáveis, Spring Boot e
+  PostgreSQL 17.7 locais via `adb reverse`. Passaram as duas escolhas de
+  conflito, incluindo falha local e nova tentativa. No cenário de rejeição,
+  a correção da duração sobreviveu à falha de gravação e o descarte do item
+  seguinte liberou o envio dos três estudos válidos, preservando os quatro
+  registros locais.
+- O teste do botão **Tentar novamente** simulou HTTP 403 no primeiro envio.
+  A interface reenfileirou o trabalho e o backend aceitou o mesmo ID de
+  alteração. O SQLite ficou sem pendências.
+
+A primeira execução com JDK 25.0.2 encontrou um JAR corrompido no cache
+transformado do Gradle. Um cache isolado resolveu a falha nos testes unitários
+e permitiu montar os dois APKs. Durante o lint, a mesma JVM encerrou com
+SIGSEGV. A execução final usou a JVM 25.0.4.1 do Android Studio, o cache
+isolado e este comando, a partir de `study-app-ui-android/`:
+
+```bash
+JAVA_HOME=/snap/android-studio/current/jbr ./gradlew --offline --no-daemon \
+  --no-configuration-cache --max-workers=1 \
+  '-Dorg.gradle.jvmargs=-Xmx2048m -XX:ActiveProcessorCount=2' :app:lintDebug
+```
+
+O lint terminou com **0 erros, 92 avisos e 2 sugestões**. `git diff --check`
+passou. Os resultados estão em `app/build/reports/t14-pomodoro-sync/` e
+`app/build/reports/lint-results-debug.html`. A retomada repetiu o cenário de
+rejeição, que havia sido interrompido. O emulador, o backend e o PostgreSQL
+descartáveis deste incremento foram encerrados.
+
+**T14 em andamento.** O próximo incremento recomendado é migrar as leituras
+da sessão do Pomodoro que ainda ocorrem na interface de navegação, na tela do
+cronômetro e em picture-in-picture. Também restam a leitura da sessão de conta
+na abertura do app e a saída da conta em `StudyApp`.
+
+## T14 — observação da sessão do Pomodoro
+
+Em 2026-11-30 o usuário autorizou o próximo incremento da T14. Além da
+navegação, do cronômetro e da janela flutuante, o cartão da tela Início fazia
+uma leitura periódica própria. As quatro interfaces agora usam a mesma sessão.
+
+- `PomodoroSessionStore.observe` registra o observador antes da primeira
+  leitura. Ele lê em I/O um retrato das preferências da partição ativa e
+  volta a ler quando uma das chaves desse proprietário muda. O cancelamento
+  remove o observador. O formato das preferências e a migração legada foram
+  preservados.
+- `StudyApp` aguarda o carregamento dos estudos e a primeira leitura da sessão
+  antes de habilitar a navegação. Um erro de tipo nas preferências permite
+  tentar a leitura de novo. `AppNavigation`, `HomeScreen` e `PomodoroScreen`
+  usam a sessão recebida. Ao reabrir o cronômetro, o serviço recebe o comando
+  para apresentar a sessão persistida, sem regravar uma cópia da tela.
+- `PomodoroCountdown.kt` atualiza o tempo visível a partir do prazo no relógio
+  monotônico. O cartão, o cronômetro e o modo picture-in-picture continuam a
+  contar entre mudanças persistidas de fase. A pausa interrompe a atualização
+  da contagem.
+
+### Validação do incremento
+
+Em `study-app-ui-android/`, a execução offline com a JVM 25.0.4.1 do Android
+Studio usou `./gradlew --offline --no-configuration-cache --max-workers=2`
+com `-Dorg.gradle.jvmargs=-Xmx2048m -XX:ActiveProcessorCount=3`. As tarefas
+`:app:testDebugUnitTest`, `:app:assembleDebug` e
+`:app:assembleDebugAndroidTest` passaram. Os XMLs confirmam **11 testes
+unitários**, sem falhas ou casos ignorados. A execução final de
+`:app:lintDebug` registrou **0 erros, 92 avisos e 2 sugestões**.
+
+Foram executados **5 testes instrumentados** em um emulador Android API 37,
+em modo avião, com Wi-Fi e dados móveis desativados. O comando foi
+`adb shell am instrument -w -r -e class`, com AndroidJUnitRunner e dados
+limpos entre as três classes.
+
+- `PomodoroObservationTest` passou nos dois cenários novos. Uma sessão
+  pausada apareceu com 08:41 no Início e no cronômetro. Após retomar e navegar
+  até Assuntos, o teste entrou em picture-in-picture pelo sistema e verificou
+  que os segundos avançaram. A janela refletiu uma pausa e a atualização para
+  um intervalo de 01:27. Ao limpar a sessão do proprietário, o relógio foi
+  a zero mesmo havendo uma sessão em outra partição. No segundo cenário,
+  uma preferência com tipo inválido mostrou o erro de leitura e a nova
+  tentativa recuperou o cronômetro pausado.
+- `PomodoroFinalizationTest` passou na regressão de recuperação e gravação
+  única. Os dois cenários de `TrialExpiryUiTest` confirmaram o bloqueio na
+  abertura e durante o uso, com sessão pausada e dados preservados.
+- No primeiro ensaio, um aviso de travamento do Android System UI cobriu o
+  aplicativo. Os dois testes de observação passaram após liberar a tela e
+  passaram novamente na execução com os APKs finais.
+
+`git diff --check` passou. Evidências em
+`study-app-ui-android/app/build/reports/t14-pomodoro-observe/`. O emulador
+descartável foi encerrado. A validação deste incremento foi local e offline.
+
+**T14 em andamento.** O próximo incremento recomendado é mover para I/O a
+leitura, a atualização observada e a saída da sessão de conta em `StudyApp`,
+com regressão do vínculo do trial e do isolamento ao sair ou trocar de conta.
+
+## T14 — sessão de conta e conclusão da regressão offline
+
+O usuário autorizou o último incremento em 2026-11-30 e a continuação em
+2026-12-01. A leitura inicial em I/O, o observador da sessão e parte do fluxo
+de saída já estavam no diretório de trabalho ao iniciar este incremento.
+
+- `StudyApp` usa o estado observado para liberar a navegação e atualizar a
+  partição ao entrar, trocar de conta ou sair. A saída confere a sessão sob o
+  mesmo bloqueio usado pela renovação. Uma renovação entre o toque e a
+  gravação mantém a sessão e permite repetir a saída. O erro de saída e a
+  abertura voluntária da tela de conta sobrevivem à recriação da Activity
+  para o mesmo proprietário.
+- `AccountSessionStore` observa as chaves da sessão cifrada, da revogação
+  ativa e da exigência de login. O observador lê a sessão e a exigência de
+  login juntas em I/O. `AccountScreen` vincula o trial e salva a sessão em
+  I/O após a autenticação. As regras visíveis estão em `APP_RULES.md`.
+- `AccountAccessOfflineTest` verifica a leitura bloqueada sem congelar a
+  tela, a recuperação de uma preferência inválida, a troca de conta com um
+  histórico aberto e a saída após renovar a sessão. O teste compara os
+  registros e os IDs da fila de cada proprietário depois de reabrir.
+- Em `AccountSessionLifecycleTest`, uma falha induzida no SQLite durante
+  o login preservou os dados do trial vencido. A nova tentativa vinculou o
+  estudo e a fila. Ao sair, a tela de conta voltou a bloquear o acesso,
+  inclusive após a recriação da Activity.
+- Na virada do mês, a regressão do calendário tentou tocar no dia 1 enquanto
+  a grade do mês anterior saía da tela. `CalendarScreen` agora identifica
+  cada dia pela data completa para acessibilidade. `OfflineStudyUiTest`,
+  `ManualStudyOfflineE2eTest` e `CalendarStudyOfflineE2eTest` usam essa data
+  e aguardam o cabeçalho do mês correto. O cenário do calendário sempre
+  atravessa ao menos uma mudança de mês.
+
+### Validação
+
+- Em `study-app-ui-android/`, com a JVM do Android Studio, foi executado
+  `./gradlew --offline --no-configuration-cache --max-workers=2 '-Dorg.gradle.jvmargs=-Xmx2048m -XX:ActiveProcessorCount=3' :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug`.
+- A instrumentação usou `adb shell am instrument -w -r -e class` com
+  `AndroidJUnitRunner`, em emuladores descartáveis Android API 37. Em
+  30/11 passaram os dois testes de interface de expiração do trial e os
+  três do worker de expiração, incluindo o vínculo do Pomodoro pausado.
+  Também passaram três cenários com Spring Boot e PostgreSQL 17.7 locais
+  via `adb reverse`: vínculo pelo login, recuperação da sessão cifrada
+  corrompida e saída durante uma renovação cuja resposta estava retida.
+- No primeiro ensaio de 30/11, um aviso de travamento do Android System UI
+  cobriu o app. O registro manual passou após liberar a tela. O último
+  ensaio do calendário naquele dia revelou o toque ambíguo na troca de mês,
+  corrigido nesta retomada.
+- Em 01/12, os APKs finais passaram nos quatro casos de
+  `ManualStudyOfflineE2eTest`, `CalendarStudyOfflineE2eTest` e
+  `AccountAccessOfflineTest` em modo avião, com Wi-Fi e dados móveis
+  desativados. O registro manual preservou estudo, revisão e os dois eventos
+  da fila após erro, nova tentativa e reabertura. O histórico e o calendário
+  exibiram os dados persistidos. O calendário confirmou o reagendamento e a
+  exclusão no SQLite e a sequência dos eventos. Os testes de conta
+  confirmaram a nova tentativa e o isolamento dos dados e da navegação.
+- No total do incremento, os relatórios confirmam **12 cenários
+  instrumentados distintos e 11 testes unitários aprovados**, sem casos
+  ignorados. O lint registrou **0 erros, 92 avisos e 2 sugestões**.
+  `git diff --check` passou. Relatórios em
+  `study-app-ui-android/app/build/reports/t14-account/`, com prefixo
+  `resumed-` para os resultados de 01/12.
+
+**T14 concluída.** A próxima tarefa recomendada é a T15, exclusão de conta
+no backend, mediante autorização.
+
+## T14 — correção de aderência às convenções
+
+Em 2026-12-01, o usuário autorizou corrigir os desvios de estilo encontrados
+na revisão das alterações existentes, sem iniciar a T15.
+
+- `PomodoroSessionStore` passou a qualificar com `this` ou
+  `this@PomodoroSessionStore` os acessos ao mutex e aos métodos do próprio
+  objeto. O `if` multilinha da finalização também usa um bloco explícito.
+- As duas novas serializações de `StudyApiIntegrationTest` passaram a acessar
+  o campo `objectMapper` com `this`.
+- Os tipos auxiliares privados revisados permaneceram inalterados: são pequenos
+  e exclusivos de seus contextos ou tipos no nível do arquivo, dentro da
+  exceção documentada para classes internas.
+- Em `study-app-ui-android/`, com JDK 25.0.2, o comando
+  `JAVA_HOME=/home/luan/.jdks/openjdk-25.0.2 ./gradlew --offline --no-daemon --no-configuration-cache :app:testDebugUnitTest`
+  passou. O build compilou o código Kotlin alterado e executou os testes
+  unitários com sucesso.
+- `git diff --check` passou. No backend, o Maven do sistema foi executado com
+  o JDK completo em `/home/luan/.jdks/openjdk-25.0.2`; `mvn test` compilou os
+  testes e passou **18 testes**, sem falhas, erros ou casos ignorados. O runtime
+  Java 25 instalado em `/usr/lib/jvm/java-25-openjdk-amd64` não contém `javac`;
+  para usá-lo na compilação é necessário instalar o pacote JDK correspondente.
+
+A T14 permanece concluída. A T15 continua pendente e sem início.

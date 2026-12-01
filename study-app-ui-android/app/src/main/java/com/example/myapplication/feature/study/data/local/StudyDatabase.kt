@@ -2,6 +2,7 @@ package com.example.myapplication.feature.study.data.local
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
@@ -9,11 +10,13 @@ import com.example.myapplication.feature.study.data.sync.AcceptedSyncChange
 import com.example.myapplication.feature.study.data.sync.DownloadedSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
+import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
+import com.example.myapplication.feature.study.domain.model.stableReviewId
+import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import java.time.LocalDate
-import java.util.Locale
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
@@ -110,6 +113,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                 PRIMARY KEY (account_id, entity_type, entity_id)
             )
         """.trimIndent())
+        this.createSyncRejections(db)
         db.execSQL("CREATE INDEX idx_study_account_date ON study_entries(account_id, study_date)")
         db.execSQL("CREATE INDEX idx_scheduled_account_date ON scheduled_studies(account_id, study_date)")
         db.execSQL("CREATE INDEX idx_pending_account_created ON pending_changes(account_id, created_at)")
@@ -164,7 +168,21 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                 )
             """.trimIndent())
         }
+        if (oldVersion < 4) {
+            this.createSyncRejections(db)
+        }
 
+
+    }
+
+    private fun createSyncRejections(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE sync_rejections (
+                account_id TEXT PRIMARY KEY,
+                change_id TEXT NOT NULL,
+                reason TEXT NOT NULL
+            )
+        """.trimIndent())
     }
 
     fun loadStudies(accountId: String): List<StudyEntry> =
@@ -211,12 +229,39 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
 
     fun recordStudyAndEnqueue(accountId: String, study: StudyEntry, review: ReviewSchedule) {
         this.inTransaction {
-            val db = super.writableDatabase
-            this.upsertLocalEntity(db, "study_entries", accountId, study.id, this.studyValues(accountId, study))
-            this.upsertLocalEntity(db, "review_schedules", accountId, review.id, this.reviewValues(accountId, review))
-            this.enqueueStudyUpsert(accountId, study)
-            this.enqueueReviewUpsert(accountId, review)
+            this.writeStudyAndReview(accountId, study, review)
         }
+    }
+
+    fun recordStudyOnceAndEnqueue(
+        accountId: String,
+        study: StudyEntry,
+        isReview: Boolean,
+        scheduledStudyId: String
+    ): Boolean =
+        this.inTransaction {
+            if (this.alreadySubmitted("study_entries", STUDY, accountId, study.id)) return@inTransaction false
+
+            val existingReview = super.writableDatabase.rawQuery(
+                "SELECT id, subject, due_date, interval_index FROM review_schedules WHERE account_id = ? AND subject_key = ?",
+                arrayOf(accountId, studySubjectKey(study.subject))
+            ).use { if (it.moveToFirst()) it.toReviewSchedule() else null }
+            val review = createNextReviewSchedule(study, existingReview, isReview, stableReviewId(accountId, study.subject))
+            this.writeStudyAndReview(accountId, study, review)
+
+            if (scheduledStudyId.isNotEmpty() && this.deleteScheduledStudy(accountId, scheduledStudyId) > 0) {
+                this.enqueueScheduledStudyDelete(accountId, scheduledStudyId)
+            }
+
+            true
+        }
+
+    private fun writeStudyAndReview(accountId: String, study: StudyEntry, review: ReviewSchedule) {
+        val db = super.writableDatabase
+        this.upsertLocalEntity(db, "study_entries", accountId, study.id, this.studyValues(accountId, study))
+        this.upsertLocalEntity(db, "review_schedules", accountId, review.id, this.reviewValues(accountId, review))
+        this.enqueueStudyUpsert(accountId, study)
+        this.enqueueReviewUpsert(accountId, review)
     }
 
     fun saveReviewAndEnqueue(accountId: String, review: ReviewSchedule) {
@@ -228,14 +273,80 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    fun scheduleStudyAndEnqueue(accountId: String, study: ScheduledStudy) {
+    fun scheduleStudyAndEnqueue(accountId: String, study: ScheduledStudy): Boolean =
         this.inTransaction {
-            this.upsertLocalEntity(
-                super.writableDatabase, "scheduled_studies", accountId, study.id, this.scheduledValues(accountId, study)
-            )
+            if (this.alreadySubmitted("scheduled_studies", SCHEDULED_STUDY, accountId, study.id)) {
+                return@inTransaction false
+            }
+
+            super.writableDatabase.insertOrThrow("scheduled_studies", null, this.scheduledValues(accountId, study))
             this.enqueueScheduledStudyUpsert(accountId, study)
+            true
         }
-    }
+
+    fun rescheduleReviewAndEnqueue(accountId: String, reviewId: String, newDate: LocalDate): Boolean =
+        this.inTransaction {
+            val current = super.writableDatabase.rawQuery(
+                "SELECT subject, due_date, interval_index FROM review_schedules WHERE account_id = ? AND id = ?",
+                arrayOf(accountId, reviewId)
+            ).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    ReviewSchedule(
+                        cursor.getString(0), LocalDate.parse(cursor.getString(1)), cursor.getInt(2), reviewId
+                    )
+                } else {
+                    null
+                }
+            }
+
+            if (current == null || current.dueDate == newDate) return@inTransaction false
+
+            super.writableDatabase.update(
+                "review_schedules",
+                ContentValues().apply { put("due_date", newDate.toString()) },
+                "account_id = ? AND id = ?",
+                arrayOf(accountId, reviewId)
+            )
+            this.enqueueReviewUpsert(accountId, current.copy(dueDate = newDate))
+            true
+        }
+
+    fun deleteStudyAndReviewIfLast(accountId: String, studyId: String): Boolean =
+        this.inTransaction {
+            val db = super.writableDatabase
+            val subject = db.rawQuery(
+                "SELECT subject FROM study_entries WHERE account_id = ? AND id = ?",
+                arrayOf(accountId, studyId)
+            ).use { if (it.moveToFirst()) it.getString(0) else null }
+                ?: return@inTransaction false
+
+            this.deleteStudy(accountId, studyId)
+            this.enqueueStudyDelete(accountId, studyId)
+
+            val key = studySubjectKey(subject)
+            val hasOtherStudies = db.rawQuery(
+                "SELECT subject FROM study_entries WHERE account_id = ?",
+                arrayOf(accountId)
+            ).use { cursor ->
+                generateSequence { if (cursor.moveToNext()) cursor.getString(0) else null }
+                    .any { studySubjectKey(it) == key }
+            }
+
+            if (!hasOtherStudies) {
+                val reviewId = db.rawQuery(
+                    "SELECT id FROM review_schedules WHERE account_id = ? AND subject_key = ?",
+                    arrayOf(accountId, key)
+                ).use { if (it.moveToFirst()) it.getString(0) else null }
+
+                if (reviewId != null) {
+                    this.deleteReviews(accountId, listOf(reviewId))
+                    this.enqueueReviewDelete(accountId, reviewId)
+                }
+
+            }
+
+            true
+        }
 
     fun deleteStudyAndEnqueue(accountId: String, studyId: String, reviewIds: List<String>) {
         this.inTransaction {
@@ -250,20 +361,37 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         }
     }
 
-    fun cancelScheduledStudyAndEnqueue(accountId: String, studyId: String) {
+    fun cancelScheduledStudyAndEnqueue(accountId: String, studyId: String): Boolean =
         this.inTransaction {
-            this.deleteScheduledStudy(accountId, studyId)
+
+            if (this.deleteScheduledStudy(accountId, studyId) == 0) return@inTransaction false
+
             this.enqueueScheduledStudyDelete(accountId, studyId)
+            true
         }
+
+    // A saved form can be restored after the user has already deleted its record.
+    private fun alreadySubmitted(table: String, entityType: String, accountId: String, entityId: String): Boolean {
+        val db = super.writableDatabase
+        return db.rawQuery(
+            """
+                SELECT 1 FROM $table WHERE account_id = ? AND id = ?
+                UNION ALL
+                SELECT 1 FROM pending_changes WHERE account_id = ? AND entity_type = ? AND entity_id = ?
+                LIMIT 1
+            """.trimIndent(),
+            arrayOf(accountId, entityId, accountId, entityType, entityId)
+        ).use { it.moveToFirst() } || this.serverVersion(db, accountId, entityType, entityId) > 0L
     }
 
-    private fun inTransaction(operation: () -> Unit) {
+    private fun <T> inTransaction(operation: () -> T): T {
         val db = super.writableDatabase
         db.beginTransaction()
 
         try {
-            operation()
+            val result = operation()
             db.setTransactionSuccessful()
+            return result
         } finally {
             db.endTransaction()
         }
@@ -335,13 +463,12 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         enqueueChange(accountId, SCHEDULED_STUDY, studyId, DELETE, null)
     }
 
-    fun deleteScheduledStudy(accountId: String, studyId: String) {
+    fun deleteScheduledStudy(accountId: String, studyId: String): Int =
         super.writableDatabase.delete(
             "scheduled_studies",
             "account_id = ? AND id = ?",
             arrayOf(accountId, studyId)
         )
-    }
 
     fun loadReviews(accountId: String): List<ReviewSchedule> =
         super.readableDatabase.rawQuery(
@@ -354,18 +481,16 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             buildList {
 
                 while (cursor.moveToNext()) {
-                    add(
-                        ReviewSchedule(
-                            id = cursor.getString(0),
-                            subject = cursor.getString(1),
-                            dueDate = LocalDate.parse(cursor.getString(2)),
-                            intervalIndex = cursor.getInt(3)
-                        )
-                    )
+                    add(cursor.toReviewSchedule())
                 }
 
             }
         }
+
+    private fun Cursor.toReviewSchedule() = ReviewSchedule(
+        id = this.getString(0), subject = this.getString(1),
+        dueDate = LocalDate.parse(this.getString(2)), intervalIndex = this.getInt(3)
+    )
 
     fun replaceReviews(accountId: String, reviews: List<ReviewSchedule>) {
         val db = super.writableDatabase
@@ -409,15 +534,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         payload: JSONObject?
     ) {
         val db = super.writableDatabase
-        val version = db.rawQuery(
-            """
-                SELECT server_version FROM sync_entity_versions
-                WHERE account_id = ? AND entity_type = ? AND entity_id = ?
-            """.trimIndent(),
-            arrayOf(accountId, entityType, entityId)
-        ).use { cursor ->
-            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
-        }
+        val version = this.serverVersion(db, accountId, entityType, entityId)
         val pendingCount = db.rawQuery(
             """
                 SELECT COUNT(*) FROM pending_changes
@@ -444,11 +561,10 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         )
         db.execSQL(
             """
-                UPDATE sync_conflicts SET submitted_version = ?, local_operation = ?, local_payload = ?
+                UPDATE sync_conflicts SET local_operation = ?, local_payload = ?
                 WHERE account_id = ? AND entity_type = ? AND entity_id = ?
             """.trimIndent(),
             arrayOf<Any?>(
-                baseVersion,
                 operation,
                 payload?.toString(),
                 accountId,
@@ -456,6 +572,14 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                 entityId
             )
         )
+    }
+
+    fun pendingChangeCount(accountId: String): Int = super.readableDatabase.rawQuery(
+        "SELECT COUNT(*) FROM pending_changes WHERE account_id = ?",
+        arrayOf(accountId)
+    ).use { cursor ->
+        cursor.moveToFirst()
+        cursor.getInt(0)
     }
 
     fun pendingChanges(accountId: String, limit: Int): List<PendingSyncChange> =
@@ -485,6 +609,75 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             }
         }
 
+    fun rejectPendingChange(accountId: String, changeId: String, reason: String) {
+        super.writableDatabase.execSQL(
+            """
+                INSERT OR REPLACE INTO sync_rejections(account_id, change_id, reason)
+                SELECT account_id, change_id, ? FROM pending_changes WHERE account_id = ? AND change_id = ?
+            """.trimIndent(),
+            arrayOf(reason, accountId, changeId)
+        )
+    }
+
+    fun rejectedChange(accountId: String): RejectedSyncChange? = super.readableDatabase.rawQuery(
+        """
+            SELECT p.change_id, p.entity_type, p.entity_id, p.operation, p.base_version, p.payload, r.reason
+            FROM sync_rejections r JOIN pending_changes p
+              ON p.account_id = r.account_id AND p.change_id = r.change_id
+            WHERE r.account_id = ?
+        """.trimIndent(),
+        arrayOf(accountId)
+    ).use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        RejectedSyncChange(
+            PendingSyncChange(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                cursor.getLong(4), cursor.getString(5)?.let(::JSONObject)
+            ),
+            cursor.getString(6)
+        )
+    }
+
+    fun resolveRejectedChange(accountId: String, changeId: String, correctedPayload: JSONObject?): Boolean =
+        this.inTransaction {
+            val rejected = this.rejectedChange(accountId)?.change ?: return@inTransaction false
+
+            if (rejected.changeId != changeId) return@inTransaction false
+
+            val db = super.writableDatabase
+            val selected = arrayOf(accountId, changeId)
+            val later = arrayOf(accountId, rejected.entityType, rejected.entityId, rejected.baseVersion.toString())
+            val laterChanges = "account_id = ? AND entity_type = ? AND entity_id = ? AND base_version > ?"
+
+            if (correctedPayload == null) {
+                db.delete("pending_changes", "account_id = ? AND change_id = ?", selected)
+                db.execSQL("UPDATE pending_changes SET base_version = base_version - 1 WHERE $laterChanges", later)
+            } else {
+                check(rejected.operation == UPSERT)
+                val correctedId = UUID.randomUUID().toString()
+                db.update("pending_changes", ContentValues().apply {
+                    put("change_id", correctedId)
+                    put("payload", correctedPayload.toString())
+                }, "account_id = ? AND change_id = ?", selected)
+                val hasLaterChanges = db.rawQuery(
+                    "SELECT 1 FROM pending_changes WHERE $laterChanges LIMIT 1", later
+                ).use { it.moveToFirst() }
+
+                if (!hasLaterChanges) {
+                    this.applyChangeToLocalDatabase(
+                        db, accountId, DownloadedSyncChange(
+                            0, correctedId, rejected.entityType, rejected.entityId, UPSERT,
+                            rejected.baseVersion, correctedPayload
+                        ), replaceExisting = false
+                    )
+                }
+
+            }
+
+            db.delete("sync_rejections", "account_id = ? AND change_id = ?", selected)
+            true
+        }
+
     fun syncCursor(accountId: String): Long =
         super.readableDatabase.rawQuery(
             "SELECT cursor FROM sync_state WHERE account_id = ?",
@@ -492,6 +685,19 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         ).use { cursor ->
             if (cursor.moveToFirst()) cursor.getLong(0) else 0L
         }
+
+    fun applySyncPage(
+        accountId: String,
+        accepted: List<AcceptedSyncChange>,
+        changes: List<DownloadedSyncChange>,
+        cursor: Long
+    ) {
+        this.inTransaction {
+            this.markAccepted(accountId, accepted)
+            this.applyServerChanges(accountId, changes)
+            this.saveSyncCursor(accountId, maxOf(this.syncCursor(accountId), cursor))
+        }
+    }
 
     fun markAccepted(accountId: String, accepted: List<AcceptedSyncChange>) {
         val db = super.writableDatabase
@@ -503,15 +709,16 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                     .firstOrNull { it.changeId == change.changeId }
 
                 if (pending != null) {
-                    this.saveServerVersion(
-                        db,
-                        accountId,
-                        pending.entityType,
-                        pending.entityId,
-                        change.version,
-                        pending.operation == DELETE
-                    )
-                    db.delete("pending_changes", "change_id = ?", arrayOf(change.changeId))
+                    val currentVersion = this.serverVersion(db, accountId, pending.entityType, pending.entityId)
+
+                    if (change.version > currentVersion) {
+                        this.saveServerVersion(
+                            db, accountId, pending.entityType, pending.entityId, change.version,
+                            pending.operation == DELETE
+                        )
+                    }
+
+                    db.delete("pending_changes", "account_id = ? AND change_id = ?", arrayOf(accountId, change.changeId))
                 }
 
             }
@@ -527,6 +734,11 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
 
         try {
             changes.forEach { change ->
+                val currentVersion = this.serverVersion(db, accountId, change.entityType, change.entityId)
+
+                // Upload acknowledgements and conflict resolutions can be ahead of the download cursor.
+                if (change.version < currentVersion) return@forEach
+
                 val localChanges = db.rawQuery(
                     """
                         SELECT COUNT(*) FROM pending_changes
@@ -569,27 +781,20 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
     }
 
     fun recordConflict(accountId: String, conflict: PendingSyncConflict) {
-        val pending = pendingChanges(accountId, Int.MAX_VALUE)
-            .filter {
-                it.entityType == conflict.entityType && it.entityId == conflict.entityId
-            }
-            .lastOrNull()
-            ?: throw IllegalStateException("Conflicting local change is no longer queued.")
-        super.writableDatabase.insertWithOnConflict(
-            "sync_conflicts",
-            null,
-            ContentValues().apply {
-                put("account_id", accountId)
-                put("entity_type", conflict.entityType)
-                put("entity_id", conflict.entityId)
-                put("submitted_version", conflict.submittedVersion)
-                put("server_version", conflict.serverVersion)
-                put("server_operation", conflict.serverOperation)
-                put("local_operation", pending.operation)
-                put("local_payload", pending.payload?.toString())
-                put("server_payload", conflict.serverPayload?.toString())
-            },
-            SQLiteDatabase.CONFLICT_REPLACE
+        super.writableDatabase.execSQL(
+            """
+                INSERT OR REPLACE INTO sync_conflicts (
+                    account_id, entity_type, entity_id, submitted_version, server_version,
+                    server_operation, local_operation, local_payload, server_payload
+                )
+                SELECT account_id, entity_type, entity_id, ?, ?, ?, operation, payload, ?
+                FROM pending_changes WHERE account_id = ? AND entity_type = ? AND entity_id = ?
+                ORDER BY created_at DESC, rowid DESC LIMIT 1
+            """.trimIndent(),
+            arrayOf<Any?>(
+                conflict.submittedVersion, conflict.serverVersion, conflict.serverOperation,
+                conflict.serverPayload?.toString(), accountId, conflict.entityType, conflict.entityId
+            )
         )
     }
 
@@ -622,15 +827,27 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             }
         }
 
-    fun resolveConflict(accountId: String, conflict: PendingSyncConflict, keepServer: Boolean) {
-        val db = super.writableDatabase
-        db.beginTransaction()
+    fun resolveConflict(accountId: String, conflict: PendingSyncConflict, keepServer: Boolean): Boolean =
+        this.inTransaction {
+            val current = this.pendingConflicts(accountId).firstOrNull {
+                it.entityType == conflict.entityType && it.entityId == conflict.entityId
+            } ?: return@inTransaction false
 
-        try {
-            db.delete(
-                "pending_changes",
-                "account_id = ? AND entity_type = ? AND entity_id = ?",
-                arrayOf(accountId, conflict.entityType, conflict.entityId)
+            if (current.copy(localPayload = null, serverPayload = null) !=
+                conflict.copy(localPayload = null, serverPayload = null) ||
+                current.localPayload?.toString() != conflict.localPayload?.toString() ||
+                current.serverPayload?.toString() != conflict.serverPayload?.toString()
+            ) {
+                return@inTransaction false
+            }
+
+            val db = super.writableDatabase
+            val entity = arrayOf(accountId, current.entityType, current.entityId)
+            val filter = "account_id = ? AND entity_type = ? AND entity_id = ?"
+            db.delete("pending_changes", filter, entity)
+            this.saveServerVersion(
+                db, accountId, current.entityType, current.entityId, current.serverVersion,
+                current.serverOperation == DELETE
             )
 
             if (keepServer) {
@@ -639,55 +856,30 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                     accountId,
                     DownloadedSyncChange(
                         sequence = 0,
-                        changeId = UUID.randomUUID().toString(),
-                        entityType = conflict.entityType,
-                        entityId = conflict.entityId,
-                        operation = conflict.serverOperation,
-                        version = conflict.serverVersion,
-                        payload = conflict.serverPayload
-                    )
-                )
-                this.saveServerVersion(
-                    db,
-                    accountId,
-                    conflict.entityType,
-                    conflict.entityId,
-                    conflict.serverVersion,
-                    conflict.serverOperation == DELETE
+                        changeId = "",
+                        entityType = current.entityType,
+                        entityId = current.entityId,
+                        operation = current.serverOperation,
+                        version = current.serverVersion,
+                        payload = current.serverPayload
+                    ),
+                    replaceExisting = false
                 )
             } else {
-                this.saveServerVersion(
-                    db,
-                    accountId,
-                    conflict.entityType,
-                    conflict.entityId,
-                    conflict.serverVersion,
-                    conflict.serverOperation == DELETE
-                )
-                enqueueChange(
-                    accountId,
-                    conflict.entityType,
-                    conflict.entityId,
-                    conflict.localOperation,
-                    conflict.localPayload
+                this.enqueueChange(
+                    accountId, current.entityType, current.entityId, current.localOperation, current.localPayload
                 )
             }
 
-            db.delete(
-                "sync_conflicts",
-                "account_id = ? AND entity_type = ? AND entity_id = ?",
-                arrayOf(accountId, conflict.entityType, conflict.entityId)
-            )
-            db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+            db.delete("sync_conflicts", filter, entity)
+            true
         }
-    }
 
     private fun applyChangeToLocalDatabase(
         db: SQLiteDatabase,
         accountId: String,
-        change: DownloadedSyncChange
+        change: DownloadedSyncChange,
+        replaceExisting: Boolean = true
     ) {
 
         val table = when (change.entityType) {
@@ -731,7 +923,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             REVIEW -> ContentValues().apply {
                 put("id", change.entityId)
                 put("account_id", accountId)
-                put("subject_key", this@StudyDatabase.subjectKey(payload.getString("subject")))
+                put("subject_key", studySubjectKey(payload.getString("subject")))
                 put("subject", payload.getString("subject"))
                 put("due_date", payload.getString("dueDate"))
                 put("interval_index", payload.getInt("intervalIndex"))
@@ -739,8 +931,23 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             else -> throw IllegalArgumentException("Unknown sync entity: ${change.entityType}")
         }
 
-        db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        if (replaceExisting) {
+            db.insertWithOnConflict(table, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        } else {
+            this.upsertLocalEntity(db, table, accountId, change.entityId, values)
+        }
     }
+
+    private fun serverVersion(db: SQLiteDatabase, accountId: String, entityType: String, entityId: String): Long =
+        db.rawQuery(
+            """
+                SELECT server_version FROM sync_entity_versions
+                WHERE account_id = ? AND entity_type = ? AND entity_id = ?
+            """.trimIndent(),
+            arrayOf(accountId, entityType, entityId)
+        ).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+        }
 
     private fun saveServerVersion(
         db: SQLiteDatabase,
@@ -772,7 +979,8 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             val scopes = arrayOf("", installationId)
             val studies = scopes.flatMap(::loadStudies).distinctBy { it.id }
             val schedules = scopes.flatMap(::loadScheduledStudies).distinctBy { it.id }
-            val reviews = scopes.flatMap(::loadReviews).distinctBy { it.subjectKey() }
+            val reviews = scopes.flatMap(::loadReviews).distinctBy { studySubjectKey(it.subject) }
+            val accountReviews = this.loadReviews(accountId).associateBy { studySubjectKey(it.subject) }
             db.delete("pending_changes", "account_id IN (?, ?)", scopes)
             db.delete("sync_entity_versions", "account_id IN (?, ?)", scopes)
             db.delete("sync_state", "account_id IN (?, ?)", scopes)
@@ -786,29 +994,6 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                 arrayOf(accountId, *scopes)
             )
 
-            reviews.forEach { review ->
-                db.delete(
-                    "review_schedules",
-                    "account_id IN (?, ?) AND subject_key = ? AND id != ?",
-                    arrayOf(*scopes, this@StudyDatabase.subjectKey(review.subject), review.id)
-                )
-                db.delete(
-                    "review_schedules",
-                    "account_id = ? AND subject_key = ?",
-                    arrayOf(accountId, this@StudyDatabase.subjectKey(review.subject))
-                )
-                val stableReview = review.copy(id = this.stableReviewId(accountId, review.subject))
-                db.update(
-                    "review_schedules",
-                    ContentValues().apply {
-                        put("id", stableReview.id)
-                        put("account_id", accountId)
-                    },
-                    "account_id IN (?, ?) AND id = ?",
-                    arrayOf(*scopes, review.id)
-                )
-            }
-
             studies.forEach { enqueueChange(accountId, STUDY, it.id, UPSERT, it.toPayload()) }
 
             schedules.forEach {
@@ -816,8 +1001,13 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             }
 
             reviews.forEach { review ->
-                val stableReview = review.copy(id = this.stableReviewId(accountId, review.subject))
-                enqueueChange(accountId, REVIEW, stableReview.id, UPSERT, stableReview.toPayload())
+                val subjectKey = studySubjectKey(review.subject)
+                val claimedReview = review.copy(
+                    id = accountReviews[subjectKey]?.id ?: stableReviewId(accountId, review.subject)
+                )
+                db.delete("review_schedules", "account_id IN (?, ?) AND subject_key = ?", arrayOf(*scopes, subjectKey))
+                this.upsertLocalEntity(db, "review_schedules", accountId, claimedReview.id, this.reviewValues(accountId, claimedReview))
+                this.enqueueReviewUpsert(accountId, claimedReview)
             }
 
             db.setTransactionSuccessful()
@@ -979,19 +1169,10 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
     private fun reviewValues(accountId: String, review: ReviewSchedule) = ContentValues().apply {
         put("id", review.id)
         put("account_id", accountId)
-        put("subject_key", this@StudyDatabase.subjectKey(review.subject))
+        put("subject_key", studySubjectKey(review.subject))
         put("subject", review.subject)
         put("due_date", review.dueDate.toString())
         put("interval_index", review.intervalIndex)
-    }
-
-    private fun subjectKey(subject: String) = subject.trim().lowercase(Locale.ROOT)
-
-    private fun ReviewSchedule.subjectKey() = this@StudyDatabase.subjectKey(this.subject)
-
-    private fun stableReviewId(accountId: String, subject: String): String {
-        val key = "$accountId:${this.subjectKey(subject)}"
-        return UUID.nameUUIDFromBytes(key.toByteArray(Charsets.UTF_8)).toString()
     }
 
     private fun StudyEntry.toPayload() = JSONObject()
@@ -1021,7 +1202,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         const val UPSERT = "UPSERT"
         const val DELETE = "DELETE"
         private const val DATABASE_NAME = "study_app.db"
-        private const val DATABASE_VERSION = 3
+        private const val DATABASE_VERSION = 4
         private const val LEGACY_MIGRATION_KEY = "legacy_data_migrated_to_sqlite"
         private const val LEGACY_STUDIES_KEY = "user_study_entries"
         private const val LEGACY_SCHEDULED_KEY = "user_scheduled_studies"

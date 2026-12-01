@@ -3,8 +3,11 @@ package com.studyapp.backend.api;
 import com.studyapp.backend.service.AuthenticationService;
 import com.studyapp.backend.service.ResourceNotFoundException;
 import com.studyapp.backend.service.SyncService;
+import com.studyapp.backend.service.AuthenticationRateLimiter.RateLimitExceededException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -18,6 +21,15 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail handleNotFound(ResourceNotFoundException exception) {
         return this.problem(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    ResponseEntity<ProblemDetail> handleAuthenticationRateLimit(RateLimitExceededException exception) {
+        ProblemDetail problem = this.problem(HttpStatus.TOO_MANY_REQUESTS,
+                "Too many authentication requests. Wait before trying again.");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
+                .body(problem);
     }
 
     @ExceptionHandler(AuthenticationService.InvalidCredentialsException.class)
@@ -41,6 +53,13 @@ public class ApiExceptionHandler {
     ProblemDetail handleInvalidActionCode(
             AuthenticationService.InvalidActionCodeException exception) {
         return this.problem(HttpStatus.BAD_REQUEST, "Code is invalid or expired.");
+    }
+
+    @ExceptionHandler(SyncService.InvalidSyncChangeException.class)
+    ProblemDetail handleInvalidSyncChange(SyncService.InvalidSyncChangeException exception) {
+        ProblemDetail problem = this.problem(HttpStatus.BAD_REQUEST, exception.getMessage());
+        problem.setProperty("changeId", exception.changeId());
+        return problem;
     }
 
     @ExceptionHandler(SyncService.SyncConflictException.class)

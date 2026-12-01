@@ -11,14 +11,18 @@ import java.util.List;
 
 public final class ApiModels {
 
+    public static final int MAX_SUBJECT_LENGTH = 120;
+    public static final int MAX_DESCRIPTION_LENGTH = 2_000;
+    public static final int MAX_STUDY_MINUTES = 1_440;
+
     private ApiModels() {
     }
 
     public record StudyRequest(
             @NotNull LocalDate date,
-            @NotBlank @Size(max = 120) String subject,
-            @Size(max = 2000) String description,
-            @Min(1) @Max(1440) int durationMinutes,
+            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) String subject,
+            @Size(max = MAX_DESCRIPTION_LENGTH) String description,
+            @Min(1) @Max(MAX_STUDY_MINUTES) int durationMinutes,
             @Min(1) int sessionCount
     ) {}
 
@@ -29,10 +33,10 @@ public final class ApiModels {
 
     public record ScheduledStudyRequest(
             @NotNull LocalDate date,
-            @NotBlank @Size(max = 120) String subject,
+            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) String subject,
             @Min(1) int sessionCount,
-            @Min(1) @Max(1440) int studyMinutes,
-            @Min(1) @Max(1440) int breakMinutes
+            @Min(1) @Max(MAX_STUDY_MINUTES) int studyMinutes,
+            @Min(1) @Max(MAX_STUDY_MINUTES) int breakMinutes
     ) {}
 
     public record ScheduledStudyResponse(
@@ -47,8 +51,8 @@ public final class ApiModels {
     public record RescheduleReviewRequest(@NotNull LocalDate dueDate) {}
 
     public record FlashcardGenerationRequest(
-            @NotBlank @Size(max = 120) String subject,
-            @NotNull @Size(max = 100) List<@NotBlank @Size(max = 2000) String> studySummaries
+            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) String subject,
+            @NotNull @Size(max = 100) List<@NotBlank @Size(max = MAX_DESCRIPTION_LENGTH) String> studySummaries
     ) {}
 
     public record Flashcard(String question, String answer) {}

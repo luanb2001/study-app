@@ -34,11 +34,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -51,7 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
-import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
+import com.example.myapplication.feature.pomodoro.ui.rememberRemainingSeconds
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
@@ -64,7 +60,6 @@ import com.example.myapplication.ui.theme.spacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.delay
 
 private data class HomePlanEntry(
     val key: String,
@@ -80,6 +75,7 @@ private data class HomePlanEntry(
 fun HomeScreen(
     modifier: Modifier = Modifier,
     studyRepository: StudyRepository,
+    activePomodoro: PomodoroSessionState?,
     onStartStudy: () -> Unit = {},
     onScheduleStudy: () -> Unit = {},
     onStartReview: (String) -> Unit = {},
@@ -88,17 +84,6 @@ fun HomeScreen(
     canStartStudy: Boolean = true,
     onSeeProgress: () -> Unit = {}
 ) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var activePomodoro by remember {
-        mutableStateOf(PomodoroSessionStore.load(context))
-    }
-    LaunchedEffect(context) {
-        while (true) {
-            activePomodoro = PomodoroSessionStore.load(context)
-            delay(1_000L)
-        }
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -335,7 +320,7 @@ private fun ActiveSessionHero(
     session: PomodoroSessionState,
     onContinue: () -> Unit
 ) {
-    val remainingSeconds = session.currentRemainingSeconds()
+    val remainingSeconds = rememberRemainingSeconds(session)
     val duration = (if (session.phase == PomodoroPhase.BREAK) {
         session.breakMinutes
     } else {

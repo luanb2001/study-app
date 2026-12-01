@@ -7,27 +7,22 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.example.myapplication.R
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.feature.calendar.ui.CalendarScreen
 import com.example.myapplication.feature.home.ui.HomeScreen
-import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
 import com.example.myapplication.feature.pomodoro.ui.PomodoroScreen
 import com.example.myapplication.feature.profile.ui.ProfileScreen
-import com.example.myapplication.feature.study.data.mock.MockFlashcardGenerator
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
@@ -39,7 +34,6 @@ import com.example.myapplication.feature.study.ui.StartStudyScreen
 import com.example.myapplication.feature.subjects.ui.SubjectDetailScreen
 import com.example.myapplication.feature.subjects.ui.SubjectsScreen
 import java.time.LocalDate
-import kotlinx.coroutines.delay
 
 object Routes {
     const val HOME = "home"
@@ -57,11 +51,10 @@ object Routes {
     const val SCHEDULED_STUDY_ID_ARGUMENT = "scheduledStudyId"
     const val SUBJECT_DETAIL_PREFIX = "subject/"
     const val REVIEW_MODE_PREFIX = "review_mode/"
-    const val FLASHCARDS_PREFIX = "flashcards/"
     const val POMODORO_PREFIX = "pomodoro/"
     const val SUBJECT_DETAIL = "$SUBJECT_DETAIL_PREFIX{$SUBJECT_ARGUMENT}"
     const val REVIEW_MODE = "$REVIEW_MODE_PREFIX{$SUBJECT_ARGUMENT}"
-    const val FLASHCARDS = "$FLASHCARDS_PREFIX{$SUBJECT_ARGUMENT}"
+    const val FLASHCARDS_DEMO = "flashcards-demo"
     const val REGISTER_STUDY_WITH_SUBJECT = "$REGISTER_STUDY?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
     const val SCHEDULE_STUDY_WITH_SUBJECT = "$SCHEDULE_STUDY?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
     const val START_STUDY_WITH_SUBJECT = "$START_STUDY?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
@@ -78,9 +71,6 @@ object Routes {
     fun reviewMode(subject: String): String =
         "$REVIEW_MODE_PREFIX${Uri.encode(subject)}"
 
-    fun flashcards(subject: String): String =
-        "$FLASHCARDS_PREFIX${Uri.encode(subject)}"
-
     fun registerStudy(subject: String): String =
         "$REGISTER_STUDY?$SUBJECT_ARGUMENT=${Uri.encode(subject)}"
 
@@ -95,6 +85,8 @@ object Routes {
 fun AppNavigation(
     navController: NavHostController,
     studyRepository: StudyRepository,
+    dataScopeId: String,
+    activePomodoro: PomodoroSessionState?,
     themeMode: AppThemeMode,
     onPomodoroRunningChange: (Boolean) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
@@ -103,23 +95,14 @@ fun AppNavigation(
     trialDaysRemaining: Int? = null,
     onCreateAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
-    flashcardGenerator: FlashcardGenerator = MockFlashcardGenerator
+    demoFlashcardGenerator: FlashcardGenerator
 ) {
-    val context = LocalContext.current
-    var activePomodoro by remember(context) {
-        mutableStateOf(PomodoroSessionStore.load(context))
-    }
-    LaunchedEffect(context) {
-        while (true) {
-            activePomodoro = PomodoroSessionStore.load(context)
-            delay(500L)
-        }
-    }
     val isPomodoroRunning = activePomodoro?.let { session ->
         session.isRunning && session.phase != PomodoroPhase.COMPLETED
     } == true
-    LaunchedEffect(isPomodoroRunning) {
+    DisposableEffect(isPomodoroRunning) {
         onPomodoroRunningChange(isPomodoroRunning)
+        onDispose { if (isPomodoroRunning) onPomodoroRunningChange(false) }
     }
     NavHost(
         navController = navController,
@@ -156,6 +139,7 @@ fun AppNavigation(
     ) {
         composable(Routes.HOME) {
             HomeScreen(
+                activePomodoro = activePomodoro,
                 studyRepository = studyRepository,
                 onStartStudy = {
                     navController.navigate(Routes.START_STUDY)
@@ -169,7 +153,7 @@ fun AppNavigation(
                 onStartScheduledStudy = { study ->
                     navigateToPomodoro(
                         navController,
-                        context,
+                        activePomodoro,
                         newPomodoroRoute(
                             subject = study.subject,
                             studyMinutes = study.studyMinutes,
@@ -215,12 +199,12 @@ fun AppNavigation(
                 subject = subject,
                 onBack = { navController.popBackStack() },
                 onStartFlashcards = {
-                    navController.navigate(Routes.flashcards(subject))
+                    navController.navigate(Routes.FLASHCARDS_DEMO)
                 },
                 onStartPomodoro = {
                     navigateToPomodoro(
                         navController,
-                        context,
+                        activePomodoro,
                         newPomodoroRoute(
                             subject = subject,
                             studyMinutes = 25,
@@ -232,23 +216,13 @@ fun AppNavigation(
             )
         }
 
-        composable(
-            route = Routes.FLASHCARDS,
-            arguments = listOf(navArgument(Routes.SUBJECT_ARGUMENT) {
-                type = NavType.StringType
-            })
-        ) { backStackEntry ->
-            val subject = backStackEntry.arguments
-                ?.getString(Routes.SUBJECT_ARGUMENT)
-                .orEmpty()
+        composable(Routes.FLASHCARDS_DEMO) {
             FlashcardsScreen(
-                subject = subject,
-                studies = studyRepository.forSubject(subject),
-                flashcardGenerator = flashcardGenerator,
+                subject = stringResource(R.string.flashcards_demo_subject),
+                studies = emptyList(),
+                flashcardGenerator = demoFlashcardGenerator,
                 onBack = { navController.popBackStack() },
-                onComplete = { difficulty ->
-                    studyRepository.completeFlashcardReview(subject, difficulty)
-                },
+                onComplete = null,
                 onFinish = {
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.HOME) { inclusive = false }
@@ -330,9 +304,11 @@ fun AppNavigation(
                     ?.getString(Routes.SUBJECT_ARGUMENT)
                     .orEmpty(),
                 onBack = { navController.popBackStack() },
-                onRegisterStudy = { entry ->
-                    studyRepository.recordStudy(entry)
-                    navController.popBackStack()
+                onRegisterStudy = studyRepository::recordManualStudy,
+                onRegistered = {
+                    if (navController.currentBackStackEntry == backStackEntry) {
+                        navController.popBackStack()
+                    }
                 }
             )
         }
@@ -352,9 +328,11 @@ fun AppNavigation(
                     ?.getString(Routes.SUBJECT_ARGUMENT)
                     .orEmpty(),
                 onBack = { navController.popBackStack() },
-                onSchedule = { study ->
-                    studyRepository.schedule(study)
-                    navController.popBackStack()
+                onSchedule = studyRepository::schedule,
+                onScheduled = {
+                    if (navController.currentBackStackEntry == backStackEntry) {
+                        navController.popBackStack()
+                    }
                 }
             )
         }
@@ -376,7 +354,7 @@ fun AppNavigation(
                 onStartStudy = { subject, durationMinutes, breakMinutes, sessions ->
                     navigateToPomodoro(
                         navController,
-                        context,
+                        activePomodoro,
                         newPomodoroRoute(
                             subject = subject,
                             studyMinutes = durationMinutes,
@@ -426,7 +404,9 @@ fun AppNavigation(
                     ?.getString(Routes.SCHEDULED_STUDY_ID_ARGUMENT)
                     .orEmpty()
             PomodoroScreen(
-                subject = subject,
+                ownerId = dataScopeId,
+                observedSession = activePomodoro,
+                subject = activePomodoro?.subject ?: subject,
                 initialStudyMinutes = backStackEntry.arguments
                     ?.getInt(Routes.DURATION_ARGUMENT)
                     ?: 25,
@@ -438,23 +418,22 @@ fun AppNavigation(
                     ?: 4,
                 isReview = isReview,
                 scheduledStudyId = scheduledStudyId,
-                onCompleted = { durationMinutes, sessions, summary ->
-                    studyRepository.recordStudy(
+                onSaveStudy = { session, summary ->
+                    studyRepository.completePomodoro(
                         StudyEntry(
                             date = LocalDate.now(),
-                            subject = subject,
+                            subject = session.subject,
                             description = summary,
-                            durationMinutes = durationMinutes,
-                            sessionCount = sessions
+                            durationMinutes = session.completedStudyMinutes,
+                            sessionCount = session.completedSessionCount,
+                            id = session.studyEntryId
                         ),
-                        isReview = isReview
+                        isReview = session.isReview,
+                        scheduledStudyId = session.scheduledStudyId
                     )
-
-                    if (scheduledStudyId.isNotEmpty()) {
-                        studyRepository.scheduled()
-                            .firstOrNull { it.id == scheduledStudyId }
-                            ?.let(studyRepository::cancelScheduledStudy)
-                    }
+                },
+                onFinished = finish@{
+                    if (navController.currentBackStackEntry != backStackEntry) return@finish
 
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.HOME) { inclusive = false }
@@ -515,9 +494,8 @@ private fun newPomodoroRoute(
 
 private fun navigateToPomodoro(
     navController: NavHostController,
-    context: android.content.Context,
+    currentSession: PomodoroSessionState?,
     requestedRoute: String
 ) {
-    val currentSession = PomodoroSessionStore.load(context)
     navController.navigate(currentSession?.pomodoroRoute() ?: requestedRoute)
 }

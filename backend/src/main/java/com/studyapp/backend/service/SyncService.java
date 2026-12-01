@@ -8,13 +8,19 @@ import com.studyapp.backend.api.ApiModels.ScheduledStudyRequest;
 import com.studyapp.backend.api.ApiModels.StudyRequest;
 import com.studyapp.backend.repository.SyncDataRepository;
 import com.studyapp.backend.security.AccountPrincipal;
+import jakarta.validation.Validator;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
+
+import static com.studyapp.backend.api.ApiModels.MAX_SUBJECT_LENGTH;
 
 @Service
 public class SyncService {
@@ -22,17 +28,26 @@ public class SyncService {
     private static final int MAX_DOWNLOAD_CHANGES = 500;
     private final SyncDataRepository syncDataRepository;
     private final ObjectMapper objectMapper;
+    private final Validator validator;
 
-    public SyncService(SyncDataRepository syncDataRepository, ObjectMapper objectMapper) {
+    public SyncService(SyncDataRepository syncDataRepository, ObjectMapper objectMapper, Validator validator) {
         this.syncDataRepository = syncDataRepository;
         this.objectMapper = objectMapper;
+        this.validator = validator;
     }
 
-    @Transactional
-    public void publishDirectChange(
+    // All REST and sync writers acquire this row before reading mutable state or assigning a sequence.
+    @Transactional(propagation = Propagation.MANDATORY)
+    String lockAccountForWrite() {
+        return this.syncDataRepository.lockAccountForWrite(this.accountId())
+                .orElseThrow(() -> new ResourceNotFoundException("Conta não encontrada."));
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    void publishDirectChange(
             String userId, SyncEntityType entityType, String entityId,
             SyncOperation operation, Object payload) {
-        long nextVersion = this.syncDataRepository.currentVersion(userId, entityType.name(), entityId) + 1;
+        long nextVersion = this.syncDataRepository.entityState(userId, entityType.name(), entityId).version() + 1;
         this.syncDataRepository.saveVersion(
                 userId, entityType.name(), entityId, nextVersion, operation == SyncOperation.DELETE);
         this.syncDataRepository.appendChange(userId, UUID.randomUUID().toString(), entityType.name(), entityId,
@@ -47,24 +62,23 @@ public class SyncService {
             throw new IllegalArgumentException("Invalid cursor or too many changes.");
         }
 
-        String userId = this.accountId();
+        String userId = request.changes().isEmpty() ? this.accountId() : this.lockAccountForWrite();
         var accepted = new java.util.ArrayList<AcceptedChange>();
 
         for (SyncChange change : request.changes()) {
-            this.validateChange(change);
+            this.validateQueuedChange(change);
 
-            if (this.syncDataRepository.wasApplied(userId, change.changeId())) {
-                accepted.add(new AcceptedChange(change.changeId(),
-                        this.syncDataRepository.currentVersion(userId, change.entityType().name(), change.entityId())));
+            var applied = this.syncDataRepository.loggedChange(userId, change.changeId());
+
+            if (applied.isPresent()) {
+                accepted.add(this.acknowledgeReplay(change, applied.get()));
                 continue;
             }
 
-            long currentVersion = this.syncDataRepository.currentVersion(
-                    userId, change.entityType().name(), change.entityId());
+            var currentState = this.syncDataRepository.entityState(userId, change.entityType().name(), change.entityId());
+            long currentVersion = currentState.version();
 
             if (change.baseVersion() != currentVersion) {
-                SyncDataRepository.EntityState currentState = this.syncDataRepository.entityState(
-                        userId, change.entityType().name(), change.entityId());
                 throw new SyncConflictException(change.entityType(), change.entityId(),
                         change.baseVersion(), currentVersion,
                         currentState.deleted() ? SyncOperation.DELETE : SyncOperation.UPSERT,
@@ -73,19 +87,25 @@ public class SyncService {
             }
 
             long nextVersion = currentVersion + 1;
-            this.applyChange(userId, change);
+            try {
+                this.applyChange(userId, change);
+            } catch (IllegalArgumentException exception) {
+                throw new InvalidSyncChangeException(change, exception);
+            }
             this.syncDataRepository.saveVersion(userId, change.entityType().name(), change.entityId(), nextVersion,
                     change.operation() == SyncOperation.DELETE);
-            this.syncDataRepository.markApplied(userId, change.changeId());
             this.syncDataRepository.appendChange(userId, change.changeId(), change.entityType().name(),
                     change.entityId(), change.operation().name(), nextVersion,
                     this.serialize(change.payload()));
+            this.syncDataRepository.markApplied(userId, change.changeId());
             accepted.add(new AcceptedChange(change.changeId(), nextVersion));
         }
 
-        List<SyncChangeResponse> changes = this.syncDataRepository
-                .changesAfter(userId, request.cursor(), MAX_DOWNLOAD_CHANGES)
-                .stream()
+        var rows = this.syncDataRepository.changesAfter(userId, request.cursor(), MAX_DOWNLOAD_CHANGES + 1);
+        boolean hasMore = rows.size() > MAX_DOWNLOAD_CHANGES;
+
+        List<SyncChangeResponse> changes = rows.stream()
+                .limit(MAX_DOWNLOAD_CHANGES)
                 .map(change -> new SyncChangeResponse(
                         change.sequence(), change.changeId(),
                         SyncEntityType.valueOf(change.entityType()), change.entityId(),
@@ -94,8 +114,32 @@ public class SyncService {
 
         long nextCursor = changes.isEmpty()
                 ? request.cursor() : changes.get(changes.size() - 1).sequence();
-        boolean hasMore = !changes.isEmpty() && this.syncDataRepository.hasChangesAfter(userId, nextCursor);
         return new SyncResponse(nextCursor, hasMore, accepted, changes);
+    }
+
+    private AcceptedChange acknowledgeReplay(SyncChange change, SyncDataRepository.ChangeRow applied) {
+
+        if (!applied.entityId().equals(change.entityId()) || !applied.entityType().equals(change.entityType().name())
+                || !applied.operation().equals(change.operation().name()) || applied.version() - 1 != change.baseVersion()
+                || !Objects.equals(applied.payload(), change.payload())) {
+            throw new InvalidSyncChangeException(change,
+                    new IllegalArgumentException("The change ID was already used for a different operation."));
+        }
+
+        return new AcceptedChange(change.changeId(), applied.version());
+    }
+
+    private void validateQueuedChange(SyncChange change) {
+        try {
+            this.validateChange(change);
+        } catch (IllegalArgumentException exception) {
+
+            if (change != null && change.changeId() != null) {
+                throw new InvalidSyncChangeException(change, exception);
+            }
+
+            throw exception;
+        }
     }
 
     private void validateChange(SyncChange change) {
@@ -137,25 +181,20 @@ public class SyncService {
 
     private void upsertStudy(String userId, SyncChange change) {
         StudyRequest study = this.readPayload(change.payload(), StudyRequest.class);
-        if (study.date() == null || study.date().isAfter(LocalDate.now())
-                || study.subject() == null || study.subject().isBlank()
-                || study.subject().trim().length() > 120 || study.durationMinutes() < 1
-                || study.durationMinutes() > 1_440 || study.sessionCount() < 1
-                || (study.description() != null && study.description().length() > 2_000)) {
-            throw new IllegalArgumentException("Invalid study payload.");
+        this.validatePayload(study);
+
+        if (study.date().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("date: A data do estudo deve ser hoje ou anterior.");
         }
-        this.syncDataRepository.upsertStudy(userId, change.entityId(), study, this.subjectKey(study.subject()));
+
+        this.syncDataRepository.upsertStudy(userId, change.entityId(), study);
     }
 
     private void upsertScheduledStudy(String userId, SyncChange change) {
         ScheduledStudyRequest study = this.readPayload(change.payload(), ScheduledStudyRequest.class);
-        if (study.date() == null || study.date().isBefore(LocalDate.now())
-                || study.subject() == null || study.subject().isBlank()
-                || study.subject().trim().length() > 120 || study.sessionCount() < 1
-                || study.studyMinutes() < 1 || study.studyMinutes() > 1_440
-                || study.breakMinutes() < 1 || study.breakMinutes() > 1_440) {
-            throw new IllegalArgumentException("Invalid scheduled study payload.");
-        }
+
+        // A date in the past is valid for an offline change.
+        this.validatePayload(study);
         this.syncDataRepository.upsertScheduledStudy(userId, change.entityId(), study);
     }
 
@@ -163,14 +202,23 @@ public class SyncService {
         ReviewScheduleResponse review = this.readPayload(change.payload(), ReviewScheduleResponse.class);
         if (review.id() == null || !review.id().equals(change.entityId())
                 || review.subject() == null || review.subject().isBlank()
+                || review.subject().length() > MAX_SUBJECT_LENGTH
                 || review.dueDate() == null || review.intervalIndex() < 0 || review.intervalIndex() > 3) {
             throw new IllegalArgumentException("Invalid review payload.");
         }
-        this.syncDataRepository.upsertReview(userId, change.entityId(), review, this.subjectKey(review.subject()));
+        this.syncDataRepository.upsertReview(userId, change.entityId(), review);
     }
 
-    private String subjectKey(String subject) {
-        return this.accountId() + ":" + subject.trim().toLowerCase(java.util.Locale.ROOT);
+    private void validatePayload(Object payload) {
+        String detail = this.validator.validate(payload).stream()
+                .map(error -> error.getPropertyPath() + ": " + error.getMessage())
+                .sorted()
+                .collect(Collectors.joining(", "));
+
+        if (!detail.isEmpty()) {
+            throw new IllegalArgumentException(detail);
+        }
+
     }
 
     private <T> T readPayload(JsonNode payload, Class<T> type) {
@@ -217,6 +265,13 @@ public class SyncService {
             SyncOperation operation,
             long baseVersion,
             JsonNode payload) {
+        public SyncChange {
+
+            if (payload != null && payload.isNull()) {
+                payload = null;
+            }
+
+        }
     }
 
     public record AcceptedChange(String changeId, long version) {
@@ -235,6 +290,17 @@ public class SyncService {
     public record SyncResponse(
             long cursor, boolean hasMore, List<AcceptedChange> accepted,
             List<SyncChangeResponse> changes) {
+    }
+
+    public static class InvalidSyncChangeException extends RuntimeException {
+        private final String changeId;
+
+        public InvalidSyncChangeException(SyncChange change, IllegalArgumentException cause) {
+            super(cause.getMessage(), cause);
+            this.changeId = change.changeId();
+        }
+
+        public String changeId() { return this.changeId; }
     }
 
     public static class SyncConflictException extends RuntimeException {

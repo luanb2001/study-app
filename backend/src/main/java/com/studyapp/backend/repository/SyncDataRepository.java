@@ -1,5 +1,6 @@
 package com.studyapp.backend.repository;
 
+import com.studyapp.backend.domain.SubjectKey;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -9,10 +10,12 @@ import com.studyapp.backend.api.ApiModels.StudyRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Optional;
 
 @Repository
 public class SyncDataRepository {
@@ -24,19 +27,17 @@ public class SyncDataRepository {
         this.objectMapper = objectMapper;
     }
 
-    public long currentVersion(String userId, String entityType, String entityId) {
-        List<Long> versions = this.jdbcTemplate.query("""
-                SELECT version FROM sync_entity_versions
-                WHERE user_id = ? AND entity_type = ? AND entity_id = ?
-                """, (rs, row) -> rs.getLong("version"), userId, entityType, entityId);
-        return versions.isEmpty() ? 0 : versions.get(0);
+    public Optional<String> lockAccountForWrite(String userId) {
+        return this.jdbcTemplate.queryForList("SELECT id FROM app_users WHERE id = ? FOR UPDATE",
+                String.class, userId).stream().findFirst();
     }
 
-    public boolean wasApplied(String userId, String changeId) {
-        Integer count = this.jdbcTemplate.queryForObject("""
-                SELECT COUNT(*) FROM applied_sync_changes WHERE user_id = ? AND change_id = ?
-                """, Integer.class, userId, changeId);
-        return count != null && count > 0;
+    public Optional<ChangeRow> loggedChange(String userId, String changeId) {
+        return this.jdbcTemplate.query("""
+                SELECT change_sequence, change_id, entity_type, entity_id, operation, version, payload
+                FROM sync_change_log WHERE user_id = ? AND change_id = ?
+                ORDER BY change_sequence DESC FETCH FIRST 1 ROW ONLY
+                """, this::mapChange, userId, changeId).stream().findFirst();
     }
 
     public EntityState entityState(String userId, String entityType, String entityId) {
@@ -83,7 +84,8 @@ public class SyncDataRepository {
 
     }
 
-    public void upsertStudy(String userId, String id, StudyRequest study, String subjectKey) {
+    public void upsertStudy(String userId, String id, StudyRequest study) {
+        String subjectKey = SubjectKey.of(study.subject());
         int updated = this.jdbcTemplate.update("""
                 UPDATE study_entries SET study_date = ?, subject = ?, subject_key = ?,
                     description = ?, duration_minutes = ?, session_count = ?
@@ -123,7 +125,8 @@ public class SyncDataRepository {
 
     }
 
-    public void upsertReview(String userId, String id, ReviewScheduleResponse review, String subjectKey) {
+    public void upsertReview(String userId, String id, ReviewScheduleResponse review) {
+        String subjectKey = SubjectKey.of(review.subject());
         int updated = this.jdbcTemplate.update("""
                 UPDATE review_schedules SET subject = ?, subject_key = ?, due_date = ?, interval_index = ?
                 WHERE id = ? AND user_id = ?
@@ -182,18 +185,13 @@ public class SyncDataRepository {
                 SELECT change_sequence, change_id, entity_type, entity_id, operation, version, payload
                 FROM sync_change_log WHERE user_id = ? AND change_sequence > ?
                 ORDER BY change_sequence FETCH FIRST ? ROWS ONLY
-                """, (rs, row) -> new ChangeRow(
-                rs.getLong("change_sequence"), rs.getString("change_id"),
-                rs.getString("entity_type"), rs.getString("entity_id"),
-                rs.getString("operation"), rs.getLong("version"),
-                this.parsePayload(rs.getString("payload"))), userId, cursor, limit);
+                """, this::mapChange, userId, cursor, limit);
     }
 
-    public boolean hasChangesAfter(String userId, long cursor) {
-        Integer count = this.jdbcTemplate.queryForObject("""
-                SELECT COUNT(*) FROM sync_change_log WHERE user_id = ? AND change_sequence > ?
-                """, Integer.class, userId, cursor);
-        return count != null && count > 0;
+    private ChangeRow mapChange(ResultSet rs, int row) throws SQLException {
+        return new ChangeRow(rs.getLong("change_sequence"), rs.getString("change_id"),
+                rs.getString("entity_type"), rs.getString("entity_id"), rs.getString("operation"),
+                rs.getLong("version"), this.parsePayload(rs.getString("payload")));
     }
 
     private JsonNode parsePayload(String payload) {

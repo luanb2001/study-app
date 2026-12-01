@@ -25,51 +25,64 @@ public class AuthenticationService {
     private static final long ACTION_CODE_COOLDOWN_SECONDS = 60;
     private static final long REFRESH_TOKEN_LIFETIME_SECONDS = 30L * 24 * 60 * 60;
 
+    public static final MessageResponse REGISTRATION_RESPONSE =
+            new MessageResponse("If the address can be registered, a verification code will be sent.");
+    public static final MessageResponse VERIFICATION_RESPONSE =
+            new MessageResponse("If the account requires verification, a code will be sent.");
+    public static final MessageResponse PASSWORD_RESET_RESPONSE =
+            new MessageResponse("If a verified account exists, a reset code will be sent.");
+
     private final AuthenticationRepository authenticationRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final AccountEmailSender accountEmailSender;
+    private final AuthenticationRateLimiter authenticationRateLimiter;
+    private final String dummyHash;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthenticationService(
             AuthenticationRepository authenticationRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
-            AccountEmailSender accountEmailSender) {
+            AccountEmailSender accountEmailSender,
+            AuthenticationRateLimiter authenticationRateLimiter) {
         this.authenticationRepository = authenticationRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.accountEmailSender = accountEmailSender;
+        this.authenticationRateLimiter = authenticationRateLimiter;
+        this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
     public MessageResponse register(String email, String password) {
-        String normalizedEmail = this.normalizeEmail(email);
+        String normalizedEmail = normalizeEmail(email);
         this.validatePassword(password);
         String userId = UUID.randomUUID().toString();
 
         try {
             this.authenticationRepository.insertUser(userId, normalizedEmail, this.passwordEncoder.encode(password));
         } catch (DuplicateKeyException exception) {
-            return new MessageResponse("If the address can be registered, a verification code will be sent.");
+            return REGISTRATION_RESPONSE;
         }
 
         this.issueActionCode(userId, normalizedEmail, VERIFY_EMAIL);
-        return new MessageResponse("If the address can be registered, a verification code will be sent.");
+        return REGISTRATION_RESPONSE;
     }
 
     @Transactional
     public AuthenticationResponse login(String email, String password) {
-        String normalizedEmail = this.normalizeEmail(email);
+        String normalizedEmail = normalizeEmail(email);
 
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new InvalidCredentialsException();
         }
 
         AuthenticationRepository.UserAccount user = this.authenticationRepository.userByEmail(normalizedEmail)
-                .orElseThrow(InvalidCredentialsException::new);
+                .orElse(null);
+        boolean matches = this.passwordEncoder.matches(password, user == null ? this.dummyHash : user.passwordHash());
 
-        if (!this.passwordEncoder.matches(password, user.passwordHash())) {
+        if (!matches || user == null) {
             throw new InvalidCredentialsException();
         }
 
@@ -82,33 +95,29 @@ public class AuthenticationService {
 
     @Transactional(noRollbackFor = InvalidActionCodeException.class)
     public AuthenticationResponse verifyEmail(String email, String code) {
-        String userId = this.userIdForEmail(email);
-        this.verifyActionCode(userId, VERIFY_EMAIL, code);
+        String userId = this.verifyActionCode(email, VERIFY_EMAIL, code);
         this.authenticationRepository.markEmailVerified(userId);
         this.authenticationRepository.deleteActionCodesForUserAndPurpose(userId, VERIFY_EMAIL);
-        AccountPrincipal principal = new AccountPrincipal(userId, this.normalizeEmail(email));
+        AccountPrincipal principal = new AccountPrincipal(userId, normalizeEmail(email));
         return this.createSession(principal);
     }
 
     @Transactional
     public MessageResponse resendVerification(String email) {
-        this.authenticationRepository.usersByEmailAndVerification(this.normalizeEmail(email), false)
-                .forEach(user -> this.issueActionCode(user.id(), user.email(), VERIFY_EMAIL));
-        return new MessageResponse("If the account requires verification, a code will be sent.");
+        this.resendActionCode(email, false, VERIFY_EMAIL);
+        return VERIFICATION_RESPONSE;
     }
 
     @Transactional
     public MessageResponse requestPasswordReset(String email) {
-        this.authenticationRepository.usersByEmailAndVerification(this.normalizeEmail(email), true)
-                .forEach(user -> this.issueActionCode(user.id(), user.email(), RESET_PASSWORD));
-        return new MessageResponse("If a verified account exists, a reset code will be sent.");
+        this.resendActionCode(email, true, RESET_PASSWORD);
+        return PASSWORD_RESET_RESPONSE;
     }
 
     @Transactional(noRollbackFor = InvalidActionCodeException.class)
     public MessageResponse resetPassword(String email, String code, String newPassword) {
         this.validatePassword(newPassword);
-        String userId = this.userIdForEmail(email);
-        this.verifyActionCode(userId, RESET_PASSWORD, code);
+        String userId = this.verifyActionCode(email, RESET_PASSWORD, code);
         this.authenticationRepository.updatePassword(userId, this.passwordEncoder.encode(newPassword));
         this.authenticationRepository.revokeRefreshTokensForUser(userId);
         this.authenticationRepository.deleteActionCodesForUser(userId);
@@ -129,27 +138,41 @@ public class AuthenticationService {
                 || !account.emailVerified()) {
                 throw new InvalidRefreshTokenException();
         }
+
+        this.authenticationRateLimiter.checkRefreshAccount(account.email());
         this.authenticationRepository.revokeRefreshToken(hash);
-        return this.createSession(new AccountPrincipal(account.userId(), account.email()));
+        return this.createSession(new AccountPrincipal(account.userId(), account.email()), account.sessionId());
     }
 
     @Transactional
     public MessageResponse logout(String refreshToken) {
 
         if (refreshToken != null && !refreshToken.isBlank()) {
-            this.authenticationRepository.revokeRefreshToken(this.sha256(refreshToken));
+            this.authenticationRepository.refreshAccountForUpdate(this.sha256(refreshToken))
+                    .ifPresent(account -> this.authenticationRepository.revokeSession(account.userId(), account.sessionId()));
         }
 
         return new MessageResponse("Signed out.");
     }
 
     private AuthenticationResponse createSession(AccountPrincipal principal) {
-        this.authenticationRepository.deleteExpiredRefreshTokens(Instant.now());
+        return this.createSession(principal, UUID.randomUUID().toString());
+    }
+
+    private AuthenticationResponse createSession(AccountPrincipal principal, String sessionId) {
         String refreshToken = this.randomToken(32);
         this.authenticationRepository.insertRefreshToken(this.sha256(refreshToken), principal.id(),
-                Instant.now().plusSeconds(REFRESH_TOKEN_LIFETIME_SECONDS));
+                Instant.now().plusSeconds(REFRESH_TOKEN_LIFETIME_SECONDS), sessionId);
+        this.authenticationRepository.deleteExpiredRefreshTokens(principal.id(), Instant.now());
         return new AuthenticationResponse(
                 principal.id(), principal.email(), this.jwtTokenService.createToken(principal), refreshToken);
+    }
+
+    private void resendActionCode(String email, boolean verified, String purpose) {
+        String normalizedEmail = normalizeEmail(email);
+        this.authenticationRepository.actionCodeOwnerForUpdate(normalizedEmail)
+                .filter(user -> user.emailVerified() == verified)
+                .ifPresent(user -> this.issueActionCode(user.id(), normalizedEmail, purpose));
     }
 
     private void issueActionCode(String userId, String email, String purpose) {
@@ -171,32 +194,25 @@ public class AuthenticationService {
 
     }
 
-    private void verifyActionCode(String userId, String purpose, String code) {
-        AuthenticationRepository.ActionCode stored = this.authenticationRepository.actionCodeForUpdate(userId, purpose)
-                .orElseThrow(InvalidActionCodeException::new);
+    private String verifyActionCode(String email, String purpose, String code) {
+        var owner = this.authenticationRepository.actionCodeOwnerForUpdate(normalizeEmail(email)).orElse(null);
+        var stored = owner == null ? null :
+                this.authenticationRepository.actionCodeForUpdate(owner.id(), purpose).orElse(null);
+        boolean usable = stored != null && stored.expiresAt().isAfter(Instant.now())
+                && stored.attempts() < MAX_CODE_ATTEMPTS;
+        boolean matches = this.passwordEncoder.matches(code, usable ? stored.tokenHash() : this.dummyHash);
 
-        if (!stored.expiresAt().isAfter(Instant.now()) || stored.attempts() >= MAX_CODE_ATTEMPTS) {
-            this.authenticationRepository.deleteActionCode(stored.id());
+        if (!usable) {
             throw new InvalidActionCodeException();
         }
 
-        if (!this.passwordEncoder.matches(code, stored.tokenHash())) {
-            int attempts = stored.attempts() + 1;
-
-            if (attempts >= MAX_CODE_ATTEMPTS) {
-                this.authenticationRepository.deleteActionCode(stored.id());
-            } else {
-                this.authenticationRepository.updateActionCodeAttempts(stored.id(), attempts);
-            }
-
+        if (!matches) {
+            // Keep the issue timestamp even after exhaustion so retries cannot bypass the resend interval.
+            this.authenticationRepository.updateActionCodeAttempts(stored.id(), stored.attempts() + 1);
             throw new InvalidActionCodeException();
         }
 
-    }
-
-    private String userIdForEmail(String email) {
-        return this.authenticationRepository.userIdByEmail(this.normalizeEmail(email))
-                .orElseThrow(InvalidActionCodeException::new);
+        return owner.id();
     }
 
     private void validatePassword(String password) {
@@ -207,7 +223,7 @@ public class AuthenticationService {
 
     }
 
-    private String normalizeEmail(String email) {
+    static String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 

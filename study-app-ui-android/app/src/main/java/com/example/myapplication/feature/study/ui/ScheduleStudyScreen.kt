@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,22 +40,28 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
+import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
+import com.example.myapplication.feature.study.domain.model.isValidStudySubject
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
+import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.NumberInputField
+import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.theme.spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 
 @Composable
 fun ScheduleStudyScreen(
     studyRepository: StudyRepository,
     initialSubject: String = "",
     onBack: () -> Unit,
-    onSchedule: (ScheduledStudy) -> Unit,
+    onSchedule: suspend (ScheduledStudy) -> Boolean,
+    onScheduled: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val existingSubjects = (
@@ -64,6 +71,7 @@ fun ScheduleStudyScreen(
         .distinctBy { it.lowercase(Locale.ROOT) }
         .sorted()
     val locale = LocalConfiguration.current.locales[0]
+    val scheduledId = rememberSaveable { UUID.randomUUID().toString() }
     var subject by rememberSaveable { mutableStateOf(initialSubject) }
     var studyMinutesText by rememberSaveable { mutableStateOf("25") }
     var breakMinutesText by rememberSaveable { mutableStateOf("5") }
@@ -80,7 +88,7 @@ fun ScheduleStudyScreen(
     val breakMinutes = breakMinutesText.toIntOrNull()
     val sessions = sessionsText.toIntOrNull()
     val scheduledStudy = when {
-        subject.isBlank() -> null
+        !isValidStudySubject(subject.trim()) -> null
         selectedDate < LocalDate.now() -> null
         studyMinutes == null || studyMinutes !in 1..MAX_TIMER_MINUTES -> null
         breakMinutes == null || breakMinutes !in 1..MAX_TIMER_MINUTES -> null
@@ -90,9 +98,18 @@ fun ScheduleStudyScreen(
             subject = subject.trim(),
             sessionCount = sessions,
             studyMinutes = studyMinutes,
-            breakMinutes = breakMinutes
+            breakMinutes = breakMinutes,
+            id = scheduledId
         )
     }
+
+    val saveAction = rememberLocalSaveAction(
+        save = { scheduledStudy?.let { onSchedule(it) } == true },
+        onSaved = onScheduled
+    )
+    val saving = saveAction.saving
+
+    BackHandler(enabled = saving) {}
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
@@ -132,7 +149,7 @@ fun ScheduleStudyScreen(
         verticalArrangement = Arrangement.Top
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, enabled = !saving) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.back)
@@ -165,9 +182,10 @@ fun ScheduleStudyScreen(
                     onValueChange = {},
                     modifier = Modifier.fillMaxWidth(),
                     readOnly = true,
+                    enabled = !saving,
                     label = { Text(stringResource(R.string.scheduled_study_date)) },
                     trailingIcon = {
-                        IconButton(onClick = { showDatePicker = true }) {
+                        IconButton(onClick = { showDatePicker = true }, enabled = !saving) {
                             Icon(
                                 imageVector = Icons.Default.DateRange,
                                 contentDescription = stringResource(R.string.select_study_date)
@@ -180,14 +198,16 @@ fun ScheduleStudyScreen(
 
                 OutlinedTextField(
                     value = subject,
+                    enabled = !saving,
                     onValueChange = { subject = it },
+                    isError = subject.trim().length > MAX_SUBJECT_LENGTH,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.schedule_subject_prompt)) },
                     placeholder = { Text(stringResource(R.string.subject_example)) },
                     trailingIcon = {
 
                         if (existingSubjects.isNotEmpty()) {
-                            IconButton(onClick = { showSubjects = true }) {
+                            IconButton(onClick = { showSubjects = true }, enabled = !saving) {
                                 Icon(
                                     imageVector = Icons.Default.ArrowDropDown,
                                     contentDescription = stringResource(R.string.select_existing_subject)
@@ -213,7 +233,13 @@ fun ScheduleStudyScreen(
 
                     },
                     supportingText = {
-                        Text(stringResource(R.string.schedule_new_subject_hint))
+                        Text(
+                            if (subject.trim().length > MAX_SUBJECT_LENGTH) {
+                                stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)
+                            } else {
+                                stringResource(R.string.schedule_new_subject_hint)
+                            }
+                        )
                     },
                     singleLine = true
                 )
@@ -240,12 +266,14 @@ fun ScheduleStudyScreen(
                     NumberInputField(
                         label = stringResource(R.string.study_duration_short),
                         value = studyMinutesText,
+                        enabled = !saving,
                         onValueChange = { studyMinutesText = it },
                         modifier = Modifier.weight(1f)
                     )
                     NumberInputField(
                         label = stringResource(R.string.break_duration_short),
                         value = breakMinutesText,
+                        enabled = !saving,
                         onValueChange = { breakMinutesText = it },
                         modifier = Modifier.weight(1f)
                     )
@@ -254,6 +282,7 @@ fun ScheduleStudyScreen(
                 NumberInputField(
                     label = stringResource(R.string.number_of_sessions),
                     value = sessionsText,
+                    enabled = !saving,
                     onValueChange = { sessionsText = it },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -262,12 +291,18 @@ fun ScheduleStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
 
+        LocalSaveFeedback(saveAction, R.string.schedule_study_save_error)
+
         Button(
-            onClick = { scheduledStudy?.let(onSchedule) },
+            onClick = saveAction::submit,
             modifier = Modifier.fillMaxWidth(),
-            enabled = scheduledStudy != null
+            enabled = !saving && scheduledStudy != null
         ) {
-            Text(stringResource(R.string.schedule_study))
+            Text(stringResource(when {
+                saving -> R.string.study_change_saving
+                saveAction.failed -> R.string.try_again
+                else -> R.string.schedule_study
+            }))
         }
     }
 }

@@ -1,17 +1,9 @@
 package com.example.myapplication
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.os.Build
-import android.os.Bundle
-import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
-import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.account.data.local.TrialPeriodStore
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
@@ -20,9 +12,7 @@ import com.example.myapplication.feature.study.data.sync.PendingSyncChange
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,12 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class ManualStudyOfflineE2eTest {
-    private val instrumentation = InstrumentationRegistry.getInstrumentation()
-    private val context = this.instrumentation.targetContext
-    private val uiAutomation = this.instrumentation.uiAutomation
-    private val locale = Locale.forLanguageTag("pt-BR")
-
+class ManualStudyOfflineE2eTest : OfflineStudyUiTest() {
     @Test
     fun manualStudyAndNextDayReviewSurviveReopeningOffline() {
         this.assertOfflineAndSignedOut()
@@ -54,7 +39,7 @@ class ManualStudyOfflineE2eTest {
 
         val subject = "Estudo offline ${UUID.randomUUID().toString().take(8)}"
         val summary = "Resumo do registro manual offline"
-        val studyDate = ActivityScenario.launch(MainActivity::class.java).use {
+        val studyDate = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             this.click(this.context.getString(R.string.onboarding_skip))
             this.click(this.context.getString(R.string.nav_subjects))
             this.click(this.context.getString(R.string.register_study))
@@ -63,8 +48,35 @@ class ManualStudyOfflineE2eTest {
             this.setText(this.context.getString(R.string.study_prompt), subject)
             this.setText(this.context.getString(R.string.study_summary), summary)
             this.setText(this.context.getString(R.string.total_study_duration), "25", scroll = true)
-            this.click(this.context.getString(R.string.register_study), scroll = true)
+            StudyDatabase(this.context).use { database ->
+                database.writableDatabase.execSQL(
+                    "CREATE TRIGGER t14_fail_review BEFORE INSERT ON review_schedules " +
+                        "BEGIN SELECT RAISE(ABORT, 'manual save test'); END"
+                )
+                try {
+                    // Another writer owns the database until the form shows progress.
+                    val sqlite = database.writableDatabase
+                    sqlite.beginTransactionNonExclusive()
+                    try {
+                        this.click(this.context.getString(R.string.register_study), scroll = true)
+                        this.awaitVisible(this.context.getString(R.string.register_study_saving), scroll = true)
+                    } finally {
+                        sqlite.endTransaction()
+                    }
+
+                    val saveError = this.context.getString(R.string.register_study_save_error)
+                    this.awaitVisible(saveError, scroll = true)
+                    assertEquals(PersistedStudy(emptyList(), emptyList(), emptyList()), this.readStorage(installationId))
+                    scenario.recreate()
+                    this.awaitVisible(saveError, scroll = true)
+                } finally {
+                    database.writableDatabase.execSQL("DROP TRIGGER t14_fail_review")
+                }
+            }
+
+            this.click(this.context.getString(R.string.try_again), scroll = true)
             this.awaitVisible(this.context.getString(R.string.subject_search_hint))
+            this.assertPendingCount()
             date
         }
 
@@ -73,6 +85,7 @@ class ManualStudyOfflineE2eTest {
         this.assertStoredStudy(saved, studyDate, dueDate, subject, summary)
 
         ActivityScenario.launch(MainActivity::class.java).use {
+            this.assertPendingCount()
             this.assertHistory(studyDate, subject, summary)
             this.assertCalendarReview(dueDate, subject)
         }
@@ -83,12 +96,6 @@ class ManualStudyOfflineE2eTest {
         assertEquals(saved.studies, reopened.studies)
         assertEquals(saved.reviews, reopened.reviews)
         assertEquals(saved.changes.map { it.changeId }.toSet(), reopened.changes.map { it.changeId }.toSet())
-    }
-
-    private fun assertOfflineAndSignedOut() {
-        val connectivityManager = this.context.getSystemService(ConnectivityManager::class.java)
-        assertNull("Desative a rede no emulador descartável antes de executar.", connectivityManager.activeNetwork)
-        assertNull("Use uma instalação sem conta autenticada.", AccountSessionStore(this.context).load())
     }
 
     private fun assertHistory(studyDate: LocalDate, subject: String, summary: String) {
@@ -106,13 +113,7 @@ class ManualStudyOfflineE2eTest {
     private fun assertCalendarReview(dueDate: LocalDate, subject: String) {
         this.click(this.context.getString(R.string.nav_calendar))
 
-        if (YearMonth.from(dueDate) != YearMonth.now()) {
-            this.click(this.context.getString(R.string.calendar_next_month))
-        }
-
-        this.click(dueDate.dayOfMonth.toString(), scroll = true)
-        val formattedDate = dueDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", this.locale))
-        this.awaitVisible(this.context.getString(R.string.calendar_selected_day, formattedDate), scroll = true)
+        this.selectCalendarDate(dueDate)
         this.assertOneVisible(this.context.getString(R.string.reschedule_review_accessibility, subject))
     }
 
@@ -166,83 +167,6 @@ class ManualStudyOfflineE2eTest {
             studyDatabase.pendingChanges(accountId, limit = 3)
         )
     }
-
-    private fun click(label: String, scroll: Boolean = false) {
-        val action = AccessibilityAction.ACTION_CLICK
-        val node = this.awaitNode(label, scroll) { it.supports(action) && it.isEnabled }
-        assertTrue("Não foi possível clicar em '$label'.", node.performAction(action.id))
-    }
-
-    private fun setText(label: String, value: String, scroll: Boolean = false) {
-        val action = AccessibilityAction.ACTION_SET_TEXT
-        val node = this.awaitNode(label, scroll) { it.supports(action) && it.isEnabled }
-        val arguments = Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value)
-        }
-        assertTrue("Não foi possível preencher '$label'.", node.performAction(action.id, arguments))
-    }
-
-    private fun awaitVisible(label: String, scroll: Boolean = false) {
-        this.awaitNode(label, scroll) { true }
-    }
-
-    private fun assertOneVisible(label: String) {
-        this.awaitVisible(label, scroll = true)
-        assertEquals("Ocorrências de '$label'", 1, this.visibleNodes().count { it.matches(label) })
-    }
-
-    private fun awaitNode(
-        label: String,
-        scroll: Boolean,
-        matchesAction: (AccessibilityNodeInfo) -> Boolean
-    ): AccessibilityNodeInfo {
-        val deadline = SystemClock.elapsedRealtime() + 5_000L
-
-        do {
-            val nodes = this.visibleNodes()
-            val node = nodes.asSequence()
-                .filter { it.matches(label) }
-                .flatMap { generateSequence(it) { ancestor -> ancestor.parent } }
-                .firstOrNull(matchesAction)
-
-            if (node != null) return node
-
-            if (scroll) {
-                val action = AccessibilityAction.ACTION_SCROLL_FORWARD
-                nodes.firstOrNull { it.supports(action) }?.performAction(action.id)
-            }
-
-            SystemClock.sleep(if (scroll) 300L else 50L)
-        } while (SystemClock.elapsedRealtime() < deadline)
-
-        error("Controle '$label' indisponível. Visíveis: " +
-            this.visibleNodes().mapNotNull { it.text ?: it.contentDescription })
-    }
-
-    private fun visibleNodes(): List<AccessibilityNodeInfo> {
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            this.uiAutomation.clearCache()
-        }
-
-        return this.uiAutomation.rootInActiveWindow
-            ?.let { root -> this.descendants(root).filter { it.isVisibleToUser }.toList() }
-            .orEmpty()
-    }
-
-    private fun descendants(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
-        yield(node)
-
-        for (index in 0 until node.childCount) {
-            node.getChild(index)?.let { yieldAll(this@ManualStudyOfflineE2eTest.descendants(it)) }
-        }
-
-    }
-
-    private fun AccessibilityNodeInfo.matches(label: String): Boolean =
-        this.text?.toString() == label || this.contentDescription?.toString() == label
-
-    private fun AccessibilityNodeInfo.supports(action: AccessibilityAction): Boolean = action in this.actionList
 
     private data class PersistedStudy(
         val studies: List<StudyEntry>,

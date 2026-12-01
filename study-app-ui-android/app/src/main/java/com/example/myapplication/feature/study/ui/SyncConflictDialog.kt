@@ -14,20 +14,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
+import com.example.myapplication.ui.components.LocalSaveFeedback
+import com.example.myapplication.ui.components.rememberLocalSaveAction
 import org.json.JSONObject
 
 @Composable
 fun SyncConflictDialog(
     conflict: PendingSyncConflict,
-    onKeepServer: () -> Unit,
-    onKeepLocal: () -> Unit
+    onResolve: suspend (keepServer: Boolean) -> Boolean
 ) {
+    var keepServer by rememberSaveable { mutableStateOf(false) }
+    val action = rememberLocalSaveAction(save = { onResolve(keepServer) }, onSaved = {})
+    fun resolve(useServer: Boolean) {
+        if (action.saving) return
+
+        keepServer = useServer
+        action.submit()
+    }
+
     AlertDialog(
         onDismissRequest = {},
         title = { Text(stringResource(R.string.sync_conflict_title)) },
@@ -39,7 +53,10 @@ fun SyncConflictDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(stringResource(R.string.sync_conflict_description))
+                Text(stringResource(if (action.saving) R.string.study_change_saving else R.string.sync_conflict_description))
+
+                LocalSaveFeedback(action, R.string.sync_conflict_save_error)
+
                 ConflictVersionCard(
                     title = stringResource(R.string.sync_conflict_server_version),
                     operation = conflict.serverOperation,
@@ -55,12 +72,12 @@ fun SyncConflictDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onKeepServer) {
+            TextButton(enabled = !action.saving, onClick = { resolve(true) }) {
                 Text(stringResource(R.string.sync_conflict_keep_server))
             }
         },
         dismissButton = {
-            TextButton(onClick = onKeepLocal) {
+            TextButton(enabled = !action.saving, onClick = { resolve(false) }) {
                 Text(stringResource(R.string.sync_conflict_keep_local))
             }
         }

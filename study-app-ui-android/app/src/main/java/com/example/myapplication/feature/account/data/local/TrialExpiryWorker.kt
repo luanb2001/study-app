@@ -19,15 +19,19 @@ class TrialExpiryWorker(
         val trial = TrialPeriodStore(super.applicationContext)
         val studyDatabase = StudyDatabase(super.applicationContext)
 
-        val session = AccountSessionStore(super.applicationContext).load()
+        val sessionStore = AccountSessionStore(super.applicationContext)
+        val session = sessionStore.load()
 
         if (session != null) {
-            studyDatabase.claimDeviceData(installationId, session.accountId)
-            PomodoroSessionStore.claimDeviceSession(
-                super.applicationContext,
-                installationId,
-                session.accountId
-            )
+            sessionStore.ifCurrent(session) {
+                studyDatabase.claimDeviceData(installationId, session.accountId)
+                PomodoroSessionStore.claimDeviceSession(
+                    super.applicationContext,
+                    installationId,
+                    session.accountId
+                )
+            }
+
             return Result.success()
         }
 

@@ -30,6 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
+import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
+import com.example.myapplication.feature.study.domain.model.isValidStudySubject
+import com.example.myapplication.feature.study.domain.model.fitsStudyDuration
 import com.example.myapplication.ui.components.NumberInputField
 import com.example.myapplication.ui.theme.spacing
 
@@ -63,11 +66,13 @@ fun StartStudyScreen(
     val durationMinutes = duration.toIntOrNull()
     val breakDurationMinutes = breakDuration.toIntOrNull()
     val sessions = sessionCount.toIntOrNull()
+    val exceedsTotal = durationMinutes != null && sessions != null &&
+        durationMinutes.toLong() * sessions > MAX_TIMER_MINUTES
     val configuration = when {
-        subject.isBlank() -> null
+        !isValidStudySubject(subject.trim()) -> null
         durationMinutes == null || durationMinutes !in 1..MAX_TIMER_MINUTES -> null
         breakDurationMinutes == null || breakDurationMinutes !in 1..MAX_TIMER_MINUTES -> null
-        sessions == null || sessions <= 0 -> null
+        sessions == null || !fitsStudyDuration(durationMinutes, sessions) -> null
         else -> StudyConfiguration(
             subject = subject.trim(),
             studyMinutes = durationMinutes,
@@ -124,6 +129,12 @@ fun StartStudyScreen(
                 OutlinedTextField(
                     value = subject,
                     onValueChange = { subject = it },
+                    isError = subject.trim().length > MAX_SUBJECT_LENGTH,
+                    supportingText = {
+                        if (subject.trim().length > MAX_SUBJECT_LENGTH) {
+                            Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH))
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text(stringResource(R.string.subject_example)) },
                     singleLine = true
@@ -166,6 +177,9 @@ fun StartStudyScreen(
                     label = stringResource(R.string.number_of_sessions),
                     value = sessionCount,
                     onValueChange = { sessionCount = it },
+                    isError = exceedsTotal,
+                    supportingText = stringResource(R.string.pomodoro_total_limit, MAX_TIMER_MINUTES)
+                        .takeIf { exceedsTotal },
                     modifier = Modifier.fillMaxWidth()
                 )
             }

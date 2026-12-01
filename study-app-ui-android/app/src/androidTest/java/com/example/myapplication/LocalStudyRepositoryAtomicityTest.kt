@@ -19,9 +19,12 @@ import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,7 +37,7 @@ class LocalStudyRepositoryAtomicityTest {
     private lateinit var accountId: String
     private val date = LocalDate.of(2026, 11, 15)
     private val study = StudyEntry(this.date, "T02 assunto", "Resumo", 25, id = "t02-study")
-    private val scheduled = ScheduledStudy(this.date, "T02 assunto", 2, 25, 5, id = "t02-scheduled")
+    private val scheduled = ScheduledStudy(LocalDate.now().plusDays(1), "T02 assunto", 2, 25, 5, id = "t02-scheduled")
     private val tables = listOf(
         "study_entries", "scheduled_studies", "review_schedules", "pending_changes",
         "sync_entity_versions", "sync_state", "sync_conflicts"
@@ -61,6 +64,76 @@ class LocalStudyRepositoryAtomicityTest {
     }
 
     @Test
+    fun resumingManualSaveKeepsTheOriginalStudyReviewAndQueue() {
+        val entry = this.study
+        val database = this.studyDatabase
+        val owner = this.accountId
+        val repository = this.localStudyRepository
+
+        runBlocking {
+            assertTrue(repository.recordManualStudy(entry))
+            val initial = database.pendingChanges(owner, 10).map { it.changeId }
+            assertTrue(repository.recordManualStudy(entry))
+
+            assertEquals(2, initial.size)
+            assertEquals(initial, database.pendingChanges(owner, 10).map { it.changeId })
+            assertEquals(1, repository.all().size)
+            assertEquals(1, repository.reviewSchedules().size)
+        }
+    }
+
+    @Test
+    fun retryingScheduleAndCancellationDoesNotAddQueueEvents() = this.onTestThread {
+        assertTrue(this.localStudyRepository.schedule(this.scheduled))
+        assertTrue(this.localStudyRepository.schedule(this.scheduled))
+        assertEquals(listOf(this.scheduled), this.studyDatabase.loadScheduledStudies(this.accountId))
+        assertTrue(this.localStudyRepository.cancelScheduledStudy(this.scheduled.id))
+        assertTrue(this.localStudyRepository.cancelScheduledStudy(this.scheduled.id))
+        assertTrue(this.localStudyRepository.schedule(this.scheduled))
+        assertTrue(this.studyDatabase.loadScheduledStudies(this.accountId).isEmpty())
+        val events = this.studyDatabase.pendingChanges(this.accountId, 10)
+        assertEquals(listOf(StudyDatabase.UPSERT, StudyDatabase.DELETE), events.map { it.operation })
+        assertEquals(listOf(0L, 1L), events.map { it.baseVersion })
+    }
+
+    @Test
+    fun completingPomodoroAdvancesThePersistedReviewOnceAfterAnotherWriterUpdatedIt() = this.onTestThread {
+        this.localStudyRepository.recordStudy(this.study)
+        val original = this.studyDatabase.loadReviews(this.accountId).single()
+        this.studyDatabase.replaceReviews(this.accountId, listOf(original.copy(intervalIndex = 2)))
+        val completed = this.study.copy(id = "t14-completed")
+        assertTrue(this.localStudyRepository.completePomodoro(completed, isReview = true, scheduledStudyId = ""))
+        assertTrue(this.localStudyRepository.completePomodoro(completed, isReview = true, scheduledStudyId = ""))
+        val review = this.studyDatabase.loadReviews(this.accountId).single()
+        assertEquals(original.id, review.id)
+        assertEquals(3, review.intervalIndex)
+        assertEquals(completed.date.plusDays(60), review.dueDate)
+        assertEquals(4, this.studyDatabase.pendingChangeCount(this.accountId))
+    }
+
+    @Test
+    fun editsUseCurrentDatabaseStateEvenIfTheRepositoryHasAnOlderSnapshot() = this.onTestThread {
+        this.localStudyRepository.recordStudy(this.study)
+        val originalReview = this.studyDatabase.loadReviews(this.accountId).single()
+        val currentReview = originalReview.copy(intervalIndex = 2)
+        val anotherStudy = this.study.copy(id = "t02-second", subject = "  T02 ASSUNTO  ")
+        this.studyDatabase.replaceReviews(this.accountId, listOf(currentReview))
+        this.studyDatabase.replaceStudies(this.accountId, listOf(anotherStudy))
+
+        val date = LocalDate.now().plusDays(10)
+        assertTrue(this.localStudyRepository.rescheduleReview(originalReview.id, date))
+        assertTrue(this.localStudyRepository.rescheduleReview(originalReview.id, date))
+        assertTrue(this.localStudyRepository.deleteStudy(this.study.id))
+        assertEquals(listOf(currentReview.copy(dueDate = date)), this.studyDatabase.loadReviews(this.accountId))
+        assertEquals(listOf(anotherStudy), this.studyDatabase.loadStudies(this.accountId))
+        val events = this.studyDatabase.pendingChanges(this.accountId, 10)
+        assertEquals(4, events.size)
+        val movedReview = events.single { it.entityType == StudyDatabase.REVIEW && it.baseVersion == 1L }
+        assertEquals(2, movedReview.payload!!.getInt("intervalIndex"))
+        assertEquals(date.toString(), movedReview.payload.getString("dueDate"))
+    }
+
+    @Test
     fun recordStudyRollsBackEntityReviewQueueAndVisibleStateWhenReviewEventFails() = this.onMain {
         this.failWrite("pending_changes", "INSERT", "NEW.entity_type = 'REVIEW'")
         this.assertFailedOperationPreservesState { this.localStudyRepository.recordStudy(this.study) }
@@ -73,18 +146,18 @@ class LocalStudyRepositoryAtomicityTest {
     }
 
     @Test
-    fun schedulingRollsBackQueueAndVisibleStateWhenEntityWriteFails() = this.onMain {
+    fun schedulingRollsBackQueueAndVisibleStateWhenEntityWriteFails() = this.onTestThread {
         this.failWrite("scheduled_studies", "INSERT")
-        this.assertFailedOperationPreservesState { this.localStudyRepository.schedule(this.scheduled) }
+        this.assertRejectedWritePreservesState { this.localStudyRepository.schedule(this.scheduled) }
     }
 
     @Test
-    fun reschedulingRollsBackWhenQueueWriteFails() = this.onMain {
+    fun reschedulingRollsBackWhenQueueWriteFails() = this.onTestThread {
         this.localStudyRepository.recordStudy(this.study)
         val review = this.studyDatabase.loadReviews(this.accountId).single()
         this.failWrite("pending_changes", "INSERT", "NEW.entity_type = 'REVIEW'")
-        this.assertFailedOperationPreservesState {
-            this.localStudyRepository.rescheduleReview(review, this.date.plusDays(7))
+        this.assertRejectedWritePreservesState {
+            this.localStudyRepository.rescheduleReview(review.id, this.date.plusDays(7))
         }
     }
 
@@ -98,30 +171,30 @@ class LocalStudyRepositoryAtomicityTest {
     }
 
     @Test
-    fun cancellationRollsBackDeletionAndQueueWhenDeleteFails() = this.onMain {
+    fun cancellationRollsBackDeletionAndQueueWhenDeleteFails() = this.onTestThread {
         this.localStudyRepository.schedule(this.scheduled)
         this.failWrite("scheduled_studies", "DELETE")
-        this.assertFailedOperationPreservesState { this.localStudyRepository.cancelScheduledStudy(this.scheduled) }
+        this.assertRejectedWritePreservesState { this.localStudyRepository.cancelScheduledStudy(this.scheduled.id) }
     }
 
     @Test
-    fun deletingLastStudyRollsBackStudyReviewQueueAndVisibleStateWhenReviewEventFails() = this.onMain {
+    fun deletingLastStudyRollsBackStudyReviewQueueAndVisibleStateWhenReviewEventFails() = this.onTestThread {
         this.localStudyRepository.recordStudy(this.study)
         this.failWrite("pending_changes", "INSERT", "NEW.entity_type = 'REVIEW' AND NEW.operation = 'DELETE'")
-        this.assertFailedOperationPreservesState { this.localStudyRepository.deleteStudy(this.study) }
+        this.assertRejectedWritePreservesState { this.localStudyRepository.deleteStudy(this.study.id) }
     }
 
     @Test
-    fun scheduleRollsBackSavedEntityWhenQueueWriteFails() = this.onMain {
+    fun scheduleRollsBackSavedEntityWhenQueueWriteFails() = this.onTestThread {
         this.failWrite("pending_changes", "INSERT", "NEW.entity_type = 'SCHEDULED_STUDY'")
-        this.assertFailedOperationPreservesState { this.localStudyRepository.schedule(this.scheduled) }
+        this.assertRejectedWritePreservesState { this.localStudyRepository.schedule(this.scheduled) }
     }
 
     @Test
-    fun cancellationRestoresDeletedEntityWhenQueueWriteFails() = this.onMain {
-        this.localStudyRepository.schedule(this.scheduled)
+    fun cancellationRestoresDeletedEntityWhenQueueWriteFails() = this.onTestThread {
+        assertTrue(this.localStudyRepository.schedule(this.scheduled))
         this.failWrite("pending_changes", "INSERT", "NEW.entity_type = 'SCHEDULED_STUDY'")
-        this.assertFailedOperationPreservesState { this.localStudyRepository.cancelScheduledStudy(this.scheduled) }
+        this.assertRejectedWritePreservesState { this.localStudyRepository.cancelScheduledStudy(this.scheduled.id) }
     }
 
     @Test
@@ -175,16 +248,16 @@ class LocalStudyRepositoryAtomicityTest {
     }
 
     @Test
-    fun successfulWritesPersistMatchingEventsVersionsAndVisibleStateAfterReopening() = this.onMain {
+    fun successfulWritesPersistMatchingEventsVersionsAndVisibleStateAfterReopening() = this.onTestThread {
         this.localStudyRepository.recordStudy(this.study)
         this.localStudyRepository.recordStudy(this.study.copy(id = "t02-second"), isReview = true)
         val review = this.studyDatabase.loadReviews(this.accountId).single()
         assertEquals(1, review.intervalIndex)
-        this.localStudyRepository.rescheduleReview(review, this.date.plusDays(10))
+        assertTrue(this.localStudyRepository.rescheduleReview(review.id, this.date.plusDays(10)))
         assertEquals(this.date.plusDays(10), this.studyDatabase.loadReviews(this.accountId).single().dueDate)
         val completed = this.localStudyRepository.completeFlashcardReview(this.study.subject, ReviewDifficulty.EASY)
         assertEquals(2, completed.intervalIndex)
-        this.localStudyRepository.schedule(this.scheduled)
+        assertTrue(this.localStudyRepository.schedule(this.scheduled))
         this.assertVisibleStateMatchesDatabase()
         val events = this.studyDatabase.pendingChanges(this.accountId, 100)
         assertEquals(7, events.size)
@@ -201,19 +274,19 @@ class LocalStudyRepositoryAtomicityTest {
     }
 
     @Test
-    fun deletionsKeepReviewUntilLastStudyAndRemainIsolatedByAccount() = this.onMain {
+    fun deletionsKeepReviewUntilLastStudyAndRemainIsolatedByAccount() = this.onTestThread {
         val second = this.study.copy(id = "t02-second")
         this.localStudyRepository.recordStudy(this.study)
         this.localStudyRepository.recordStudy(second)
-        this.localStudyRepository.schedule(this.scheduled)
+        assertTrue(this.localStudyRepository.schedule(this.scheduled))
         val review = this.studyDatabase.loadReviews(this.accountId).single()
         this.studyDatabase.replaceStudies("other-account", listOf(this.study))
         this.studyDatabase.replaceScheduledStudies("other-account", listOf(this.scheduled))
         this.studyDatabase.replaceReviews("other-account", listOf(review))
-        this.localStudyRepository.deleteStudy(this.study)
+        assertTrue(this.localStudyRepository.deleteStudy(this.study.id))
         assertEquals(listOf(review), this.studyDatabase.loadReviews(this.accountId))
-        this.localStudyRepository.deleteStudy(second)
-        this.localStudyRepository.cancelScheduledStudy(this.scheduled)
+        assertTrue(this.localStudyRepository.deleteStudy(second.id))
+        assertTrue(this.localStudyRepository.cancelScheduledStudy(this.scheduled.id))
         this.assertVisibleStateMatchesDatabase()
         assertEquals(emptyList<StudyEntry>(), this.studyDatabase.loadStudies(this.accountId))
         assertEquals(0, this.studyDatabase.loadReviews(this.accountId).size)
@@ -226,10 +299,16 @@ class LocalStudyRepositoryAtomicityTest {
         assertEquals(0, this.studyDatabase.pendingChanges("other-account", 100).size)
     }
 
-    private fun assertFailedOperationPreservesState(operation: () -> Unit) {
+    private suspend fun assertRejectedWritePreservesState(operation: suspend () -> Boolean) =
+        this.assertStatePreserved { assertFalse(operation()) }
+
+    private fun assertFailedOperationPreservesState(operation: () -> Unit) =
+        this.assertStatePreserved { assertThrows(SQLiteConstraintException::class.java) { operation() } }
+
+    private inline fun assertStatePreserved(expectRejection: () -> Unit) {
         val databaseBefore = this.databaseState()
         val visibleBefore = this.visibleState()
-        assertThrows(SQLiteConstraintException::class.java) { operation() }
+        expectRejection()
         assertEquals(databaseBefore, this.databaseState())
         assertEquals(visibleBefore, this.visibleState())
         this.localStudyRepository = this.createRepository()
@@ -279,6 +358,8 @@ class LocalStudyRepositoryAtomicityTest {
         }
 
     }
+
+    private fun onTestThread(operation: suspend () -> Unit) = runBlocking { operation() }
 
     private fun onMain(operation: () -> Unit) {
         var failure: Throwable? = null

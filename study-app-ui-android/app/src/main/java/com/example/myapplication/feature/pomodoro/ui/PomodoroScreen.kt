@@ -52,31 +52,39 @@ import com.example.myapplication.feature.pomodoro.data.service.PomodoroNotificat
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
+import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENGTH
+import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
+import com.example.myapplication.feature.study.domain.model.fitsStudyDuration
+import com.example.myapplication.feature.study.domain.model.isValidStudySubject
+import com.example.myapplication.feature.study.domain.model.isValidStudyDescription
+import com.example.myapplication.ui.components.LocalSaveAction
+import com.example.myapplication.ui.components.LocalSaveFeedback
+import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.components.NumberInputField
 import com.example.myapplication.ui.theme.SuccessGreen
 import com.example.myapplication.ui.theme.spacing
-import kotlinx.coroutines.delay
+import java.util.UUID
 
 @Composable
 fun PomodoroScreen(
+    ownerId: String,
+    observedSession: PomodoroSessionState?,
     subject: String,
     initialStudyMinutes: Int = 25,
     initialBreakMinutes: Int = 5,
     initialSessionCount: Int = 4,
     isReview: Boolean = false,
     scheduledStudyId: String = "",
-    onCompleted: (durationMinutes: Int, sessions: Int, summary: String) -> Unit = { _, _, _ -> },
+    onSaveStudy: suspend (PomodoroSessionState, String) -> Boolean,
+    onFinished: () -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val restoredSession = remember(context, subject) {
-        PomodoroSessionStore.load(context)?.takeIf { it.subject == subject }
-    }
-    val defaultStudyMinutes = (restoredSession?.studyMinutes ?: initialStudyMinutes)
+    val defaultStudyMinutes = (observedSession?.studyMinutes ?: initialStudyMinutes)
         .coerceIn(1, MAX_TIMER_MINUTES)
-    val defaultBreakMinutes = (restoredSession?.breakMinutes ?: initialBreakMinutes)
+    val defaultBreakMinutes = (observedSession?.breakMinutes ?: initialBreakMinutes)
         .coerceIn(1, MAX_TIMER_MINUTES)
-    val defaultSessionCount = (restoredSession?.sessionCount ?: initialSessionCount)
+    val defaultSessionCount = (observedSession?.sessionCount ?: initialSessionCount)
         .coerceAtLeast(1)
     var studyMinutesText by rememberSaveable(subject) {
         mutableStateOf(defaultStudyMinutes.toString())
@@ -94,7 +102,10 @@ fun PomodoroScreen(
     val validSessionCount = sessionCountText.toIntOrNull()?.takeIf { it > 0 }
     val configurationValid = validStudyMinutes != null &&
         validBreakMinutes != null &&
-        validSessionCount != null
+        validSessionCount != null &&
+        fitsStudyDuration(validStudyMinutes, validSessionCount)
+    val exceedsCycleLimit = validStudyMinutes != null && validSessionCount != null &&
+        !fitsStudyDuration(validStudyMinutes, validSessionCount)
     val durationValidationMessage = stringResource(
         R.string.pomodoro_duration_validation,
         MAX_TIMER_MINUTES
@@ -102,29 +113,37 @@ fun PomodoroScreen(
     val studyMinutes = validStudyMinutes ?: defaultStudyMinutes
     val breakMinutes = validBreakMinutes ?: defaultBreakMinutes
     val sessionCount = validSessionCount ?: defaultSessionCount
-    var session by remember(subject) { mutableStateOf(restoredSession) }
-    var summary by rememberSaveable { mutableStateOf("") }
+    var session by remember(ownerId, subject, observedSession) { mutableStateOf(observedSession) }
+    var summary by rememberSaveable(subject) { mutableStateOf("") }
+    var correctedSubject by rememberSaveable(subject) { mutableStateOf(subject) }
+    var correctedDuration by rememberSaveable(subject) { mutableStateOf("") }
     var studyFinalized by rememberSaveable { mutableStateOf(false) }
     val phase = session?.phase ?: PomodoroPhase.STUDY
     val currentSession = session?.currentSession ?: 1
-    val remainingSeconds = session?.currentRemainingSeconds() ?: studyMinutes * 60
+    val remainingSeconds = rememberRemainingSeconds(session, studyMinutes * 60)
     val isRunning = session?.isRunning == true
     val configurationLocked = session != null
     val completedStudyMinutes = session?.completedStudyMinutes ?: 0
-    val completedSessionCount = session?.completedSessionCount ?: 0
+    val subjectNeedsCorrection = !isValidStudySubject(subject.trim())
+    val durationNeedsCorrection = completedStudyMinutes !in 1..MAX_TIMER_MINUTES
+    val registeredDuration = if (durationNeedsCorrection) {
+        correctedDuration.toIntOrNull()?.takeIf { it in 1..MAX_TIMER_MINUTES }
+    } else {
+        completedStudyMinutes
+    }
+    val summaryValid = isValidStudyDescription(summary.trim())
+    val canFinish = isValidStudySubject(correctedSubject.trim()) && registeredDuration != null && summaryValid
+    val canAddSessions = fitsStudyDuration(studyMinutes, sessionCount, completedStudyMinutes)
 
-    LaunchedEffect(context, subject) {
-        session?.takeIf { it.phase != PomodoroPhase.COMPLETED }?.let {
-            PomodoroNotificationService.start(context, it)
+    LaunchedEffect(context, ownerId, subject) {
+        if (observedSession != null && observedSession.phase != PomodoroPhase.COMPLETED) {
+            PomodoroNotificationService.showStoredSession(context)
         }
-        while (true) {
-            delay(250L)
-            session = PomodoroSessionStore.load(context)?.takeIf { it.subject == subject }
-        }
+
     }
 
     fun resetPomodoro() {
-        PomodoroNotificationService.reset(context)
+        PomodoroNotificationService.reset(context, ownerId)
         session = null
         summary = ""
         studyFinalized = false
@@ -145,13 +164,30 @@ fun PomodoroScreen(
             deadlineElapsedRealtime = now + remaining * 1_000L,
             completedStudyMinutes = previous?.completedStudyMinutes ?: 0,
             completedSessionCount = previous?.completedSessionCount ?: 0,
-            isReview = isReview,
-            scheduledStudyId = scheduledStudyId
+            isReview = previous?.isReview ?: isReview,
+            scheduledStudyId = previous?.scheduledStudyId ?: scheduledStudyId,
+            studyEntryId = previous?.studyEntryId?.takeIf { it.isNotEmpty() } ?: UUID.randomUUID().toString()
         )
         session = newSession
         studyFinalized = false
-        PomodoroNotificationService.start(context, newSession)
+        PomodoroNotificationService.start(context, newSession, ownerId)
     }
+
+    val saveAction = rememberLocalSaveAction(
+        save = save@{
+            val completed = session ?: return@save true
+            val minutes = registeredDuration ?: return@save false
+            val finalSubject = correctedSubject.trim()
+            val finalSummary = summary.trim()
+            PomodoroSessionStore.complete(context, ownerId, completed) { pending ->
+                onSaveStudy(pending.copy(subject = finalSubject, completedStudyMinutes = minutes), finalSummary)
+            }
+        },
+        onSaved = {
+            studyFinalized = true
+            onFinished()
+        }
+    )
 
     Column(
         modifier = Modifier
@@ -207,25 +243,38 @@ fun PomodoroScreen(
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
 
         if (phase == PomodoroPhase.COMPLETED) {
+            if (subjectNeedsCorrection) {
+                OutlinedTextField(
+                    value = correctedSubject,
+                    enabled = !saveAction.saving,
+                    onValueChange = { correctedSubject = it },
+                    label = { Text(stringResource(R.string.sync_field_subject)) },
+                    supportingText = { Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (durationNeedsCorrection) {
+                NumberInputField(
+                    value = correctedDuration,
+                    enabled = !saveAction.saving,
+                    onValueChange = { correctedDuration = it },
+                    label = stringResource(R.string.total_study_duration),
+                    supportingText = durationValidationMessage,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             PomodoroCompletionCard(
                 completedStudyMinutes = completedStudyMinutes,
                 summary = summary,
                 studyFinalized = studyFinalized,
+                saveAction = saveAction,
+                canFinish = canFinish,
+                canAddSessions = canAddSessions,
+                summaryValid = summaryValid,
                 onSummaryChange = { summary = it },
-                onAddMoreSessions = { startSession(session) },
-                onFinishStudy = {
-
-                    if (!studyFinalized) {
-                        PomodoroNotificationService.reset(context)
-                        onCompleted(
-                            completedStudyMinutes,
-                            completedSessionCount,
-                            summary.trim()
-                        )
-                        studyFinalized = true
-                    }
-
-                }
+                onAddMoreSessions = { startSession(session) }
             )
         } else {
             Card(
@@ -484,6 +533,13 @@ fun PomodoroScreen(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
+                    if (exceedsCycleLimit && !configurationLocked) {
+                        Text(
+                            text = stringResource(R.string.pomodoro_total_limit, MAX_TIMER_MINUTES),
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
                     Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -532,19 +588,9 @@ fun PomodoroScreen(
 }
 
 @Composable
-fun PomodoroPictureInPictureScreen(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    var session by remember(context) {
-        mutableStateOf(PomodoroSessionStore.load(context))
-    }
-    LaunchedEffect(context) {
-        while (true) {
-            session = PomodoroSessionStore.load(context)
-            delay(250L)
-        }
-    }
+fun PomodoroPictureInPictureScreen(session: PomodoroSessionState?, modifier: Modifier = Modifier) {
     val activeSession = session?.takeIf { it.phase != PomodoroPhase.COMPLETED }
-    val remainingSeconds = activeSession?.currentRemainingSeconds() ?: 0
+    val remainingSeconds = rememberRemainingSeconds(activeSession)
     Surface(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surface
@@ -594,9 +640,12 @@ private fun PomodoroCompletionCard(
     completedStudyMinutes: Int,
     summary: String,
     studyFinalized: Boolean,
+    saveAction: LocalSaveAction,
+    canFinish: Boolean,
+    canAddSessions: Boolean,
+    summaryValid: Boolean,
     onSummaryChange: (String) -> Unit,
-    onAddMoreSessions: () -> Unit,
-    onFinishStudy: () -> Unit
+    onAddMoreSessions: () -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -620,13 +669,25 @@ private fun PomodoroCompletionCard(
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
             Button(
                 onClick = onAddMoreSessions,
+                enabled = canAddSessions && !saveAction.saving,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(stringResource(R.string.add_more_sessions))
             }
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+            if (!canAddSessions) {
+                Text(stringResource(R.string.pomodoro_total_limit, MAX_TIMER_MINUTES))
+            }
+
             OutlinedTextField(
                 value = summary,
+                enabled = !saveAction.saving,
+                isError = !summaryValid,
+                supportingText = {
+                    if (!summaryValid) {
+                        Text(stringResource(R.string.study_description_limit, MAX_DESCRIPTION_LENGTH))
+                    }
+                },
                 onValueChange = onSummaryChange,
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.study_summary)) },
@@ -634,15 +695,19 @@ private fun PomodoroCompletionCard(
                 minLines = 3
             )
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+
+            LocalSaveFeedback(saveAction, R.string.pomodoro_save_failed)
             Button(
-                onClick = onFinishStudy,
-                enabled = !studyFinalized,
+                onClick = saveAction::submit,
+                enabled = !studyFinalized && canFinish && !saveAction.saving,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
                     stringResource(
 
-                        if (studyFinalized) {
+                        if (saveAction.saving) {
+                            R.string.register_study_saving
+                        } else if (studyFinalized) {
                             R.string.study_finalized
                         } else {
                             R.string.finish_study

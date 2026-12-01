@@ -32,7 +32,10 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
+            buildConfigField(
+                "String", "API_BASE_URL",
+                "\"${providers.gradleProperty("studyAppApiBaseUrl").orNull ?: "http://10.0.2.2:8080"}\""
+            )
         }
         release {
             optimization {

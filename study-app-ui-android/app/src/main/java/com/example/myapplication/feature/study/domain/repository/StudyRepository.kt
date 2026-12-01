@@ -11,8 +11,8 @@ import java.time.LocalDate
  * The app's single boundary for study data. Compose screens receive this contract
  * instead of depending on storage or HTTP details.
  *
- * The current prototype is synchronous and local. Before adding HTTP calls, expose
- * asynchronous operations through ViewModels so Compose never waits on the network.
+ * Suspending writes are safe to invoke from the UI. The existing synchronous
+ * operations are migrated as their screens are updated.
  */
 interface StudyRepository {
     // Backend: GET /api/studies
@@ -35,19 +35,22 @@ interface StudyRepository {
     // Backend: POST /api/studies or POST /api/reviews/{reviewId}/complete
     fun recordStudy(entry: StudyEntry, isReview: Boolean = false)
 
+    /** Saves the form at most once for the submitted ID. Returns false if the form needs a retry. */
+    suspend fun recordManualStudy(entry: StudyEntry): Boolean
+
+    suspend fun completePomodoro(entry: StudyEntry, isReview: Boolean, scheduledStudyId: String): Boolean
+
     fun completeFlashcardReview(
         subject: String,
         difficulty: ReviewDifficulty
     ): ReviewSchedule
 
-    // Backend: POST /api/studies/scheduled
-    fun schedule(study: ScheduledStudy)
+    // Returns false when the local write needs a retry.
+    suspend fun schedule(study: ScheduledStudy): Boolean
 
-    fun rescheduleReview(review: ReviewSchedule, newDate: LocalDate)
+    suspend fun rescheduleReview(reviewId: String, newDate: LocalDate): Boolean
 
-    // Backend: DELETE /api/studies/{studyId}
-    fun deleteStudy(study: StudyEntry)
+    suspend fun deleteStudy(studyId: String): Boolean
 
-    // Backend: DELETE /api/studies/scheduled/{scheduledStudyId}
-    fun cancelScheduledStudy(study: ScheduledStudy)
+    suspend fun cancelScheduledStudy(studyId: String): Boolean
 }

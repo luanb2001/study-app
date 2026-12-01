@@ -35,9 +35,7 @@ import com.example.myapplication.feature.account.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.data.service.PomodoroNotificationService
-import com.example.myapplication.feature.study.data.local.LocalStudyDataStore
 import com.example.myapplication.feature.study.data.local.StudyDatabase
-import com.example.myapplication.feature.study.data.sync.StudySyncWorker
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -49,9 +47,9 @@ import org.json.JSONObject
 @Composable
 fun AccountScreen(
     installationId: String,
-    onAuthenticated: (AccountSession) -> Unit,
     onCancel: (() -> Unit)? = null,
     trialExpired: Boolean = false,
+    loginRequired: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -59,8 +57,8 @@ fun AccountScreen(
     val apiClient = remember { StudyApiClient() }
     val sessionStore = remember { AccountSessionStore(context) }
     val unexpectedResponseMessage = stringResource(R.string.account_unexpected_response)
+    val rateLimitMessage = stringResource(R.string.account_rate_limited)
     val linkFailedMessage = stringResource(R.string.account_link_failed)
-    remember { StudyDatabase(context) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
@@ -72,19 +70,20 @@ fun AccountScreen(
     suspend fun finishAuthentication(session: AccountSession) {
         try {
             withContext(Dispatchers.IO) {
-                LocalStudyDataStore(context, session.accountId)
-                    .claimDeviceDataForAccount(installationId, session.accountId)
+                StudyDatabase(context).use { database ->
+                    database.claimDeviceData(installationId, session.accountId)
+                }
                 PomodoroSessionStore.claimDeviceSession(context, installationId, session.accountId)
                 sessionStore.save(session)
+                sessionStore.ifCurrent(session) {
+                    PomodoroNotificationService.restoreIfActive(context)
+                }
             }
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
             throw AccountDataLinkException(exception)
         }
-        PomodoroNotificationService.restoreIfActive(context)
-        StudySyncWorker.enqueue(context, session.accountId)
-        onAuthenticated(session)
     }
 
     Column(
@@ -104,6 +103,10 @@ fun AccountScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        if (loginRequired) {
+            Text(stringResource(R.string.account_login_required))
+        }
 
         if (trialExpired) {
             Spacer(Modifier.height(12.dp))
@@ -239,7 +242,11 @@ fun AccountScreen(
                         }
 
                     } catch (exception: IOException) {
-                        errorMessage = exception.userMessage()
+                        errorMessage = if (exception is StudyApiException && exception.statusCode == 429) {
+                            rateLimitMessage
+                        } else {
+                            exception.userMessage()
+                        }
                     } catch (exception: JSONException) {
                         errorMessage = unexpectedResponseMessage
                     } catch (exception: AccountDataLinkException) {

@@ -58,7 +58,7 @@ fun FlashcardsScreen(
     studies: List<StudyEntry>,
     flashcardGenerator: FlashcardGenerator,
     onBack: () -> Unit,
-    onComplete: (ReviewDifficulty) -> ReviewSchedule,
+    onComplete: ((ReviewDifficulty) -> ReviewSchedule)?,
     onFinish: () -> Unit
 ) {
     val request = remember(subject, studies) {
@@ -89,6 +89,7 @@ fun FlashcardsScreen(
     var weakestDifficulty by rememberSaveable(subject) {
         mutableStateOf(ReviewDifficulty.EASY)
     }
+    var isCompleted by remember(subject) { mutableStateOf(false) }
     var completedSchedule by remember(subject) { mutableStateOf<ReviewSchedule?>(null) }
     val dateFormatter = remember {
         DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
@@ -111,7 +112,9 @@ fun FlashcardsScreen(
                 )
             }
             Text(
-                text = stringResource(R.string.flashcards_title),
+                text = stringResource(
+                    if (onComplete == null) R.string.flashcards_option_title else R.string.flashcards_title
+                ),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -124,6 +127,7 @@ fun FlashcardsScreen(
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
         FlashcardReviewContent(
             loadState = loadState,
+            isCompleted = isCompleted,
             completedSchedule = completedSchedule,
             dateFormatter = dateFormatter,
             currentCardIndex = selectedCardIndex,
@@ -134,7 +138,8 @@ fun FlashcardsScreen(
                 val weakest = weakestDifficulty.moreDifficultThan(difficulty)
 
                 if (selectedCardIndex == cards.lastIndex) {
-                    completedSchedule = onComplete(weakest)
+                    completedSchedule = onComplete?.invoke(weakest)
+                    isCompleted = true
                 } else {
                     weakestDifficulty = weakest
                     currentCardIndex = selectedCardIndex + 1
@@ -150,6 +155,7 @@ fun FlashcardsScreen(
 @Composable
 private fun FlashcardReviewContent(
     loadState: FlashcardLoadState,
+    isCompleted: Boolean,
     completedSchedule: ReviewSchedule?,
     dateFormatter: DateTimeFormatter,
     currentCardIndex: Int,
@@ -161,7 +167,7 @@ private fun FlashcardReviewContent(
 ) {
 
     when {
-        completedSchedule != null -> CompletedReviewContent(
+        isCompleted -> CompletedReviewContent(
             schedule = completedSchedule,
             dateFormatter = dateFormatter,
             onFinish = onFinish
@@ -183,7 +189,7 @@ private fun FlashcardReviewContent(
 
 @Composable
 private fun CompletedReviewContent(
-    schedule: ReviewSchedule,
+    schedule: ReviewSchedule?,
     dateFormatter: DateTimeFormatter,
     onFinish: () -> Unit
 ) {
@@ -200,23 +206,29 @@ private fun CompletedReviewContent(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
-                text = stringResource(R.string.flashcards_completed_title),
+                text = stringResource(
+                    if (schedule == null) R.string.flashcards_demo_completed else R.string.flashcards_completed_title
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-            Text(
-                text = stringResource(
-                    R.string.flashcards_next_review,
-                    schedule.dueDate.format(dateFormatter)
-                ),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+
+            if (schedule != null) {
+                Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+                Text(
+                    text = stringResource(
+                        R.string.flashcards_next_review,
+                        schedule.dueDate.format(dateFormatter)
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
             Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.flashcards_finish))
+                Text(stringResource(if (schedule == null) R.string.flashcards_demo_exit else R.string.flashcards_finish))
             }
         }
     }

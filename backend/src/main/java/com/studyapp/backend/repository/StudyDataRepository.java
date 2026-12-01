@@ -1,5 +1,6 @@
 package com.studyapp.backend.repository;
 
+import com.studyapp.backend.domain.SubjectKey;
 import com.studyapp.backend.api.ApiModels.ReviewScheduleResponse;
 import com.studyapp.backend.api.ApiModels.ScheduledStudyResponse;
 import com.studyapp.backend.api.ApiModels.StudyEntryResponse;
@@ -10,7 +11,6 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -66,7 +66,7 @@ public class StudyDataRepository {
                 SELECT id, study_date, subject, description, duration_minutes, session_count
                 FROM study_entries WHERE subject_key = ? AND user_id = ?
                 ORDER BY study_date DESC, created_at DESC
-                """, STUDY_MAPPER, this.key(subject), userId);
+                """, STUDY_MAPPER, SubjectKey.of(subject), userId);
     }
 
     public void insertStudy(String id, String userId, LocalDate date, String subject, String description,
@@ -75,7 +75,7 @@ public class StudyDataRepository {
                 INSERT INTO study_entries
                 (id, user_id, study_date, subject, subject_key, description, duration_minutes, session_count)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, id, userId, date, subject, this.key(subject), description, minutes, sessions);
+                """, id, userId, date, subject, SubjectKey.of(subject), description, minutes, sessions);
     }
 
     public boolean deleteStudy(String id, String userId) {
@@ -85,7 +85,7 @@ public class StudyDataRepository {
     public boolean hasStudiesForSubject(String subject, String userId) {
         Integer count = this.jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM study_entries WHERE subject_key = ? AND user_id = ?",
-                Integer.class, this.key(subject), userId);
+                Integer.class, SubjectKey.of(subject), userId);
         return count != null && count > 0;
     }
 
@@ -136,7 +136,7 @@ public class StudyDataRepository {
         return this.jdbcTemplate.query("""
                 SELECT id, subject, due_date, interval_index
                 FROM review_schedules WHERE user_id = ? AND subject_key = ?
-                """, REVIEW_MAPPER, userId, this.key(userId, subject)).stream().findFirst();
+                """, REVIEW_MAPPER, userId, SubjectKey.of(subject)).stream().findFirst();
 
     }
 
@@ -144,14 +144,14 @@ public class StudyDataRepository {
         int changed = this.jdbcTemplate.update("""
                 UPDATE review_schedules SET subject = ?, due_date = ?, interval_index = ?
                 WHERE user_id = ? AND subject_key = ?
-                """, subject, dueDate, intervalIndex, userId, this.key(userId, subject));
+                """, subject, dueDate, intervalIndex, userId, SubjectKey.of(subject));
 
         if (changed == 0) {
             this.jdbcTemplate.update("""
                     INSERT INTO review_schedules
                     (id, user_id, subject, subject_key, due_date, interval_index)
                     VALUES (?, ?, ?, ?, ?, ?)
-                    """, id, userId, subject, this.key(userId, subject), dueDate, intervalIndex);
+                    """, id, userId, subject, SubjectKey.of(subject), dueDate, intervalIndex);
         }
 
     }
@@ -164,7 +164,7 @@ public class StudyDataRepository {
 
     public void deleteReviewForSubject(String subject, String userId) {
         this.jdbcTemplate.update("DELETE FROM review_schedules WHERE user_id = ? AND subject_key = ?",
-                userId, this.key(userId, subject));
+                userId, SubjectKey.of(subject));
     }
 
     public int streak(LocalDate today, String userId) {
@@ -188,10 +188,12 @@ public class StudyDataRepository {
     }
 
     public int monthlyHours(LocalDate today, String userId) {
+        LocalDate monthStart = today.withDayOfMonth(1);
+        LocalDate nextMonthStart = monthStart.plusMonths(1);
         Integer minutes = this.jdbcTemplate.queryForObject("""
                 SELECT COALESCE(SUM(duration_minutes), 0) FROM study_entries
-                WHERE user_id = ? AND YEAR(study_date) = ? AND MONTH(study_date) = ?
-                """, Integer.class, userId, today.getYear(), today.getMonthValue());
+                WHERE user_id = ? AND study_date >= ? AND study_date < ?
+                """, Integer.class, userId, monthStart, nextMonthStart);
         return (minutes == null ? 0 : minutes) / 60;
     }
 
@@ -200,13 +202,5 @@ public class StudyDataRepository {
                 "SELECT COUNT(DISTINCT subject_key) FROM study_entries WHERE user_id = ?",
                 Integer.class, userId);
         return count == null ? 0 : count;
-    }
-
-    private String key(String subject) {
-        return subject.trim().toLowerCase(Locale.ROOT);
-    }
-
-    private String key(String userId, String subject) {
-        return userId + ":" + this.key(subject);
     }
 }

@@ -1,31 +1,45 @@
 package com.example.myapplication.ui.components
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
 
 @Composable
 fun ConfirmActionDialog(
     titleResource: Int,
     messageResource: Int,
     confirmResource: Int,
-    onConfirm: () -> Unit,
+    onConfirm: suspend () -> Boolean,
     onDismiss: () -> Unit
 ) {
+    val saveAction = rememberLocalSaveAction(save = onConfirm, onSaved = onDismiss)
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (!saveAction.saving) onDismiss()
+        },
         title = { Text(stringResource(titleResource)) },
-        text = { Text(stringResource(messageResource)) },
+        text = {
+            Column {
+                Text(stringResource(messageResource))
+                LocalSaveFeedback(saveAction, R.string.study_change_save_error)
+            }
+        },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(confirmResource))
+            TextButton(onClick = saveAction::submit, enabled = !saveAction.saving) {
+                Text(stringResource(when {
+                    saveAction.saving -> R.string.study_change_saving
+                    saveAction.failed -> R.string.try_again
+                    else -> confirmResource
+                }))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(com.example.myapplication.R.string.cancel))
+            TextButton(onClick = onDismiss, enabled = !saveAction.saving) {
+                Text(stringResource(R.string.cancel))
             }
         }
     )

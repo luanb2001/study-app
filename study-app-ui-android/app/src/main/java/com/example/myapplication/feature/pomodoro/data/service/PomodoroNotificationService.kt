@@ -289,8 +289,12 @@ class PomodoroNotificationService : Service() {
         private const val NOTIFICATION_ID = 8101
         private const val OPEN_APP_REQUEST_CODE = 8102
 
-        fun start(context: Context, state: PomodoroSessionState) {
-            PomodoroSessionStore.save(context, state)
+        fun start(context: Context, state: PomodoroSessionState, ownerId: String) {
+            PomodoroSessionStore.save(context, state, ownerId)
+            this.showStoredSession(context)
+        }
+
+        fun showStoredSession(context: Context) {
             this.sendCommand(context, ACTION_START)
         }
 
@@ -302,13 +306,13 @@ class PomodoroNotificationService : Service() {
             val state = PomodoroSessionStore.load(context) ?: return
 
             if (state.isRunning && state.phase != PomodoroPhase.COMPLETED) {
-                this.sendCommand(context, ACTION_START)
+                this.showStoredSession(context)
             }
 
         }
 
-        fun reset(context: Context) {
-            PomodoroSessionStore.clear(context)
+        fun reset(context: Context, ownerId: String) {
+            PomodoroSessionStore.clear(context, ownerId)
             context.stopService(Intent(context, PomodoroNotificationService::class.java))
         }
 

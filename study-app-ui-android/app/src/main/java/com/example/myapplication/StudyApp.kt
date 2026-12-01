@@ -6,11 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.sqlite.SQLiteException
 import android.os.Build
-import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,9 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -29,7 +33,9 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,10 +43,14 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -48,29 +58,34 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.work.WorkInfo
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
 import com.example.myapplication.core.data.AppThemeMode
+import com.example.myapplication.feature.account.data.local.AccountAccess
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.account.data.local.TrialPeriodStore
-import com.example.myapplication.feature.account.data.remote.StudyApiClient
 import com.example.myapplication.feature.account.ui.AccountScreen
 import com.example.myapplication.feature.onboarding.ui.OnboardingScreen
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.data.service.PomodoroNotificationService
+import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
 import com.example.myapplication.feature.pomodoro.ui.PomodoroPictureInPictureScreen
+import com.example.myapplication.feature.study.data.local.LocalStudyDataStore
 import com.example.myapplication.feature.study.data.local.LocalStudyRepository
+import com.example.myapplication.feature.study.data.local.ReviewScheduleStore
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.mock.MockFlashcardGenerator
 import com.example.myapplication.feature.study.data.reminder.ReviewReminderScheduler
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
+import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
-import com.example.myapplication.feature.study.domain.repository.StudyRepository
+import com.example.myapplication.feature.study.ui.RejectedSyncChangeDialog
 import com.example.myapplication.feature.study.ui.SyncConflictDialog
 import com.example.myapplication.navigation.AppNavigation
 import com.example.myapplication.navigation.Routes
 import com.example.myapplication.ui.theme.MyApplicationTheme
-import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -106,63 +121,127 @@ fun StudyApp(
     onThemeModeChange: (AppThemeMode) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val sessionStore = remember(context) { AccountSessionStore(context) }
-    val installationId = remember(context) { DeviceIdentityStore(context).installationId() }
-    val trialPeriod = remember(context) { TrialPeriodStore(context) }
-    val studyDatabase = remember(context) { StudyDatabase(context) }
-    var accountSession by remember(context) { mutableStateOf(sessionStore.load()) }
-    var showAccountScreen by remember { mutableStateOf(false) }
-    var trialExpired by remember {
-        mutableStateOf(accountSession == null && trialPeriod.isExpired())
-    }
-    var trialDaysRemaining by remember {
-        mutableIntStateOf(trialPeriod.remainingDays())
-    }
+    var accessAttempt by remember(context) { mutableIntStateOf(0) }
+    var access by remember(context, accessAttempt) { mutableStateOf<Result<AppAccess>?>(null) }
 
-    LaunchedEffect(installationId) {
-        trialPeriod.ensureStarted()
-        trialPeriod.scheduleExpiry(context, installationId)
-
-        if (trialExpired) {
-            PomodoroNotificationService.pauseAndStop(context, installationId)
+    LaunchedEffect(context, accessAttempt) {
+        try {
+            val (installationId, deadline) = withContext(Dispatchers.IO) {
+                val id = DeviceIdentityStore(context).installationId()
+                val trial = TrialPeriodStore(context)
+                val deadline = trial.deadlineMillis()
+                trial.scheduleExpiry(context, id)
+                sessionStore.schedulePendingRevocations()
+                id to deadline
+            }
+            sessionStore.observeAccess().collect { account ->
+                access = Result.success(AppAccess(installationId, deadline, account))
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            access = Result.failure(failure)
         }
-
     }
 
-    LaunchedEffect(installationId, accountSession) {
+    val current = access?.getOrNull()
+
+    if (current == null) {
+        LocalDataStatus(
+            loadingMessage = R.string.account_loading,
+            errorMessage = R.string.account_load_error.takeIf { access?.isFailure == true },
+            onRetry = { accessAttempt++ }
+        )
+        return
+    }
+
+    val installationId = current.installationId
+    val accountSession = current.account.session
+    val loginRequired = current.account.loginRequired
+    val accountId = accountSession?.accountId
+    var showAccountScreen by key(accountId) { rememberSaveable { mutableStateOf(false) } }
+    var trialExpired by remember(accountId, current.trialDeadline) {
+        mutableStateOf(accountId == null && System.currentTimeMillis() >= current.trialDeadline)
+    }
+    var trialDaysRemaining by remember { mutableIntStateOf(0) }
+
+    val scope = rememberCoroutineScope()
+    var signingOut by remember(accountId) { mutableStateOf(false) }
+    var signOutFailed by key(accountId) { rememberSaveable { mutableStateOf(false) } }
+
+    fun signOut() {
+        val expected = accountSession ?: return
+
+        if (signingOut) return
+
+        signingOut = true
+        signOutFailed = false
+        scope.launch {
+            try {
+                val cleared = withContext(Dispatchers.IO) {
+                    sessionStore.ifCurrent(expected) {
+                        sessionStore.clear()
+                        PomodoroNotificationService.stop(context)
+                    } != null
+                }
+                signOutFailed = !cleared
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                signOutFailed = true
+            } finally {
+                signingOut = false
+            }
+        }
+    }
+
+    if (signingOut || signOutFailed) {
+        AlertDialog(
+            onDismissRequest = { if (!signingOut) signOutFailed = false },
+            text = {
+                Text(stringResource(if (signingOut) R.string.account_signing_out else R.string.account_sign_out_error))
+            },
+            confirmButton = {
+                if (signOutFailed) {
+                    TextButton(onClick = ::signOut) { Text(stringResource(R.string.try_again)) }
+                }
+            },
+            dismissButton = {
+                if (signOutFailed) {
+                    TextButton(onClick = { signOutFailed = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+        )
+    }
+
+    LaunchedEffect(installationId, accountId, current.trialDeadline) {
 
         if (accountSession == null) {
             var remainingMillis: Long
 
             do {
-                remainingMillis =
-                    (trialPeriod.deadlineMillis() - System.currentTimeMillis()).coerceAtLeast(0L)
-                trialDaysRemaining = trialPeriod.remainingDays()
+                remainingMillis = (current.trialDeadline - System.currentTimeMillis()).coerceAtLeast(0L)
+                trialDaysRemaining = ((remainingMillis + MILLIS_PER_DAY - 1) / MILLIS_PER_DAY).toInt()
 
                 if (remainingMillis > 0L) {
                     kotlinx.coroutines.delay(minOf(remainingMillis, MILLIS_PER_DAY))
                 }
             } while (remainingMillis > 0L)
 
-            if (!trialExpired) {
-                PomodoroNotificationService.pauseAndStop(context, installationId)
-                trialExpired = true
-            }
+            PomodoroNotificationService.pauseAndStop(context, installationId)
+            trialExpired = true
 
         }
 
     }
 
-    if (accountSession == null && (trialExpired || showAccountScreen)) {
+    if (accountSession == null && (trialExpired || loginRequired || showAccountScreen)) {
         AccountScreen(
             installationId = installationId,
             trialExpired = trialExpired,
-            onAuthenticated = { session ->
-                showAccountScreen = false
-                accountSession = session
-            },
-            onCancel = if (trialExpired) null else {
+            loginRequired = loginRequired,
+            onCancel = if (trialExpired || loginRequired) null else {
                 {
                     showAccountScreen = false
                 }
@@ -171,27 +250,104 @@ fun StudyApp(
         )
     } else {
         val dataScopeId = accountSession?.accountId ?: installationId
-        val studyRepository = remember(context, dataScopeId) {
-            LocalStudyRepository(context.applicationContext)
-        }
-        var syncConflicts by remember(dataScopeId) {
-            mutableStateOf(
-                accountSession?.let { studyDatabase.pendingConflicts(dataScopeId) }.orEmpty()
-            )
-        }
-        var selectedConflict by remember(dataScopeId) {
-            mutableStateOf<PendingSyncConflict?>(null)
-        }
-        var syncError by remember(dataScopeId) {
-            mutableStateOf(
-                accountSession?.let {
-                    context.getSharedPreferences(
-                        StudySyncWorker.SYNC_STATUS_PREFERENCES,
-                        Context.MODE_PRIVATE
-                    ).getString("${StudySyncWorker.ERROR_KEY}.$dataScopeId", null)
+        val navController = key(dataScopeId) { rememberNavController() }
+        var loadedStudies by remember(context, dataScopeId) { mutableStateOf<LoadedStudies?>(null) }
+        var loadFailed by remember(dataScopeId) { mutableStateOf(false) }
+        var loadAttempt by remember(dataScopeId) { mutableIntStateOf(0) }
+
+        LaunchedEffect(context, dataScopeId, loadAttempt, accountSession) {
+
+            if (loadedStudies != null) return@LaunchedEffect
+
+            val session = accountSession
+            try {
+                loadedStudies = withContext(Dispatchers.IO) {
+                    val database = StudyDatabase(context.applicationContext)
+
+                    if (session == null) {
+                        database.assignLegacyTrialData(installationId)
+                    } else {
+                        val claimed = sessionStore.ifCurrent(session) {
+                            database.claimDeviceData(installationId, session.accountId)
+                            PomodoroSessionStore.claimDeviceSession(context, installationId, session.accountId)
+                        }
+
+                        if (claimed == null) {
+                            database.close()
+                            return@withContext null
+                        }
+
+                    }
+
+                    val repository = LocalStudyRepository(
+                        context.applicationContext,
+                        LocalStudyDataStore(context.applicationContext, dataScopeId, database),
+                        ReviewScheduleStore(context.applicationContext, dataScopeId, database),
+                        authenticatedAccountId = session?.accountId,
+                        accountId = dataScopeId
+                    )
+                    LoadedStudies(database, repository)
+                } ?: return@LaunchedEffect
+
+                if (session != null) {
+                    StudySyncWorker.enqueue(context, dataScopeId)
                 }
-            )
+
+                ReviewReminderScheduler.scheduleDaily(context)
+            } catch (_: SQLiteException) {
+                loadFailed = true
+            } catch (_: ClassCastException) {
+                // The trial Pomodoro preferences can also fail while being claimed.
+                loadFailed = true
+            }
         }
+
+        val studies = loadedStudies
+
+        var pomodoro by remember(dataScopeId) { mutableStateOf<Result<PomodoroSessionState?>?>(null) }
+        var pomodoroAttempt by remember(dataScopeId) { mutableIntStateOf(0) }
+        LaunchedEffect(studies, pomodoroAttempt) {
+            if (studies == null) return@LaunchedEffect
+
+            try {
+                PomodoroSessionStore.observe(context.applicationContext, dataScopeId).collect { sessionState ->
+                    pomodoro = Result.success(sessionState)
+                }
+            } catch (invalidPreference: ClassCastException) {
+                pomodoro = Result.failure(invalidPreference)
+            }
+        }
+
+        val pomodoroFailed = pomodoro?.isFailure == true
+
+        if (studies == null || pomodoro == null || pomodoroFailed) {
+            val errorMessage = when {
+                pomodoroFailed -> R.string.pomodoro_load_error
+                loadFailed -> R.string.study_load_error
+                else -> null
+            }
+            LocalDataStatus(R.string.study_loading, errorMessage) {
+                if (pomodoroFailed) {
+                    pomodoro = null
+                    pomodoroAttempt++
+                } else {
+                    loadFailed = false
+                    loadAttempt++
+                }
+            }
+            return
+        }
+
+        val activePomodoro = pomodoro?.getOrNull()
+        val studyDatabase = studies.database
+        val studyRepository = studies.repository
+        var syncConflicts by remember(dataScopeId) { mutableStateOf(emptyList<PendingSyncConflict>()) }
+        var showSyncConflict by rememberSaveable(dataScopeId) { mutableStateOf(false) }
+        var rejectedChange by remember(dataScopeId) { mutableStateOf<RejectedSyncChange?>(null) }
+        var showRejectedChange by rememberSaveable(dataScopeId) { mutableStateOf(false) }
+        var syncError by remember(dataScopeId) { mutableStateOf<String?>(null) }
+        var syncRefreshFailed by remember(dataScopeId) { mutableStateOf(false) }
+        var syncUpdate by remember(dataScopeId) { mutableIntStateOf(0) }
         var hasCompletedOnboarding by remember {
             mutableStateOf(
                 context.getSharedPreferences(APP_PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -201,28 +357,12 @@ fun StudyApp(
         val notificationPermissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission()
         ) {}
-
-        LaunchedEffect(context, dataScopeId) {
-            withContext(Dispatchers.IO) {
-
-                if (accountSession == null) {
-                    studyDatabase.assignLegacyTrialData(installationId)
-                } else {
-                    studyDatabase.claimDeviceData(installationId, dataScopeId)
-                    PomodoroSessionStore.claimDeviceSession(context, installationId, dataScopeId)
-                }
-
-            }
-
-            studyRepository.refreshFromDatabase()
-
-            if (accountSession != null) {
-                syncConflicts = studyDatabase.pendingConflicts(dataScopeId)
-                StudySyncWorker.enqueue(context, dataScopeId)
-            }
-
-            ReviewReminderScheduler.scheduleDaily(context)
+        val workInfos = if (accountSession == null) emptyList() else {
+            val work = remember(context, dataScopeId) { StudySyncWorker.observeWork(context, dataScopeId) }
+            work.collectAsState(initial = emptyList()).value
         }
+        val syncRunning = workInfos.any { it.state == WorkInfo.State.RUNNING }
+        val workPending = workInfos.any { !it.state.isFinished }
 
         LaunchedEffect(hasCompletedOnboarding) {
 
@@ -240,17 +380,9 @@ fun StudyApp(
         DisposableEffect(studyRepository) {
             val syncReceiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
-                    studyRepository.refreshFromDatabase()
-                    syncError = context.getSharedPreferences(
-                        StudySyncWorker.SYNC_STATUS_PREFERENCES,
-                        Context.MODE_PRIVATE
-                    ).getString(
-                        "${StudySyncWorker.ERROR_KEY}.$dataScopeId",
-                        null
-                    )
+                    syncUpdate++
                 }
             }
-
             ContextCompat.registerReceiver(
                 context,
                 syncReceiver,
@@ -260,7 +392,40 @@ fun StudyApp(
             onDispose { context.unregisterReceiver(syncReceiver) }
         }
 
-        val navController = rememberNavController()
+        LaunchedEffect(studyRepository, syncUpdate) {
+            val authenticated = accountSession != null
+            val refresh = authenticated || syncUpdate > 0
+            try {
+                val status = withContext(Dispatchers.IO) {
+
+                    if (refresh) studyRepository.refreshFromDatabase()
+
+
+                    if (authenticated) {
+                        val message = context.getSharedPreferences(
+                            StudySyncWorker.SYNC_STATUS_PREFERENCES, Context.MODE_PRIVATE
+                        ).getString("${StudySyncWorker.ERROR_KEY}.$dataScopeId", null)
+                        SyncStatus(
+                            studyDatabase.pendingConflicts(dataScopeId),
+                            studyDatabase.rejectedChange(dataScopeId),
+                            message
+                        )
+                    } else {
+                        SyncStatus(emptyList(), null, null)
+                    }
+                }
+                if (status.conflicts.isEmpty()) showSyncConflict = false
+
+                if (status.rejection == null) showRejectedChange = false
+
+                syncConflicts = status.conflicts
+                rejectedChange = status.rejection
+                syncError = status.error
+                syncRefreshFailed = false
+            } catch (_: SQLiteException) {
+                syncRefreshFailed = true
+            }
+        }
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -274,63 +439,95 @@ fun StudyApp(
             }
         ) { innerPadding ->
             Column(modifier = Modifier.padding(innerPadding)) {
-                syncError?.let { message ->
-
-                    val visibleMessage = when (message) {
-                        StudySyncWorker.AUTH_REQUIRED_STATUS ->
-                            stringResource(R.string.sync_error_auth_required)
-                        StudySyncWorker.CONFLICT_STATUS ->
-                            stringResource(R.string.sync_error_conflict)
-                        else -> message
-                    }
-
+                if (rejectedChange != null) {
                     Text(
-                        text = stringResource(R.string.sync_error_label, visibleMessage),
-                        modifier = Modifier
-                            .fillMaxWidth()
+                        text = stringResource(R.string.sync_rejected_banner),
+                        modifier = Modifier.fillMaxWidth()
                             .background(MaterialTheme.colorScheme.errorContainer)
-                            .clickable(enabled = syncConflicts.isNotEmpty()) {
-                                selectedConflict = syncConflicts.firstOrNull()
+                            .clickable { showRejectedChange = true }
+                            .padding(12.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+
+                if (syncConflicts.isNotEmpty() && rejectedChange == null) {
+                    Text(
+                        text = stringResource(R.string.sync_error_label, stringResource(R.string.sync_error_conflict)),
+                        modifier = Modifier.fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer)
+                            .clickable {
+                                showSyncConflict = true
                             }
                             .padding(12.dp),
                         color = MaterialTheme.colorScheme.onErrorContainer
                     )
                 }
+
+                val pending = studyRepository.pendingChangeCount
+
+                if (!isInPictureInPictureMode && rejectedChange == null && syncConflicts.isEmpty()) {
+                    val message = when {
+                        syncRefreshFailed -> stringResource(R.string.sync_status_load_error)
+                        syncRunning -> stringResource(R.string.sync_running)
+                        syncError == StudySyncWorker.AUTH_REQUIRED_STATUS ->
+                            stringResource(R.string.sync_error_auth_required)
+                        syncError == StudySyncWorker.RETRY_STATUS ->
+                            stringResource(R.string.sync_error_auto_retry)
+                        syncError != null && syncError != StudySyncWorker.CONFLICT_STATUS ->
+                            stringResource(R.string.sync_error_label, syncError.orEmpty())
+                        pending > 0 && accountSession == null ->
+                            pluralStringResource(R.plurals.sync_pending_trial, pending, pending)
+                        pending > 0 -> pluralStringResource(R.plurals.sync_pending, pending, pending)
+                        else -> null
+                    }
+                    val canRetrySync = !workPending && syncError != null &&
+                        syncError != StudySyncWorker.CONFLICT_STATUS &&
+                        syncError != StudySyncWorker.AUTH_REQUIRED_STATUS &&
+                        syncError != StudySyncWorker.RETRY_STATUS && accountSession != null
+
+                    if (message != null) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(message)
+                            if (syncRefreshFailed || canRetrySync) {
+                                TextButton(onClick = {
+                                    if (syncRefreshFailed) {
+                                        syncUpdate++
+                                    } else if (syncError != null) {
+                                        syncError = null
+                                        StudySyncWorker.enqueue(context, dataScopeId)
+                                    }
+                                }) {
+                                    Text(stringResource(R.string.try_again))
+                                }
+                            }
+                        }
+                    }
+
+                }
+
                 Box(modifier = Modifier.weight(1f)) {
                     AppNavigation(
                         navController = navController,
                         studyRepository = studyRepository,
-                        flashcardGenerator = MockFlashcardGenerator,
+                        dataScopeId = dataScopeId,
+                        activePomodoro = activePomodoro,
+                        demoFlashcardGenerator = MockFlashcardGenerator,
                         themeMode = themeMode,
                         onPomodoroRunningChange = onPomodoroRunningChange,
                         onThemeModeChange = onThemeModeChange,
                         accountEmail = accountSession?.email,
                         trialDaysRemaining = trialDaysRemaining.takeIf { accountSession == null },
                         onCreateAccount = { showAccountScreen = true },
-                        onSignOut = {
-                            val refreshToken = sessionStore.load()?.refreshToken.orEmpty()
-                            PomodoroNotificationService.stop(context)
-                            sessionStore.clear()
-                            accountSession = null
-
-                            if (refreshToken.isNotBlank()) {
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) {
-                                            StudyApiClient().logout(refreshToken)
-                                        }
-                                    } catch (exception: IOException) {
-                                        Log.w("StudyApp", "Could not revoke signed-out session.", exception)
-                                    }
-                                }
-                            }
-
-                        },
+                        onSignOut = ::signOut,
                         modifier = Modifier.fillMaxSize()
                     )
 
                     if (isInPictureInPictureMode) {
-                        PomodoroPictureInPictureScreen(modifier = Modifier.fillMaxSize())
+                        PomodoroPictureInPictureScreen(activePomodoro, modifier = Modifier.fillMaxSize())
                     }
 
                 }
@@ -349,28 +546,76 @@ fun StudyApp(
             )
         }
 
-        selectedConflict?.let { conflict ->
-            SyncConflictDialog(
-                conflict = conflict,
-                onKeepServer = {
-                    studyDatabase.resolveConflict(dataScopeId, conflict, keepServer = true)
-                    studyRepository.refreshFromDatabase()
-                    syncConflicts = studyDatabase.pendingConflicts(dataScopeId)
-                    selectedConflict = syncConflicts.firstOrNull()
-                    StudySyncWorker.enqueue(context, dataScopeId)
-                },
-                onKeepLocal = {
-                    studyDatabase.resolveConflict(dataScopeId, conflict, keepServer = false)
-                    syncConflicts = studyDatabase.pendingConflicts(dataScopeId)
-                    selectedConflict = syncConflicts.firstOrNull()
-                    StudySyncWorker.enqueue(context, dataScopeId)
-                }
-            )
+        rejectedChange?.takeIf { showRejectedChange }?.let { rejection ->
+            key(dataScopeId, rejection.change.changeId) {
+                RejectedSyncChangeDialog(
+                    rejection = rejection,
+                    onResolve = { corrected ->
+                        resolveSyncChange(context, dataScopeId) {
+                            studyDatabase.resolveRejectedChange(dataScopeId, rejection.change.changeId, corrected)
+                        }
+                    },
+                    onDismiss = { showRejectedChange = false }
+                )
+            }
+        }
+
+        syncConflicts.firstOrNull()?.takeIf { showSyncConflict }?.let { conflict ->
+            key(dataScopeId, conflict.entityType, conflict.entityId, conflict.serverVersion,
+                conflict.localOperation, conflict.localPayload?.toString()) {
+                SyncConflictDialog(
+                    conflict = conflict,
+                    onResolve = { keepServer ->
+                        resolveSyncChange(context, dataScopeId) {
+                            studyDatabase.resolveConflict(dataScopeId, conflict, keepServer)
+                        }
+                    }
+                )
+            }
         }
 
     }
 
 }
+
+private data class AppAccess(val installationId: String, val trialDeadline: Long, val account: AccountAccess)
+
+@Composable
+private fun LocalDataStatus(loadingMessage: Int, errorMessage: Int?, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        if (errorMessage == null) {
+            CircularProgressIndicator()
+            Text(stringResource(loadingMessage))
+        } else {
+            Text(stringResource(errorMessage))
+            Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+        }
+    }
+}
+
+private data class LoadedStudies(val database: StudyDatabase, val repository: LocalStudyRepository)
+
+private suspend fun resolveSyncChange(context: Context, accountId: String, resolve: () -> Boolean): Boolean =
+    withContext(Dispatchers.IO) {
+        try {
+            if (resolve()) StudySyncWorker.enqueue(context, accountId)
+
+            context.sendBroadcast(Intent(StudySyncWorker.SYNC_COMPLETED_ACTION).setPackage(context.packageName))
+            true
+        } catch (_: SQLiteException) {
+            false
+        }
+    }
+
+private data class SyncStatus(
+    val conflicts: List<PendingSyncConflict>,
+    val rejection: RejectedSyncChange?,
+    val error: String?
+)
 
 @Composable
 fun BottomNavigation(navController: NavHostController) {

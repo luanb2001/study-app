@@ -86,11 +86,12 @@ sincronização por conta**:
   com escolha explícita entre os payloads do servidor e do dispositivo.
 - Chamadas REST existentes também publicam eventos no mesmo log de
   sincronização, para manter a leitura incremental consistente.
-- Registros antigos do H2 com `user_id IS NULL` são removidos na inicialização,
-  por autorização explícita do produto para descartar esses dados. A antiga
+- A migração V2 remove estudos, agendamentos e revisões legados do backend
+  com `user_id IS NULL`, por autorização explícita do produto. A antiga
   restrição global de unicidade do assunto nas revisões também é removida para
-  garantir unicidade no escopo adequado. Essa limpeza é irreversível; faça
-  backup antes da atualização caso os dados ainda sejam necessários. Essa
+  garantir unicidade por conta. A V3 exige um proprietário existente e
+  vincula eventos e metadados de sincronização à mesma conta. Faça backup
+  antes da atualização para poder recuperar o estado anterior à limpeza. Essa
   decisão cobre os registros órfãos do backend; o JSON local do Android continua
   sendo importado para SQLite, pois pertence ao dispositivo e pode ser
   reivindicado pela conta autenticada.

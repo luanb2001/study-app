@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,22 +34,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
+import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENGTH
+import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
+import com.example.myapplication.feature.study.domain.model.isValidStudySubject
+import com.example.myapplication.feature.study.domain.model.isValidStudyDescription
 import com.example.myapplication.feature.study.domain.model.StudyEntry
+import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.NumberInputField
+import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.theme.spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 
 @Composable
 fun RegisterStudiedStudyScreen(
     initialSubject: String = "",
     onBack: () -> Unit,
-    onRegisterStudy: (StudyEntry) -> Unit,
+    onRegisterStudy: suspend (StudyEntry) -> Boolean,
+    onRegistered: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val entryId = rememberSaveable { UUID.randomUUID().toString() }
     var subject by rememberSaveable { mutableStateOf(initialSubject) }
     var summary by rememberSaveable { mutableStateOf("") }
     var sessionsText by rememberSaveable { mutableStateOf("1") }
@@ -63,8 +73,8 @@ fun RegisterStudiedStudyScreen(
     val sessions = sessionsText.toIntOrNull()
     val duration = durationText.toIntOrNull()
     val studyToRegister = when {
-        subject.isBlank() -> null
-        summary.isBlank() -> null
+        !isValidStudySubject(subject.trim()) -> null
+        !isValidStudyDescription(summary.trim()) -> null
         sessions == null || sessions <= 0 -> null
         duration == null || duration !in 1..MAX_TIMER_MINUTES -> null
         selectedDate > LocalDate.now() -> null
@@ -73,9 +83,18 @@ fun RegisterStudiedStudyScreen(
             subject = subject.trim(),
             description = summary.trim(),
             durationMinutes = duration,
-            sessionCount = sessions
+            sessionCount = sessions,
+            id = entryId
         )
     }
+
+    val saveAction = rememberLocalSaveAction(
+        save = { studyToRegister?.let { onRegisterStudy(it) } == true },
+        onSaved = onRegistered
+    )
+    val saving = saveAction.saving
+
+    BackHandler(enabled = saving) {}
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
@@ -112,7 +131,7 @@ fun RegisterStudiedStudyScreen(
         verticalArrangement = Arrangement.Top
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, enabled = !saving) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = stringResource(R.string.back)
@@ -129,7 +148,14 @@ fun RegisterStudiedStudyScreen(
 
         OutlinedTextField(
             value = subject,
+            enabled = !saving,
             onValueChange = { subject = it },
+            isError = subject.trim().length > MAX_SUBJECT_LENGTH,
+            supportingText = {
+                if (subject.trim().length > MAX_SUBJECT_LENGTH) {
+                    Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH))
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.study_prompt)) },
             placeholder = { Text(stringResource(R.string.subject_example)) },
@@ -145,9 +171,10 @@ fun RegisterStudiedStudyScreen(
             onValueChange = {},
             modifier = Modifier.fillMaxWidth(),
             readOnly = true,
+            enabled = !saving,
             label = { Text(stringResource(R.string.study_date)) },
             trailingIcon = {
-                IconButton(onClick = { showDatePicker = true }) {
+                IconButton(onClick = { showDatePicker = true }, enabled = !saving) {
                     Icon(
                         imageVector = Icons.Default.DateRange,
                         contentDescription = stringResource(R.string.select_study_date)
@@ -160,7 +187,14 @@ fun RegisterStudiedStudyScreen(
 
         OutlinedTextField(
             value = summary,
+            enabled = !saving,
             onValueChange = { summary = it },
+            isError = !isValidStudyDescription(summary.trim()),
+            supportingText = {
+                if (!isValidStudyDescription(summary.trim())) {
+                    Text(stringResource(R.string.study_description_limit, MAX_DESCRIPTION_LENGTH))
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.study_summary)) },
             placeholder = { Text(stringResource(R.string.register_study_summary_hint)) },
@@ -171,6 +205,7 @@ fun RegisterStudiedStudyScreen(
 
         NumberInputField(
             value = sessionsText,
+            enabled = !saving,
             onValueChange = { sessionsText = it },
             modifier = Modifier.fillMaxWidth(),
             label = stringResource(R.string.number_of_sessions)
@@ -180,6 +215,7 @@ fun RegisterStudiedStudyScreen(
 
         NumberInputField(
             value = durationText,
+            enabled = !saving,
             onValueChange = { durationText = it },
             modifier = Modifier.fillMaxWidth(),
             label = stringResource(R.string.total_study_duration)
@@ -187,12 +223,18 @@ fun RegisterStudiedStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
 
+        LocalSaveFeedback(saveAction, R.string.register_study_save_error)
+
         Button(
-            onClick = { studyToRegister?.let(onRegisterStudy) },
+            onClick = saveAction::submit,
             modifier = Modifier.fillMaxWidth(),
-            enabled = studyToRegister != null
+            enabled = !saving && studyToRegister != null
         ) {
-            Text(stringResource(R.string.register_study))
+            Text(stringResource(when {
+                saving -> R.string.register_study_saving
+                saveAction.failed -> R.string.try_again
+                else -> R.string.register_study
+            }))
         }
     }
 }

@@ -54,11 +54,9 @@ O Study App ajuda a organizar assuntos, executar sessões Pomodoro, registrar es
   prazo, é obrigatório autenticar para continuar. Dados ainda não vinculados são
   preservados e o Pomodoro é pausado sem perder o progresso, permitindo o vínculo
   posterior à conta.
-  A geração de flashcards ainda usa um mock assíncrono por trás de
-  `FlashcardGenerator`.
 - A sincronização é offline-first; conflitos de versão são apresentados para escolha explícita entre a versão do servidor e a do dispositivo. Consulte o [ADR 0001](../docs/architecture/0001-offline-first-and-user-data.md).
 - A tela de onboarding aparece na primeira utilização. Sua conclusão ou opção **Pular** é salva localmente.
-- Os dados de demonstração existem no código, mas estão desativados (`Data.ENABLED = false`).
+- Histórico, agendamentos, revisões e resumo usam apenas dados da partição local em uso. Os exemplos desses registros ficam no código de testes.
 
 ## 2. Onboarding e navegação
 
@@ -76,13 +74,22 @@ Um assunto é identificado pelo seu nome. Nas buscas do repositório, a compara�
 
 O registro manual exige:
 
-- assunto não vazio;
-- resumo não vazio;
+- assunto preenchido, com até 120 caracteres;
+- resumo opcional, com até 2.000 caracteres;
 - data igual ou anterior a hoje;
 - número de sessões inteiro maior que zero;
 - duração total de 1 a 1.440 minutos.
 
 A data inicial é hoje, mas pode ser alterada para qualquer data passada ou hoje. Ao salvar, o registro entra no histórico e inicia uma revisão para o dia seguinte à data informada. O registro manual não é tratado como conclusão de uma revisão; se já havia calendário de revisão para aquele assunto, o próximo registro manual reinicia o ciclo no primeiro intervalo.
+
+Durante a gravação local, o formulário indica progresso e bloqueia envios
+repetidos. Se a gravação falhar, os campos continuam disponíveis para tentar
+novamente. O retorno à tela anterior acontece após a confirmação do SQLite.
+A interface mostra a quantidade de alterações na fila. Durante o trial, elas
+ficam no dispositivo até o vínculo com uma conta. Depois do vínculo, a
+interface indica o envio em andamento, as falhas com nova tentativa automática
+e oferece nova tentativa manual quando o envio termina com erro recuperável
+pelo usuário.
 
 ### Histórico por assunto
 
@@ -104,10 +111,12 @@ Uma sessão Pomodoro possui um assunto, duração de estudo, duração de interv
 
 - As durações de estudo e intervalo devem ser números inteiros de 1 a 1.440 minutos.
 - A quantidade de sessões deve ser um inteiro maior que zero.
-- Não há limite superior definido para a quantidade de sessões.
+- O total de minutos de estudo da configuração precisa caber no limite de 1.440 minutos por registro.
 - A configuração fica bloqueada enquanto há uma sessão ativa ou pausada. **Resetar** descarta a sessão e libera a configuração.
 - Só pode haver uma sessão Pomodoro global por vez. As ações para iniciar estudo ficam indisponíveis enquanto outra sessão estiver ativa; se uma navegação tentar iniciar outra, o aplicativo abre a sessão já existente.
 - A contagem usa o relógio monotônico do Android e continua sendo gerida por um serviço em primeiro plano, inclusive quando a tela do app não está aberta.
+- A tela Início, o cronômetro e a janela flutuante acompanham a mesma sessão da conta ou do período sem conta. O app aguarda a leitura inicial antes de liberar a navegação e oferece **Tentar novamente** se a leitura falhar.
+- Início, cronômetro e janela flutuante mostram a mesma sessão do dispositivo ou da conta em uso. Ao abrir o app, a navegação aguarda a leitura da sessão. Se essa leitura falhar, a tela oferece **Tentar novamente**.
 - O usuário pode pausar, retomar, resetar ou sair da tela. Sair da tela não encerra a sessão.
 - Ao mudar entre estudo e intervalo, o dispositivo vibra. O temporizador também é apresentado em uma notificação contínua.
 
@@ -115,17 +124,22 @@ Uma sessão Pomodoro possui um assunto, duração de estudo, duração de interv
 
 Cada sessão de estudo concluída soma sua duração e uma sessão ao total. Entre sessões há um intervalo; depois da última sessão não é iniciado um intervalo final. Ao concluir o ciclo, o aplicativo mostra os minutos estudados, permite adicionar outra sequência de sessões e oferece um resumo opcional.
 
-**Adicionar mais sessões** inicia uma nova sequência usando as durações e a quantidade configuradas, preservando os minutos e sessões já concluídos no total da sessão. Para registrar o estudo, o usuário deve pressionar **Finalizar estudo**. O resumo pode ficar vazio e é salvo sem texto nesse caso. A finalização registra a data de hoje, duração total concluída, quantidade de sessões e resumo; a sessão só pode ser finalizada uma vez.
+**Adicionar mais sessões** inicia outra sequência quando seus minutos, somados
+aos já concluídos, cabem no limite de 1.440. **Finalizar estudo** registra a
+data de hoje, a duração total, a quantidade de sessões e o resumo opcional
+de até 2.000 caracteres. Se uma sessão criada em versão anterior tiver assunto
+ou duração fora dos limites, o usuário informa os valores a registrar na
+finalização. Os valores originais da sessão são preservados até salvar.
 
 Resetar antes de finalizar descarta o progresso ainda não registrado. Estudos parcialmente concluídos não são salvos automaticamente no histórico.
 
 ### Sessão retomada e origem
 
-O estado do Pomodoro (inclusive fase, tempo restante, totais acumulados e origem) é salvo separadamente dos registros de estudo e restaurado ao reabrir o aplicativo. Antes da conta ele pertence à partição do aparelho; ao autenticar, é movido para a partição local da conta e permanece associado a ela ao sair. Ele não é sincronizado com outros aparelhos porque usa o relógio monotônico do dispositivo.
+O estado do Pomodoro (inclusive fase, tempo restante, totais acumulados e origem) é salvo separadamente dos registros de estudo e restaurado ao reabrir o aplicativo. Antes da conta ele pertence à partição do aparelho; ao autenticar, é movido para a partição local da conta e permanece associado a ela ao sair. Ele não é sincronizado com outros aparelhos porque usa o relógio monotônico do dispositivo. Uma falha na finalização preserva a sessão e permite tentar novamente. Durante a gravação, a tela mostra “Salvando estudo…” e bloqueia alterações no resumo e novas finalizações. A sessão só é limpa após a confirmação no SQLite.
 
 - Um estudo livre não é marcado como revisão.
 - Uma revisão iniciada pelo plano da tela **Início** é marcada como revisão.
-- Um estudo iniciado a partir de um agendamento conserva o identificador do agendamento. Quando concluído e registrado, esse agendamento é removido. Resetar ou deixar de finalizar não o remove.
+- Um estudo iniciado a partir de um agendamento conserva o identificador do agendamento. O registro do estudo, a atualização da revisão, a remoção do agendamento e os eventos de sincronização são confirmados na mesma transação. Resetar ou deixar de finalizar não remove o agendamento.
 
 ## 5. Revisão espaçada
 
@@ -142,9 +156,11 @@ O intervalo de 60 dias se repete indefinidamente. Ao concluir uma revisão, o ap
 
 Uma revisão está pendente quando sua data é hoje ou anterior. Datas anteriores a hoje são exibidas como atrasadas; revisões vencendo hoje são exibidas como revisão do dia. O plano da tela **Início** ordena as revisões pela data de vencimento.
 
-Ao iniciar uma revisão pelo **Início**, o usuário escolhe entre Pomodoro (25/5 minutos e 4 sessões) e flashcards. O fluxo de flashcards envia o assunto e os resumos não vazios do histórico para a interface assíncrona `FlashcardGenerator`; a implementação atual gera perguntas mockadas. O contrato recebe `FlashcardGenerationRequest` e devolve uma lista de `Flashcard`, permitindo substituir o mock por um cliente de API sem alterar a tela. A interface trata carregamento, falha e nova tentativa.
+Ao abrir uma revisão pelo **Início**, o usuário pode revisar o assunto com Pomodoro (25/5 minutos, quatro sessões) ou experimentar a demonstração de flashcards. A demonstração usa um assunto de exemplo e gera cartões pelo contrato assíncrono `FlashcardGenerator`. A interface trata carregamento, falha e nova tentativa.
 
-Cada cartão mostra primeiro a pergunta; depois de revelar a resposta, o usuário avalia com **Errei**, **Difícil** ou **Fácil**. A avaliação mais difícil do ciclo define o próximo intervalo: **Errei** reinicia em 1 dia, **Difícil** mantém o intervalo atual e **Fácil** avança para o próximo (1, 7, 21 ou 60 dias). A conclusão atualiza o calendário sem criar um registro de estudo fictício.
+Cada cartão mostra primeiro a pergunta; depois de revelar a resposta, o usuário avalia com **Errei**, **Difícil** ou **Fácil**. As avaliações da demonstração servem apenas para avançar nos cartões. O calendário e o histórico da conta permanecem iguais após a demonstração.
+
+Para criar uma revisão, o app calcula o ID pela conta e pelo assunto, ignorando espaços nas extremidades e diferenças entre maiúsculas e minúsculas. Quando já existe uma revisão para o assunto na conta, o app reaproveita o ID salvo.
 
 No **Calendário**, uma revisão pode ser reagendada para hoje ou uma data futura. Reagendar altera a data de vencimento, sem alterar o índice do intervalo.
 
@@ -153,12 +169,16 @@ No **Calendário**, uma revisão pode ser reagendada para hoje ou uma data futur
 Um agendamento contém data, assunto, quantidade de sessões, minutos de estudo por sessão e minutos de intervalo. Os padrões são 25/5 minutos e 4 sessões.
 
 - A data deve ser hoje ou futura.
-- O assunto deve ser preenchido; pode ser digitado ou escolhido entre os assuntos encontrados no histórico e nos agendamentos existentes.
+- O assunto deve ser preenchido, com até 120 caracteres. Pode ser digitado ou escolhido entre os assuntos encontrados no histórico e nos agendamentos.
 - Estudo e intervalo devem ser inteiros de 1 a 1.440 minutos; a quantidade de sessões deve ser maior que zero.
 - Não há limite superior definido para a quantidade de sessões.
 - É possível criar mais de um agendamento para o mesmo assunto ou dia.
 
 Os agendamentos ficam visíveis no **Calendário**. Na tela **Início**, aparecem os de hoje ou de datas futuras, ordenados por data e assunto. A notificação diária considera agendamentos com data de hoje ou anterior. Um agendamento pode ser cancelado no Calendário após confirmação.
+
+O formulário mostra o progresso da gravação e volta à tela anterior quando o
+SQLite confirma o agendamento. Se houver falha, os campos ficam preenchidos
+para uma nova tentativa.
 
 Iniciar um estudo agendado carrega sua configuração no Pomodoro e oculta esse item do plano enquanto a sessão associada está ativa. Ele só é removido definitivamente após concluir e registrar a sessão.
 
@@ -167,6 +187,11 @@ Iniciar um estudo agendado carrega sua configuração no Pomodoro e oculta esse 
 O Calendário abre no mês atual e seleciona hoje. É possível navegar entre meses pelos botões ou por gesto horizontal; ao trocar de mês, o dia selecionado é mantido quando possível, limitado ao último dia do mês. Não há restrição de navegação para meses passados ou futuros.
 
 Os dias podem conter registros de estudo, agendamentos e revisões. Selecionar um dia apresenta todos os registros, agendamentos e revisões daquela data. Registros podem ser apagados após confirmação; agendamentos podem ser cancelados após confirmação; revisões podem ser reagendadas para hoje ou depois.
+
+Os diálogos de exclusão, cancelamento e reagendamento indicam progresso e
+permitem tentar novamente após uma falha. A grade e o painel do dia refletem
+a alteração após a confirmação no SQLite. A fila de sincronização é atualizada
+na mesma transação.
 
 Quando há vários itens em um dia, a grade do mês mostra marcadores resumidos; o painel do dia selecionado apresenta os itens. Um contorno destaca hoje e outro destaca a seleção.
 
@@ -209,6 +234,11 @@ permissão de telefone e limitado ao escopo do app/assinatura/usuário; se não
 estiver disponível, é gerado um UUID local. Ele não é enviado ao backend. A
 partição local por aparelho mantém dados isolados antes da conta.
 
+Quando a API identifica uma alteração inválida, o app exibe o item e mantém o
+lote na fila. Corrigir atualiza o envio selecionado e retoma a sincronização.
+Descartar exige confirmação e remove apenas o envio selecionado. O registro
+fica no dispositivo e pode receber futuras alterações do servidor.
+
 O período começa no primeiro uso e dura 30 dias corridos. Durante o período,
 alterações são apenas locais; ao criar conta ou entrar, o app move os registros
 da partição deste aparelho para a conta e gera operações de sincronização a
@@ -221,13 +251,25 @@ que os dados foram preservados e bloqueia o uso até concluir cadastro/verifica�
 ou entrar em uma conta. A autenticação posterior ao prazo vincula os registros e
 a sessão pausada normalmente; o vencimento não apaga dados locais.
 
+Ao abrir o app, a navegação aguarda a leitura da sessão de conta em segundo
+plano. Se a leitura falhar, **Tentar novamente** consulta o estado salvo. Uma
+troca de conta abre o Início do novo proprietário. Ao tocar em **Sair da
+conta**, o app indica o andamento e confere se a sessão ainda é a mesma. Uma
+falha permite repetir a saída. A saída confirmada volta ao trial se estiver
+vigente ou à tela de autenticação se o prazo tiver vencido.
+
 A sessão da conta, incluindo o refresh token, é cifrada com AES-GCM usando uma
 chave do Android Keystore e excluída das regras de backup/transferência. O
 access token expira em 15 minutos e o app renova a sessão em segundo plano com
-rotação do refresh token, válido por 30 dias. Ao sair, as credenciais locais da
-conta são removidas e a revogação remota do refresh token é solicitada. A sessão Pomodoro continua
+rotação do refresh token, válido por 30 dias. Ao sair ou entrar com outra sessão,
+o app guarda a revogação pendente cifrada. O WorkManager tenta enviá-la quando
+houver rede e repete a tentativa em caso de falha de comunicação. Uma resposta
+de renovação atrasada só pode atualizar a sessão que iniciou o pedido.
+Se o app perder a chave da sessão ou detectar conteúdo cifrado inválido, pede
+novo login. Ao entrar novamente na mesma conta, os estudos e a fila continuam
+disponíveis no SQLite. A sessão Pomodoro continua
 armazenada na partição local da conta, mas não é sincronizada com outros
-aparelhos. Flashcards ainda usam um mock. O app não implementa compartilhamento
+aparelhos. A demonstração de flashcards funciona separadamente. O app não implementa compartilhamento
 entre contas.
 Sessões gravadas por versões anteriores, sem refresh token, exigem novo login;
 contas antigas também devem concluir a verificação de e-mail.
@@ -236,6 +278,10 @@ Cadastro exige verificação do e-mail por código; a tela de conta também perm
 reenviar o código e recuperar a senha com um código enviado ao endereço
 cadastrado. Códigos expiram em 15 minutos. Esquecer ou perder o refresh token
 exige novo login.
+
+Ao atingir o limite de autenticação, o app pede que o usuário aguarde antes
+de tentar de novo. Se o limite atingir uma renovação em segundo plano, o
+WorkManager tenta outra vez e preserva a sessão local e a fila de estudos.
 
 O endereço da API em debug é `http://10.0.2.2:8080` (emulador Android). Para
 release, configure a propriedade Gradle `studyAppApiBaseUrl` com a URL HTTPS do
@@ -251,8 +297,15 @@ Antes de criar conta, o SQLite atende à interface e o backend não recebe
 registros. Depois do vínculo, o backend autenticado é o registro persistente
 por conta e sincroniza dispositivos da mesma pessoa. O protocolo usa fila
 local, versões por registro, cursor incremental, operações idempotentes e
-tombstones. Se a versão-base divergir, o app compara os dois payloads e aguarda
-a escolha do usuário, sem sobrescrever silenciosamente nenhuma versão.
+tombstones. Quando o servidor detecta uma divergência de versão, o app mostra
+um aviso na tela aberta e pausa a fila da conta até a escolha. Manter o servidor
+aplica a versão recebida, inclusive exclusões. Manter o dispositivo reenvia a
+última alteração local com um novo identificador e a versão do servidor como
+base. A escolha preserva os outros itens da fila e solicita a retomada. Tanto a
+resolução de conflitos quanto a correção ou o descarte de itens rejeitados
+mostram o progresso ao gravar no dispositivo. Em caso de falha local, o
+diálogo permanece aberto para outra tentativa.
+Páginas antigas do histórico conservam as versões já conhecidas.
 Consulte o racional e as consequências no
 [ADR 0001](../docs/architecture/0001-offline-first-and-user-data.md).
 

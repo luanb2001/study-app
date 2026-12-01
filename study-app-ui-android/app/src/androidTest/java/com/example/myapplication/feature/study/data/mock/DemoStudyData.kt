@@ -7,9 +7,7 @@ import com.example.myapplication.feature.study.domain.model.StudyProgressSummary
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-object Data {
-    // Set to false to disable all seeded demonstration data in the local repository.
-    const val ENABLED = true
+object DemoStudyData {
 
     val studyEntries: List<StudyEntry> = this.createStudyEntries()
 

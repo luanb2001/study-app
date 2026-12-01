@@ -3,10 +3,10 @@ package com.studyapp.backend;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyapp.backend.service.AccountEmailSender;
-import com.studyapp.backend.service.LegacyDataCleanup;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.DefaultApplicationArguments;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -34,12 +34,6 @@ class StudyApiIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
-
-    @Autowired
-    private JdbcTemplate jdbc;
-
-    @Autowired
-    private LegacyDataCleanup legacyDataCleanup;
 
     @MockitoBean
     private AccountEmailSender emailSender;
@@ -214,12 +208,12 @@ class StudyApiIntegrationTest {
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""{"email":"not-an-email","password":"short"}"""))
+                        .content(this.objectMapper.writeValueAsString(new AccountRequest("not-an-email", "short"))))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/api/auth/verify-email")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("""{"email":"person@study.test","code":"123"}"""))
+                        .content(this.objectMapper.writeValueAsString(new CodeRequest("person@study.test", "123"))))
                 .andExpect(status().isBadRequest());
     }
 
@@ -317,6 +311,9 @@ class StudyApiIntegrationTest {
 
     @Test
     void removesUnownedLegacyRowsAndDropsGlobalReviewConstraint() {
+        var dataSource = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
+        var jdbc = new JdbcTemplate(dataSource);
+        Flyway.configure().dataSource(dataSource).target("1").load().migrate();
         String orphanStudyId = UUID.randomUUID().toString();
         String orphanScheduledId = UUID.randomUUID().toString();
         String orphanReviewId = UUID.randomUUID().toString();
@@ -340,7 +337,7 @@ class StudyApiIntegrationTest {
                 ADD CONSTRAINT uq_legacy_review_subject UNIQUE (subject_key)
                 """);
 
-        legacyDataCleanup.run(new DefaultApplicationArguments(new String[0]));
+        Flyway.configure().dataSource(dataSource).load().migrate();
 
         assertThat(jdbc.queryForObject(
                 "SELECT COUNT(*) FROM study_entries WHERE id = ?", Integer.class, orphanStudyId))
@@ -354,6 +351,8 @@ class StudyApiIntegrationTest {
 
         String firstOwner = UUID.randomUUID().toString();
         String secondOwner = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO app_users (id, email, password_hash) VALUES (?, 'one@example.test', 'test'), (?, 'two@example.test', 'test')",
+                firstOwner, secondOwner);
         jdbc.update("""
                 INSERT INTO review_schedules
                 (id, user_id, subject, subject_key, due_date, interval_index)

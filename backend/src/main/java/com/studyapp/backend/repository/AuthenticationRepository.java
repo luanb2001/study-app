@@ -5,7 +5,6 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -33,18 +32,13 @@ public class AuthenticationRepository {
 
     }
 
-    public Optional<String> userIdByEmail(String email) {
+    public Optional<ActionCodeOwner> actionCodeOwnerForUpdate(String email) {
 
-        return this.jdbcTemplate.query("SELECT id FROM app_users WHERE email = ?",
-                (rs, row) -> rs.getString("id"), email).stream().findFirst();
-
-    }
-
-    public List<UserEmail> usersByEmailAndVerification(String email, boolean verified) {
         return this.jdbcTemplate.query("""
-                SELECT id, email FROM app_users WHERE email = ? AND email_verified = ?
-                """, (rs, row) -> new UserEmail(rs.getString("id"), rs.getString("email")),
-                email, verified);
+                SELECT id, email_verified FROM app_users WHERE email = ? FOR UPDATE
+                """, (rs, row) -> new ActionCodeOwner(rs.getString("id"), rs.getBoolean("email_verified")),
+                email).stream().findFirst();
+
     }
 
     public void markEmailVerified(String userId) {
@@ -69,15 +63,20 @@ public class AuthenticationRepository {
     }
 
     public Optional<RefreshAccount> refreshAccountForUpdate(String tokenHash) {
+        // Lock the same owner before either rotation or logout reads the token family.
+        this.jdbcTemplate.queryForList("""
+                SELECT id FROM app_users WHERE id = (SELECT user_id FROM refresh_tokens WHERE token_hash = ?) FOR UPDATE
+                """, String.class, tokenHash);
+
 
         return this.jdbcTemplate.query("""
-                SELECT t.user_id, t.expires_at, t.revoked, u.email, u.email_verified
+                SELECT t.user_id, t.expires_at, t.revoked, u.email, u.email_verified, COALESCE(t.session_id, t.token_hash) AS session_id
                 FROM refresh_tokens t JOIN app_users u ON u.id = t.user_id
-                WHERE t.token_hash = ? FOR UPDATE
+                WHERE t.token_hash = ?
                 """, (rs, row) -> new RefreshAccount(
                 rs.getString("user_id"), rs.getTimestamp("expires_at").toInstant(),
                 rs.getBoolean("revoked"), rs.getString("email"),
-                rs.getBoolean("email_verified")), tokenHash).stream().findFirst();
+                rs.getBoolean("email_verified"), rs.getString("session_id")), tokenHash).stream().findFirst();
 
     }
 
@@ -85,16 +84,29 @@ public class AuthenticationRepository {
         this.jdbcTemplate.update("UPDATE refresh_tokens SET revoked = TRUE WHERE token_hash = ?", tokenHash);
     }
 
-    public void deleteExpiredRefreshTokens(Instant now) {
-        this.jdbcTemplate.update("DELETE FROM refresh_tokens WHERE revoked = TRUE OR expires_at <= ?",
-                Timestamp.from(now));
+    public void revokeSession(String userId, String sessionId) {
+        this.jdbcTemplate.update("""
+                UPDATE refresh_tokens SET revoked = TRUE
+                WHERE user_id = ? AND COALESCE(session_id, token_hash) = ?
+                """, userId, sessionId);
     }
 
-    public void insertRefreshToken(String tokenHash, String userId, Instant expiresAt) {
+    public void deleteExpiredRefreshTokens(String userId, Instant now) {
         this.jdbcTemplate.update("""
-                INSERT INTO refresh_tokens (token_hash, user_id, expires_at)
-                VALUES (?, ?, ?)
-                """, tokenHash, userId, Timestamp.from(expiresAt));
+                DELETE FROM refresh_tokens old WHERE old.user_id = ? AND old.expires_at <= ?
+                  AND NOT EXISTS (
+                    SELECT 1 FROM refresh_tokens live
+                    WHERE live.user_id = old.user_id AND live.revoked = FALSE AND live.expires_at > ?
+                      AND COALESCE(live.session_id, live.token_hash) = COALESCE(old.session_id, old.token_hash)
+                  )
+                """, userId, Timestamp.from(now), Timestamp.from(now));
+    }
+
+    public void insertRefreshToken(String tokenHash, String userId, Instant expiresAt, String sessionId) {
+        this.jdbcTemplate.update("""
+                INSERT INTO refresh_tokens (token_hash, user_id, expires_at, session_id)
+                VALUES (?, ?, ?, ?)
+                """, tokenHash, userId, Timestamp.from(expiresAt), sessionId);
     }
 
     public void deleteExpiredActionCodes(Instant now) {
@@ -130,20 +142,16 @@ public class AuthenticationRepository {
 
     }
 
-    public void deleteActionCode(String id) {
-        this.jdbcTemplate.update("DELETE FROM auth_action_tokens WHERE id = ?", id);
-    }
-
     public void updateActionCodeAttempts(String id, int attempts) {
         this.jdbcTemplate.update("UPDATE auth_action_tokens SET attempts = ? WHERE id = ?", attempts, id);
     }
 
     public record UserAccount(String id, String email, String passwordHash, boolean emailVerified) {}
 
-    public record UserEmail(String id, String email) {}
+    public record ActionCodeOwner(String id, boolean emailVerified) {}
 
     public record RefreshAccount(
-            String userId, Instant expiresAt, boolean revoked, String email, boolean emailVerified) {}
+            String userId, Instant expiresAt, boolean revoked, String email, boolean emailVerified, String sessionId) {}
 
     public record ActionCode(String id, String tokenHash, int attempts, Instant expiresAt) {}
 }

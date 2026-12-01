@@ -2,13 +2,18 @@ package com.studyapp.backend.service;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
 @Component
 public class SmtpAccountEmailSender implements AccountEmailSender {
+    private static final Logger LOGGER = LoggerFactory.getLogger(SmtpAccountEmailSender.class);
+
     private final JavaMailSender javaMailSender;
     private final String fromAddress;
 
@@ -34,18 +39,17 @@ public class SmtpAccountEmailSender implements AccountEmailSender {
     }
 
     private void send(String email, String subject, String body) {
-        MimeMessage message = this.javaMailSender.createMimeMessage();
-
         try {
+            MimeMessage message = this.javaMailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
             helper.setFrom(this.fromAddress);
             helper.setTo(email);
             helper.setSubject(subject);
             helper.setText(body, false);
-        } catch (MessagingException exception) {
-            throw new IllegalStateException("Could not prepare account email.", exception);
+            this.javaMailSender.send(message);
+        } catch (MessagingException | MailException exception) {
+            LOGGER.warn("Could not deliver an account email.");
+            throw new DeliveryException();
         }
-
-        this.javaMailSender.send(message);
     }
 }
