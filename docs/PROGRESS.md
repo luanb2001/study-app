@@ -6,10 +6,10 @@ Atualizado em 2026-12-01 (America/Sao_Paulo).
 
 1. Ler [AGENTS.md](../AGENTS.md) e [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 2. Conferir status/diffs e inspecionar o código da tarefa pretendida.
-3. **T01 a T14 e E01 concluídas.** Os registros por tarefa preservam as
+3. **T01 a T15 e E01 concluídas.** Os registros por tarefa preservam as
    respectivas autorizações e evidências.
-4. O último incremento da T14 validou a sessão da conta, o vínculo do
-   trial e a regressão offline. A T15 aguarda autorização.
+4. A T15 validou a exclusão transacional de conta no backend com PostgreSQL
+   real. A T16, exclusão pelo Android, aguarda autorização.
 
 ## Situação geral e evidência
 
@@ -19,7 +19,7 @@ isso não comprova seu funcionamento completo em execução. Foram identificados
 problemas de persistência, SQL e sincronização que originaram T01–T24.
 
 **Na conversa inicial, nenhuma das 24 tarefas havia sido concluída.**
-T01 a T14 e a implementação adicional E01 foram concluídas com as evidências
+T01 a T15 e a implementação adicional E01 foram concluídas com as evidências
 registradas abaixo. O PostgreSQL local foi usado na validação do resumo mensal
 e na sincronização de estudos e revisões entre dois clientes. A publicação do
 backend e a validação do banco remoto e da IA real seguem pendentes.
@@ -71,7 +71,7 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 | T12 | Concluída | Limites por conta e IP, respostas equivalentes e recuperação após o prazo validados com PostgreSQL. |
 | T13 | Concluída | PostgreSQL 17.7 novo e legado chegaram à V3. Vínculos por conta, rollback e restauração em banco separado validados. |
 | T14 | Concluída | Fluxos de estudo, sincronização e sessão de conta em I/O. Persistência, navegação offline, nova tentativa e isolamento por proprietário validados no emulador API 37. |
-| T15 | Pendente | Exclusão de conta no backend. |
+| T15 | Concluída | Exclusão integral e rollback validados com duas contas em PostgreSQL 17.7. JWT, fila antiga e operações em voo não restauraram a conta excluída. |
 | T16 | Pendente | Exclusão de conta no Android. |
 | T17 | Pendente | CRUD persistente de flashcards no backend. |
 | T18 | Pendente | Persistência/sync de flashcards no Android. |
@@ -1750,3 +1750,63 @@ na revisão das alterações existentes, sem iniciar a T15.
   para usá-lo na compilação é necessário instalar o pacote JDK correspondente.
 
 A T14 permanece concluída. A T15 continua pendente e sem início.
+
+## T15 — exclusão transacional da conta no backend
+
+O usuário autorizou a T15 em 2026-12-01, com prova de rollback, rejeição de
+credenciais e fila antigas e preservação de uma segunda conta. T11 e T13
+já estavam concluídas. A árvore de trabalho estava limpa na retomada.
+
+- `AccountController` recebe `DELETE /api/account` com JWT e senha atual.
+  `AuthenticationService` revalida a senha e confere o ID autenticado.
+  Login e exclusão bloqueiam a mesma linha usada por refresh e upload.
+  `AuthenticationRateLimiter` aplica à exclusão uma janela própria, com os
+  mesmos limites do login.
+- `AuthenticationRepository` remove, em uma transação, operações aplicadas,
+  eventos, versões, estudos, agendamentos, revisões, refresh tokens, códigos
+  de ação e a conta. As chaves estrangeiras da V3 continuam ativas.
+  `JwtAuthenticationFilter` consulta o ID da conta ao aceitar o JWT.
+  O contrato HTTP e o comando de reprodução estão em `backend/README.md`.
+- `AccountDeletionPostgresIT` usa contas sintéticas verificadas, entrega de
+  códigos simulada, sessões independentes, um token rotacionado e uma fila
+  com as três entidades. O teste preenche e confere todas as nove tabelas.
+  `AuthenticationRateLimitTest` passou a usar o nome da consulta com bloqueio.
+
+### Evidências de validação
+
+Em `backend/`, com JDK 25.0.2 e PostgreSQL 17.7 no diretório temporário de
+ferramentas, a execução usou o script de cluster isolado do projeto.
+
+```bash
+./scripts/test-postgres-summary.sh AccountDeletionPostgresIT,RefreshLogoutPostgresIT,SyncConcurrencyPostgresIT
+mvn verify
+```
+
+- **5 cenários da T15 no PostgreSQL.** Após o HTTP 204, as nove tabelas
+  tinham zero linhas de A. O JWT, o login e os refresh tokens antigos foram
+  recusados com HTTP 401. O código de recuperação foi recusado com HTTP 400.
+  Um cadastro verificado posterior com o mesmo e-mail recebeu outro ID e
+  histórico vazio. O reenvio da fila com o JWT antigo permaneceu bloqueado.
+  As linhas de B conservaram todos os valores. B pôde reenviar a própria fila
+  e renovar a sessão.
+- Uma chave estrangeira criada somente no banco de teste provocou o erro
+  PostgreSQL `23503` no último passo, ao remover a linha de A. A comparação
+  com o estado anterior confirmou todas as linhas de A e B intactas.
+  A sessão de A continuou funcional. Ao remover o impedimento no teste, a
+  nova tentativa de exclusão concluiu com HTTP 204.
+- Em três disputas, o teste observou uma segunda conexão bloqueada antes
+  de confirmar a exclusão. O upload já autenticado encontrou a conta ausente
+  (HTTP 404). Login e refresh retornaram HTTP 401. As nove tabelas
+  continuaram vazias para A.
+- No total, **13 testes PostgreSQL** passaram, incluindo 1 de refresh/logout
+  e 7 de concorrência da sincronização. O cluster descartável foi encerrado.
+  `mvn verify` passou com **18 testes em H2** e gerou o JAR. Nenhum caso
+  falhou ou foi ignorado. Os resultados estão em
+  `backend/target/surefire-reports/`. A revisão incluiu `git diff --check`.
+- O backend não tem tarefa de lint configurada. A mudança ficou no backend
+  e na documentação. O registro manual offline, o build e o lint do Android
+  ficaram fora da validação desta tarefa. A execução foi local, com custo
+  de R$ 0 e sem publicação.
+
+**T15 concluída.** A próxima tarefa recomendada é a T16, exclusão pelo
+Android com confirmação e limpeza local, mediante autorização.

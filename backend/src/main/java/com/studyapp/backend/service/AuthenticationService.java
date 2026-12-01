@@ -72,14 +72,29 @@ public class AuthenticationService {
 
     @Transactional
     public AuthenticationResponse login(String email, String password) {
-        String normalizedEmail = normalizeEmail(email);
+        var user = this.verifyCredentialsForUpdate(email, password);
+        return this.createSession(new AccountPrincipal(user.id(), user.email()));
+    }
+
+    @Transactional
+    public void deleteAccount(AccountPrincipal principal, String password) {
+        var user = this.verifyCredentialsForUpdate(principal.email(), password);
+
+        if (!user.id().equals(principal.id())) {
+            throw new InvalidCredentialsException();
+        }
+
+        this.authenticationRepository.deleteAccount(principal.id());
+    }
+
+    private AuthenticationRepository.UserAccount verifyCredentialsForUpdate(String email, String password) {
 
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new InvalidCredentialsException();
         }
 
-        AuthenticationRepository.UserAccount user = this.authenticationRepository.userByEmail(normalizedEmail)
-                .orElse(null);
+        AuthenticationRepository.UserAccount user = this.authenticationRepository
+                .userByEmailForUpdate(normalizeEmail(email)).orElse(null);
         boolean matches = this.passwordEncoder.matches(password, user == null ? this.dummyHash : user.passwordHash());
 
         if (!matches || user == null) {
@@ -90,7 +105,7 @@ public class AuthenticationService {
             throw new EmailNotVerifiedException();
         }
 
-        return this.createSession(new AccountPrincipal(user.id(), user.email()));
+        return user;
     }
 
     @Transactional(noRollbackFor = InvalidActionCodeException.class)

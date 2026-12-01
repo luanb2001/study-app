@@ -229,7 +229,7 @@ class AuthenticationRateLimitTest {
         assertThat(registration.getStatus()).isEqualTo(201);
         this.assertSameResponse(registration,
                 this.send("/register", origin, Map.of("email", verified, "password", PASSWORD)));
-        assertThat(this.authenticationRepository.userByEmail(newAddress)).isEmpty();
+        assertThat(this.authenticationRepository.userByEmailForUpdate(newAddress)).isEmpty();
         assertThat(this.jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM auth_action_tokens t JOIN app_users u ON u.id = t.user_id
                 WHERE u.email IN (?, ?)

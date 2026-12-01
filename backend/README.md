@@ -98,6 +98,7 @@ execute em `backend/` com os pré-requisitos da T05.
 
 | Método | Rota | Descrição |
 | --- | --- | --- |
+| `DELETE` | `/api/account` | Exclui a conta autenticada após confirmar a senha atual |
 | `GET` | `/api/studies` | Lista registros de estudo |
 | `GET` | `/api/subjects/{subject}/studies` | Histórico de um assunto |
 | `POST` | `/api/studies` | Registra estudo (`?isReview=true` conclui revisão Pomodoro) |
@@ -158,6 +159,29 @@ SMTP falhar, o backend reverte a emissão e registra um aviso sem incluir o
 endereço, o código ou as credenciais. Use credenciais de aplicação SMTP e
 TLS em produção.
 
+### Exclusão de conta (T15)
+
+`DELETE /api/account` exige o JWT de acesso e um corpo JSON com o campo
+`password` contendo a senha atual. O servidor obtém o proprietário do JWT,
+confere a senha com BCrypt e bloqueia a linha da conta até o fim da transação.
+O HTTP 204 confirma a exclusão da conta, dos estudos, agendamentos, revisões,
+histórico e metadados de sincronização, códigos de ação e refresh tokens de
+todas as sessões. Uma falha no banco reverte a operação inteira.
+
+Após a confirmação, requisições com o JWT antigo recebem HTTP 401, inclusive
+o reenvio de uma fila offline. Um upload já autenticado que aguardava o
+bloqueio da conta recebe HTTP 404 ao retomar. Um novo cadastro com o mesmo
+e-mail exige nova verificação, recebe outro ID e começa com histórico vazio.
+Os contadores temporários de tentativas por e-mail e IP seguem a janela da
+T12, inclusive para endereços sem cadastro. A limpeza do SQLite no aparelho
+pertence à T16.
+
+Para reproduzir a regressão com contas sintéticas e PostgreSQL temporário, execute em `backend/`.
+
+```bash
+./scripts/test-postgres-summary.sh AccountDeletionPostgresIT
+```
+
 ### Limites de autenticação (T12)
 
 A API conta solicitações válidas por operação em janelas de 15 minutos.
@@ -168,7 +192,7 @@ refresh token. O limite por IP da conexão também abrange tokens inválidos.
 | Operação | Por conta | Por IP |
 | --- | ---: | ---: |
 | Cadastro | 3 | 20 |
-| Login | 8 | 60 |
+| Login e exclusão de conta, cada um | 8 | 60 |
 | Reenvio de verificação e solicitação de recuperação, cada um | 5 | 30 |
 | Confirmação de e-mail e redefinição de senha, cada uma | 15 | 60 |
 | Renovação | 30 | 120 |

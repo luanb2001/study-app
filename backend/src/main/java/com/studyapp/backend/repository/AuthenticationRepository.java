@@ -22,14 +22,32 @@ public class AuthenticationRepository {
                 """, id, email, passwordHash);
     }
 
-    public Optional<UserAccount> userByEmail(String email) {
+    public Optional<UserAccount> userByEmailForUpdate(String email) {
         return this.jdbcTemplate.query("""
                 SELECT id, email, password_hash, email_verified
-                FROM app_users WHERE email = ?
+                FROM app_users WHERE email = ? FOR UPDATE
                 """, (rs, row) -> new UserAccount(
                 rs.getString("id"), rs.getString("email"), rs.getString("password_hash"),
                 rs.getBoolean("email_verified")), email).stream().findFirst();
 
+    }
+
+    public boolean accountExists(String userId) {
+        return Boolean.TRUE.equals(this.jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM app_users WHERE id = ?)", Boolean.class, userId));
+    }
+
+    public void deleteAccount(String userId) {
+        // Remove the sync receipts before their events, and events before their versions.
+        this.jdbcTemplate.update("DELETE FROM applied_sync_changes WHERE user_id = ?", userId);
+        this.jdbcTemplate.update("DELETE FROM sync_change_log WHERE user_id = ?", userId);
+        this.jdbcTemplate.update("DELETE FROM sync_entity_versions WHERE user_id = ?", userId);
+        this.jdbcTemplate.update("DELETE FROM study_entries WHERE user_id = ?", userId);
+        this.jdbcTemplate.update("DELETE FROM scheduled_studies WHERE user_id = ?", userId);
+        this.jdbcTemplate.update("DELETE FROM review_schedules WHERE user_id = ?", userId);
+        this.jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
+        this.deleteActionCodesForUser(userId);
+        this.jdbcTemplate.update("DELETE FROM app_users WHERE id = ?", userId);
     }
 
     public Optional<ActionCodeOwner> actionCodeOwnerForUpdate(String email) {

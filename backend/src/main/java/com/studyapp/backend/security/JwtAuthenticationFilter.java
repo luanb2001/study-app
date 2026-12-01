@@ -1,5 +1,6 @@
 package com.studyapp.backend.security;
 
+import com.studyapp.backend.repository.AuthenticationRepository;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,8 +17,10 @@ import java.io.IOException;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtTokenService jwtTokenService;
+    private final AuthenticationRepository authenticationRepository;
 
-    public JwtAuthenticationFilter(JwtTokenService jwtTokenService) {
+    public JwtAuthenticationFilter(JwtTokenService jwtTokenService, AuthenticationRepository authenticationRepository) {
+        this.authenticationRepository = authenticationRepository;
         this.jwtTokenService = jwtTokenService;
     }
 
@@ -30,6 +33,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (authorization != null && authorization.startsWith("Bearer ")) {
             try {
                 AccountPrincipal principal = this.jwtTokenService.verify(authorization.substring(7));
+
+                // A signed token can outlive its account.
+                if (!this.authenticationRepository.accountExists(principal.id())) {
+                    throw new JwtException("Account no longer exists.");
+                }
+
                 var authentication = new UsernamePasswordAuthenticationToken(
                         principal, null, java.util.List.of());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

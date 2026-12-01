@@ -79,6 +79,7 @@ public class AuthenticationRateLimiter {
     public enum Action {
         REGISTER(3, 20),
         LOGIN(8, 60),
+        DELETE_ACCOUNT(8, 60),
         RESEND_VERIFICATION(5, 30),
         VERIFY_EMAIL(15, 60),
         FORGOT_PASSWORD(5, 30),
