@@ -2,33 +2,69 @@ package com.studyapp.backend.api;
 
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
+import com.studyapp.backend.domain.StoredFlashcard;
+import com.studyapp.backend.security.AccountPrincipal;
+import com.studyapp.backend.service.FlashcardService;
+import com.studyapp.backend.service.GeminiFlashcardGenerator;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.net.URI;
 import java.util.List;
+import java.util.UUID;
+
+import static com.studyapp.backend.api.ApiModels.MAX_SUBJECT_LENGTH;
 
 @RestController
 @RequestMapping("/api/flashcards")
 public class FlashcardController {
+    private final FlashcardService flashcardService;
+    private final GeminiFlashcardGenerator geminiFlashcardGenerator;
+
+    public FlashcardController(FlashcardService flashcardService, GeminiFlashcardGenerator geminiFlashcardGenerator) {
+        this.flashcardService = flashcardService;
+        this.geminiFlashcardGenerator = geminiFlashcardGenerator;
+    }
+
+    @PostMapping
+    public ResponseEntity<StoredFlashcard> create(@Valid @RequestBody SaveFlashcardRequest request) {
+        StoredFlashcard flashcard = this.flashcardService.create(request);
+        return ResponseEntity.created(URI.create("/api/flashcards/" + flashcard.id())).body(flashcard);
+    }
+
+    @GetMapping
+    public List<StoredFlashcard> list(@AuthenticationPrincipal AccountPrincipal principal,
+            @RequestParam(required = false) @Size(max = MAX_SUBJECT_LENGTH)
+            @Pattern(regexp = "[^\\x00]*") String subject) {
+        return this.flashcardService.list(principal.id(), subject);
+    }
+
+    @GetMapping("/{id}")
+    public StoredFlashcard get(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        return this.flashcardService.get(principal.id(), id);
+    }
+
+    @PutMapping("/{id}")
+    public StoredFlashcard update(@PathVariable UUID id,
+            @Valid @RequestBody SaveFlashcardRequest request) {
+        return this.flashcardService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID id) {
+        this.flashcardService.delete(id);
+    }
 
     @PostMapping("/generate")
-    public List<Flashcard> generate(@Valid @RequestBody FlashcardGenerationRequest request) {
-
-        String context = request.studySummaries().stream()
-                .map(String::trim)
-                .filter(summary -> !summary.isEmpty())
-                .distinct()
-                .collect(java.util.stream.Collectors.joining("\n\n"));
-
-        if (context.isBlank()) {
-            context = "Conteúdo de demonstração sobre " + request.subject().trim() + ".";
-        }
-
-        String subject = request.subject().trim();
-        return List.of(
-                new Flashcard("Qual foi a ideia principal estudada em " + subject + "?", context),
-                new Flashcard("Como você resumiria o que aprendeu sobre " + subject + "?", context),
-                new Flashcard("Que pontos importantes deve lembrar sobre " + subject + "?", context)
-        );
+    public List<Flashcard> generate(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody FlashcardGenerationRequest request) {
+        return this.geminiFlashcardGenerator.generate(principal.id(), request);
     }
 }

@@ -5,12 +5,14 @@ import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "studyapp.mail.resend-enabled", havingValue = "false", matchIfMissing = true)
 public class SmtpAccountEmailSender implements AccountEmailSender {
     private static final Logger LOGGER = LoggerFactory.getLogger(SmtpAccountEmailSender.class);
 
@@ -26,26 +28,22 @@ public class SmtpAccountEmailSender implements AccountEmailSender {
 
     @Override
     public void sendVerificationCode(String email, String code) {
-        this.send(email, "Verify your Study App email",
-                "Your Study App verification code is " + code
-                        + ". It expires in 15 minutes. If you did not create this account, ignore this email.");
+        this.send(email, AccountEmailMessage.VERIFICATION, code);
     }
 
     @Override
     public void sendPasswordResetCode(String email, String code) {
-        this.send(email, "Reset your Study App password",
-                "Your Study App password reset code is " + code
-                        + ". It expires in 15 minutes. If you did not request this change, ignore this email.");
+        this.send(email, AccountEmailMessage.PASSWORD_RESET, code);
     }
 
-    private void send(String email, String subject, String body) {
+    private void send(String email, AccountEmailMessage accountEmailMessage, String code) {
         try {
             MimeMessage message = this.javaMailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
             helper.setFrom(this.fromAddress);
             helper.setTo(email);
-            helper.setSubject(subject);
-            helper.setText(body, false);
+            helper.setSubject(accountEmailMessage.subject());
+            helper.setText(accountEmailMessage.text(code), false);
             this.javaMailSender.send(message);
         } catch (MessagingException | MailException exception) {
             LOGGER.warn("Could not deliver an account email.");

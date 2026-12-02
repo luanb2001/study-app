@@ -1,11 +1,18 @@
 package com.studyapp.backend.api;
 
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.core.JsonToken;
+import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonDeserializer;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -51,11 +58,32 @@ public final class ApiModels {
     public record RescheduleReviewRequest(@NotNull LocalDate dueDate) {}
 
     public record FlashcardGenerationRequest(
-            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) String subject,
-            @NotNull @Size(max = 100) List<@NotBlank @Size(max = MAX_DESCRIPTION_LENGTH) String> studySummaries
-    ) {}
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
+            @JsonDeserialize(contentUsing = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotNull @Size(max = 100) List<
+                    @Pattern(regexp = "[^\\x00]*") @NotBlank @Size(max = MAX_DESCRIPTION_LENGTH) String> studySummaries
+    ) {
+        public static final class StrictTextDeserializer extends JsonDeserializer<String> {
+            @Override
+            public String deserialize(JsonParser parser, DeserializationContext context) throws IOException {
+
+                if (!parser.hasToken(JsonToken.VALUE_STRING)) {
+                    return context.reportInputMismatch(String.class, "Informe um texto JSON.");
+                }
+
+                return parser.getText();
+            }
+        }
+    }
 
     public record Flashcard(String question, String answer) {}
+
+    public record SaveFlashcardRequest(
+            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
+            @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String question,
+            @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer
+    ) {}
 
     public record FlashcardReviewRequest(@NotNull ReviewDifficulty difficulty) {}
 

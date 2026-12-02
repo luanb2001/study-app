@@ -15,6 +15,7 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.Optional;
 
 @Repository
@@ -54,7 +55,7 @@ public class SyncDataRepository {
         String table = this.tableFor(entityType);
 
         return this.jdbcTemplate.query("SELECT * FROM " + table + " WHERE id = ? AND user_id = ?",
-                (rs, row) -> this.payloadFor(entityType, rs), entityId, userId)
+                (rs, row) -> this.payloadFor(entityType, rs), this.databaseId(entityType, entityId), userId)
                 .stream().findFirst().orElse(null);
 
     }
@@ -74,6 +75,9 @@ public class SyncDataRepository {
                     "sessionCount", rs.getInt("session_count"),
                     "studyMinutes", rs.getInt("study_minutes"),
                     "breakMinutes", rs.getInt("break_minutes")));
+            case "FLASHCARD" -> this.objectMapper.valueToTree(Map.of(
+                    "subject", rs.getString("subject"), "question", rs.getString("question"),
+                    "answer", rs.getString("answer")));
             case "REVIEW" -> this.objectMapper.valueToTree(Map.of(
                     "id", rs.getString("id"),
                     "subject", rs.getString("subject"),
@@ -146,7 +150,11 @@ public class SyncDataRepository {
 
     public void deleteEntity(String userId, String entityType, String entityId) {
         this.jdbcTemplate.update("DELETE FROM " + this.tableFor(entityType) + " WHERE id = ? AND user_id = ?",
-                entityId, userId);
+                this.databaseId(entityType, entityId), userId);
+    }
+
+    private Object databaseId(String entityType, String entityId) {
+        return "FLASHCARD".equals(entityType) ? UUID.fromString(entityId) : entityId;
     }
 
     public void saveVersion(
@@ -209,6 +217,7 @@ public class SyncDataRepository {
             case "STUDY" -> "study_entries";
             case "SCHEDULED_STUDY" -> "scheduled_studies";
             case "REVIEW" -> "review_schedules";
+            case "FLASHCARD" -> "flashcards";
             default -> throw new IllegalArgumentException("Unknown sync entity: " + entityType);
         };
 

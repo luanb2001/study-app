@@ -58,6 +58,7 @@ public class AuthenticationService {
     public MessageResponse register(String email, String password) {
         String normalizedEmail = normalizeEmail(email);
         this.validatePassword(password);
+        this.accountEmailSender.checkSendingLimit();
         String userId = UUID.randomUUID().toString();
 
         try {
@@ -119,12 +120,14 @@ public class AuthenticationService {
 
     @Transactional
     public MessageResponse resendVerification(String email) {
+        this.accountEmailSender.checkSendingLimit();
         this.resendActionCode(email, false, VERIFY_EMAIL);
         return VERIFICATION_RESPONSE;
     }
 
     @Transactional
     public MessageResponse requestPasswordReset(String email) {
+        this.accountEmailSender.checkSendingLimit();
         this.resendActionCode(email, true, RESET_PASSWORD);
         return PASSWORD_RESET_RESPONSE;
     }
