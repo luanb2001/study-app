@@ -58,13 +58,20 @@ import androidx.core.content.ContextCompat
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.WorkInfo
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
 import com.example.myapplication.core.data.AppThemeMode
+import com.example.myapplication.feature.account.data.AccountDataLink
+import com.example.myapplication.feature.account.data.AccountDeletion
+import com.example.myapplication.feature.account.data.AccountDeletionError
 import com.example.myapplication.feature.account.data.local.AccountAccess
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.account.data.local.TrialPeriodStore
+import com.example.myapplication.feature.account.ui.AccountDeletionDialog
 import com.example.myapplication.feature.account.ui.AccountScreen
 import com.example.myapplication.feature.onboarding.ui.OnboardingScreen
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
@@ -76,6 +83,7 @@ import com.example.myapplication.feature.study.data.local.LocalStudyRepository
 import com.example.myapplication.feature.study.data.local.ReviewScheduleStore
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.mock.MockFlashcardGenerator
+import com.example.myapplication.feature.study.data.remote.RemoteFlashcardGenerator
 import com.example.myapplication.feature.study.data.reminder.ReviewReminderScheduler
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
 import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
@@ -121,7 +129,9 @@ fun StudyApp(
     onThemeModeChange: (AppThemeMode) -> Unit = {}
 ) {
     val context = LocalContext.current
-    val sessionStore = remember(context) { AccountSessionStore(context) }
+    val accountSessionStore = remember(context) { AccountSessionStore(context) }
+    val accountDataLink = remember(context, accountSessionStore) { AccountDataLink(context, accountSessionStore) }
+    val accountDeletion = remember(context) { AccountDeletion(context) }
     var accessAttempt by remember(context) { mutableIntStateOf(0) }
     var access by remember(context, accessAttempt) { mutableStateOf<Result<AppAccess>?>(null) }
 
@@ -132,10 +142,10 @@ fun StudyApp(
                 val trial = TrialPeriodStore(context)
                 val deadline = trial.deadlineMillis()
                 trial.scheduleExpiry(context, id)
-                sessionStore.schedulePendingRevocations()
+                accountSessionStore.schedulePendingRevocations()
                 id to deadline
             }
-            sessionStore.observeAccess().collect { account ->
+            accountSessionStore.observeAccess().collect { account ->
                 access = Result.success(AppAccess(installationId, deadline, account))
             }
         } catch (cancelled: CancellationException) {
@@ -167,6 +177,100 @@ fun StudyApp(
     var trialDaysRemaining by remember { mutableIntStateOf(0) }
 
     val scope = rememberCoroutineScope()
+    val pendingDeletion = current.account.pendingDeletion
+    var cleanupAttempt by remember(pendingDeletion) { mutableIntStateOf(0) }
+    var cleanupFailed by remember(pendingDeletion) { mutableStateOf(false) }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, accountDeletion, pendingDeletion) {
+
+        if (pendingDeletion == null) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                accountDeletion.recoverConfirmation()
+            }
+        }
+
+    }
+
+    if (pendingDeletion != null) {
+        LaunchedEffect(pendingDeletion, cleanupAttempt) {
+            try {
+                accountDeletion.finishPending()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                cleanupFailed = true
+            }
+        }
+        LocalDataStatus(
+            loadingMessage = R.string.account_delete_cleaning,
+            errorMessage = R.string.account_delete_cleanup_error.takeIf { cleanupFailed },
+            onRetry = {
+                cleanupFailed = false
+                cleanupAttempt++
+            }
+        )
+        return
+    }
+
+    if (current.account.deletionCompleted) {
+        fun acknowledge() {
+            scope.launch(Dispatchers.IO) { accountSessionStore.acknowledgeDeletion() }
+        }
+        AlertDialog(
+            onDismissRequest = ::acknowledge,
+            title = { Text(stringResource(R.string.account_delete_completed)) },
+            text = { Text(stringResource(R.string.account_delete_completed_details)) },
+            confirmButton = {
+                TextButton(onClick = ::acknowledge) { Text(stringResource(R.string.account_delete_done)) }
+            }
+        )
+    }
+
+    var showDeletion by remember(accountId) { mutableStateOf(false) }
+    var deleting by remember(accountId) { mutableStateOf(false) }
+    var deletionError by remember(accountId) { mutableStateOf<Int?>(null) }
+
+    if (showDeletion && accountSession != null) {
+        AccountDeletionDialog(
+            email = accountSession.email,
+            submitting = deleting,
+            error = deletionError,
+            onClearError = { deletionError = null },
+            onDismiss = { showDeletion = false },
+            onConfirm = { password ->
+
+                if (!deleting) {
+                    deleting = true
+                    deletionError = null
+                    scope.launch {
+                        try {
+                            val result = accountDeletion.request(accountSession.accountId, password)
+                            deletionError = when (result) {
+                                AccountDeletionError.PASSWORD -> R.string.account_delete_wrong_password
+                                AccountDeletionError.SESSION -> R.string.account_delete_session_error
+                                AccountDeletionError.RATE_LIMIT -> R.string.account_rate_limited
+                                AccountDeletionError.REMOTE -> R.string.account_delete_remote_error
+                                AccountDeletionError.CONNECTION -> R.string.account_delete_connection_error
+                                null -> null
+                            }
+
+                            if (result == null) showDeletion = false
+
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            deletionError = R.string.account_delete_cleanup_error
+                        } finally {
+                            deleting = false
+                        }
+                    }
+                }
+
+            }
+        )
+    }
+
     var signingOut by remember(accountId) { mutableStateOf(false) }
     var signOutFailed by key(accountId) { rememberSaveable { mutableStateOf(false) } }
 
@@ -180,8 +284,8 @@ fun StudyApp(
         scope.launch {
             try {
                 val cleared = withContext(Dispatchers.IO) {
-                    sessionStore.ifCurrent(expected) {
-                        sessionStore.clear()
+                    accountSessionStore.ifCurrent(expected) {
+                        accountSessionStore.clear()
                         PomodoroNotificationService.stop(context)
                     } != null
                 }
@@ -267,26 +371,23 @@ fun StudyApp(
                     if (session == null) {
                         database.assignLegacyTrialData(installationId)
                     } else {
-                        val claimed = sessionStore.ifCurrent(session) {
-                            database.claimDeviceData(installationId, session.accountId)
-                            PomodoroSessionStore.claimDeviceSession(context, installationId, session.accountId)
-                        }
+                        val claimed = accountDataLink.claimForCurrentSession(installationId, session, database)
 
-                        if (claimed == null) {
+                        if (!claimed) {
                             database.close()
                             return@withContext null
                         }
 
                     }
 
-                    val repository = LocalStudyRepository(
+                    val localStudyRepository = LocalStudyRepository(
                         context.applicationContext,
                         LocalStudyDataStore(context.applicationContext, dataScopeId, database),
                         ReviewScheduleStore(context.applicationContext, dataScopeId, database),
                         authenticatedAccountId = session?.accountId,
                         accountId = dataScopeId
                     )
-                    LoadedStudies(database, repository)
+                    LoadedStudies(database, localStudyRepository)
                 } ?: return@LaunchedEffect
 
                 if (session != null) {
@@ -340,7 +441,10 @@ fun StudyApp(
 
         val activePomodoro = pomodoro?.getOrNull()
         val studyDatabase = studies.database
-        val studyRepository = studies.repository
+        val studyRepository = studies.localStudyRepository
+        val remoteFlashcardGenerator = remember(accountSessionStore, accountId) {
+            accountId?.let { RemoteFlashcardGenerator(it, accountSessionStore) }
+        }
         var syncConflicts by remember(dataScopeId) { mutableStateOf(emptyList<PendingSyncConflict>()) }
         var showSyncConflict by rememberSaveable(dataScopeId) { mutableStateOf(false) }
         var rejectedChange by remember(dataScopeId) { mutableStateOf<RejectedSyncChange?>(null) }
@@ -516,6 +620,7 @@ fun StudyApp(
                         dataScopeId = dataScopeId,
                         activePomodoro = activePomodoro,
                         demoFlashcardGenerator = MockFlashcardGenerator,
+                        remoteFlashcardGenerator = remoteFlashcardGenerator,
                         themeMode = themeMode,
                         onPomodoroRunningChange = onPomodoroRunningChange,
                         onThemeModeChange = onThemeModeChange,
@@ -523,6 +628,10 @@ fun StudyApp(
                         trialDaysRemaining = trialDaysRemaining.takeIf { accountSession == null },
                         onCreateAccount = { showAccountScreen = true },
                         onSignOut = ::signOut,
+                        onDeleteAccount = {
+                            deletionError = null
+                            showDeletion = true
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
 
@@ -597,7 +706,7 @@ private fun LocalDataStatus(loadingMessage: Int, errorMessage: Int?, onRetry: ()
     }
 }
 
-private data class LoadedStudies(val database: StudyDatabase, val repository: LocalStudyRepository)
+private data class LoadedStudies(val database: StudyDatabase, val localStudyRepository: LocalStudyRepository)
 
 private suspend fun resolveSyncChange(context: Context, accountId: String, resolve: () -> Boolean): Boolean =
     withContext(Dispatchers.IO) {

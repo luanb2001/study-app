@@ -13,7 +13,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.feature.account.data.remote.StudyApiException
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import java.io.IOException
@@ -232,7 +232,16 @@ class StudySyncWorker internal constructor(
             WorkManager.getInstance(context.applicationContext)
                 .getWorkInfosForUniqueWorkFlow(WORK_NAME_PREFIX + accountId)
 
+        internal fun cancel(context: Context, accountId: String) =
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(WORK_NAME_PREFIX + accountId)
+
         fun enqueue(context: Context, accountId: String) {
+            AccountSessionStore(context).ifAccountAvailable(accountId) {
+                this.enqueueForAccount(context, accountId)
+            }
+        }
+
+        private fun enqueueForAccount(context: Context, accountId: String) {
             val request = OneTimeWorkRequestBuilder<StudySyncWorker>()
                 .setInputData(Data.Builder().putString(ACCOUNT_ID_KEY, accountId).build())
                 .setConstraints(

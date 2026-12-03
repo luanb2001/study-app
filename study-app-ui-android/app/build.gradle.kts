@@ -1,3 +1,5 @@
+import com.android.build.api.variant.BuildConfigField
+import java.net.URI
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -17,6 +19,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -38,16 +41,30 @@ android {
             )
         }
         release {
+
+            if (providers.gradleProperty("studyAppPersonalInstall").orNull == "true") {
+                applicationIdSuffix = ".personal"
+                manifestPlaceholders["appLabel"] = "Study App (teste)"
+            }
+
             optimization {
                 enable = false
             }
-            buildConfigField(
-                "String",
-                "API_BASE_URL",
-                "\"${providers.gradleProperty("studyAppApiBaseUrl").orNull ?: "https://api.example.invalid"}\""
-            )
         }
     }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
+    val apiBaseUrl = providers.gradleProperty("studyAppApiBaseUrl")
+        .orElse("https://study-app-api-t23.onrender.com")
+    checkNotNull(variant.buildConfigFields).put("API_BASE_URL", apiBaseUrl.map { value ->
+        val uri = URI(value)
+        require(uri.scheme == "https" && uri.host != null && uri.rawUserInfo == null &&
+            uri.rawQuery == null && uri.rawFragment == null) {
+            "studyAppApiBaseUrl de release exige uma URL HTTPS sem credenciais, consulta ou fragmento."
+        }
+        BuildConfigField("String", "\"${uri.toASCIIString()}\"", null)
+    })
 }
 
 kotlin {

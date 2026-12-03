@@ -13,3 +13,12 @@ data class Flashcard(
 interface FlashcardGenerator {
     suspend fun generate(request: FlashcardGenerationRequest): Result<List<Flashcard>>
 }
+
+internal enum class FlashcardGenerationError {
+    CONNECTION, QUOTA, SESSION, REMOTE
+}
+
+internal class FlashcardGenerationFailure(
+    val reason: FlashcardGenerationError,
+    val retryAtMillis: Long = 0
+) : Exception()

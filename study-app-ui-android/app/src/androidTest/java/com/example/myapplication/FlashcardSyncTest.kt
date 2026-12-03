@@ -1,0 +1,165 @@
+package com.example.myapplication
+
+import android.database.sqlite.SQLiteException
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.myapplication.feature.account.data.remote.StudyApiClient
+import com.example.myapplication.core.data.remote.StudyApiException
+import com.example.myapplication.feature.account.domain.model.AccountSession
+import com.example.myapplication.feature.study.data.local.StudyDatabase
+import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import java.time.LocalDate
+import com.example.myapplication.feature.study.domain.model.StudyEntry
+import java.util.UUID
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeNotNull
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class FlashcardSyncTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val card = StoredFlashcard("Física", "Qual a unidade de força?", "Newton")
+
+    @Test
+    fun upgradingV4PreservesTheExistingQueueAndCursor() {
+        val name = UUID.randomUUID().toString()
+        val owner = "owner"
+        val study = StudyEntry(LocalDate.now(), "Teste", "Estudo anterior", 25)
+
+        try {
+            val oldChange = StudyDatabase(this.context, name).use { db ->
+                db.replaceStudies(owner, listOf(study))
+                db.enqueueStudyUpsert(owner, study)
+                db.saveSyncCursor(owner, 42)
+                db.writableDatabase.execSQL("DROP TABLE flashcards")
+                db.writableDatabase.version = 4
+                db.pendingChanges(owner, 10).single().changeId
+            }
+
+            StudyDatabase(this.context, name).use { db ->
+                assertEquals(listOf(study), db.loadStudies(owner))
+                assertEquals(42L, db.syncCursor(owner))
+                assertEquals(oldChange, db.pendingChanges(owner, 10).single().changeId)
+                assertTrue(db.saveFlashcard(owner, this.card, true))
+                assertEquals(listOf(this.card), db.loadFlashcards(owner))
+                assertEquals(2, db.pendingChangeCount(owner))
+            }
+        } finally {
+            this.context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun offlineChangesAreAtomicAndSurviveReopeningAndClaimingTheTrial() {
+        val name = UUID.randomUUID().toString()
+        val trial = "installation"
+        val edited = this.card.copy(answer = "N")
+
+        try {
+            StudyDatabase(this.context, name).use { db ->
+                db.writableDatabase.execSQL("""
+                    CREATE TRIGGER fail_queue BEFORE INSERT ON pending_changes
+                    BEGIN SELECT RAISE(ABORT, 'synthetic queue failure'); END
+                """.trimIndent())
+                assertThrows(SQLiteException::class.java) { db.saveFlashcard(trial, this.card, true) }
+                assertTrue(db.loadFlashcards(trial).isEmpty())
+                db.writableDatabase.execSQL("DROP TRIGGER fail_queue")
+                assertTrue(db.saveFlashcard(trial, this.card, true))
+            }
+
+            StudyDatabase(this.context, name).use { db ->
+                assertEquals(listOf(this.card), db.loadFlashcards(trial))
+                assertTrue(db.saveFlashcard(trial, edited, false))
+            }
+
+            StudyDatabase(this.context, name).use { db ->
+                assertEquals(listOf(edited), db.loadFlashcards(trial))
+                assertEquals(listOf(0L, 1L), db.pendingChanges(trial, 10).map { it.baseVersion })
+                db.claimDeviceData(trial, "owner")
+                assertTrue(db.loadFlashcards(trial).isEmpty())
+                assertEquals(0, db.pendingChangeCount(trial))
+                assertEquals(edited.id, db.pendingChanges("owner", 10).single().entityId)
+                assertEquals(listOf(edited), db.loadFlashcards("owner"))
+                db.deleteAccountData("other")
+                assertEquals(listOf(edited), db.loadFlashcards("owner"))
+                db.deleteAccountData("owner")
+                assertTrue(db.loadFlashcards("owner").isEmpty())
+            }
+        } finally {
+            this.context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun twoAuthenticatedClientsResolveConcurrentEditsAndKeepRemoteDeletion() {
+        val args = InstrumentationRegistry.getArguments()
+        val password = args.getString("t18Password")
+        assumeNotNull(password)
+        val api = StudyApiClient(requireNotNull(args.getString("t18ApiUrl")))
+        val a = api.authenticate("t18@example.test", requireNotNull(password))
+        val b = api.authenticate("t18@example.test", password)
+        val first = UUID.randomUUID().toString()
+        val second = UUID.randomUUID().toString()
+        val winner = this.card.copy(answer = "Um newton")
+
+        try {
+            StudyDatabase(this.context, first).use { left ->
+                StudyDatabase(this.context, second).use { right ->
+                    left.saveFlashcard(a.accountId, this.card, true)
+                    val originalUpload = left.pendingChanges(a.accountId, 100)
+                    this.sync(api, left, a)
+                    val originalPage = this.sync(api, right, b)
+                    assertEquals(this.card, right.loadFlashcards(b.accountId).single { it.id == this.card.id })
+                    right.saveFlashcard(b.accountId, this.card.copy(answer = "Edição offline"), false)
+                    left.saveFlashcard(a.accountId, winner, false)
+                    this.sync(api, left, a)
+                    val editConflict = this.conflict(api, right, b)
+                    assertEquals(winner.answer, editConflict.serverPayload?.getString("answer"))
+                    assertTrue(right.resolveConflict(b.accountId, editConflict, keepServer = true))
+                    this.sync(api, right, b)
+                    assertEquals(winner, right.loadFlashcards(b.accountId).single { it.id == this.card.id })
+
+                    right.saveFlashcard(b.accountId, winner.copy(question = "Edição atrasada"), false)
+                    left.deleteFlashcard(a.accountId, this.card.id)
+                    this.sync(api, left, a)
+                    val deletion = this.conflict(api, right, b)
+                    assertEquals(StudyDatabase.DELETE, deletion.serverOperation)
+                    assertTrue(right.resolveConflict(b.accountId, deletion, keepServer = true))
+                    right.applySyncPage(b.accountId, emptyList(), originalPage.changes, originalPage.cursor)
+                    assertFalse(right.loadFlashcards(b.accountId).any { it.id == this.card.id })
+                    api.synchronize(a.accessToken, 0, originalUpload)
+                    this.sync(api, right, b)
+                    this.sync(api, left, a)
+                    assertFalse(right.loadFlashcards(b.accountId).any { it.id == this.card.id })
+                    assertFalse(left.loadFlashcards(a.accountId).any { it.id == this.card.id })
+                    assertEquals(0, right.pendingChangeCount(b.accountId))
+                }
+            }
+        } finally {
+            this.context.deleteDatabase(first)
+            this.context.deleteDatabase(second)
+        }
+    }
+
+    private fun sync(api: StudyApiClient, db: StudyDatabase, session: AccountSession) =
+        api.synchronize(session.accessToken, db.syncCursor(session.accountId),
+            db.pendingChanges(session.accountId, 100)).also {
+            db.applySyncPage(session.accountId, it.accepted, it.changes, it.cursor)
+        }
+
+    private fun conflict(api: StudyApiClient, db: StudyDatabase, session: AccountSession): PendingSyncConflict {
+        val error = assertThrows(StudyApiException::class.java) { this.sync(api, db, session) }
+        assertEquals(409, error.statusCode)
+        val body = JSONObject(error.responseBody)
+        db.recordConflict(session.accountId, PendingSyncConflict(body.getString("entityType"),
+            body.getString("entityId"), body.getLong("submittedVersion"), body.getLong("currentVersion"),
+            body.getString("serverOperation"), "", null, body.optJSONObject("serverPayload")))
+        return db.pendingConflicts(session.accountId).single()
+    }
+}

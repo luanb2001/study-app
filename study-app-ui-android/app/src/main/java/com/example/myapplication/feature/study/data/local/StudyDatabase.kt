@@ -11,6 +11,7 @@ import com.example.myapplication.feature.study.data.sync.DownloadedSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
 import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
@@ -21,12 +22,14 @@ import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 
-class StudyDatabase(context: Context) : SQLiteOpenHelper(
+class StudyDatabase internal constructor(context: Context, databaseName: String) : SQLiteOpenHelper(
     context.applicationContext,
-    DATABASE_NAME,
+    databaseName,
     null,
     DATABASE_VERSION
 ) {
+    constructor(context: Context) : this(context, DATABASE_NAME)
+
     private val appContext = context.applicationContext
 
     init {
@@ -114,6 +117,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             )
         """.trimIndent())
         this.createSyncRejections(db)
+        this.createFlashcards(db)
         db.execSQL("CREATE INDEX idx_study_account_date ON study_entries(account_id, study_date)")
         db.execSQL("CREATE INDEX idx_scheduled_account_date ON scheduled_studies(account_id, study_date)")
         db.execSQL("CREATE INDEX idx_pending_account_created ON pending_changes(account_id, created_at)")
@@ -172,7 +176,87 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             this.createSyncRejections(db)
         }
 
+        if (oldVersion < 5) {
+            this.createFlashcards(db)
+        }
 
+    }
+
+    private fun createFlashcards(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE flashcards (
+                account_id TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL,
+                question TEXT NOT NULL, answer TEXT NOT NULL, PRIMARY KEY (account_id, id)
+            )
+        """.trimIndent())
+    }
+
+    fun loadFlashcards(accountId: String): List<StoredFlashcard> = super.readableDatabase.rawQuery(
+        "SELECT subject, question, answer, id FROM flashcards WHERE account_id = ? ORDER BY subject, id",
+        arrayOf(accountId)
+    ).use { cursor ->
+        buildList {
+
+            while (cursor.moveToNext()) {
+                add(StoredFlashcard(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3)))
+            }
+
+        }
+    }
+
+    fun saveFlashcard(accountId: String, card: StoredFlashcard, creating: Boolean): Boolean = this.inTransaction {
+        this.writeFlashcard(accountId, card, creating)
+    }
+
+    fun saveGeneratedFlashcards(accountId: String, cards: List<StoredFlashcard>): Boolean = this.inTransaction {
+        require(cards.isNotEmpty())
+        var changed = false
+
+        for (card in cards) {
+            if (this.writeFlashcard(accountId, card, creating = true)) changed = true
+        }
+
+        changed
+    }
+
+    private fun writeFlashcard(accountId: String, card: StoredFlashcard, creating: Boolean): Boolean {
+        require(card.isValid() && UUID.fromString(card.id).toString() == card.id)
+        val db = super.writableDatabase
+        val payload = card.toPayload()
+        val values = this.flashcardValues(accountId, card.id, payload)
+
+        if (creating) {
+
+            if (this.alreadySubmitted("flashcards", FLASHCARD, accountId, card.id)) return false
+
+            db.insertOrThrow("flashcards", null, values)
+        } else {
+            require(db.update("flashcards", values, "account_id = ? AND id = ?", arrayOf(accountId, card.id)) == 1)
+        }
+
+        this.enqueueChange(accountId, FLASHCARD, card.id, UPSERT, payload)
+        return true
+    }
+
+    fun deleteFlashcard(accountId: String, id: String): Boolean = this.inTransaction {
+        val removed = super.writableDatabase.delete("flashcards", "account_id = ? AND id = ?", arrayOf(accountId, id))
+
+        if (removed > 0) {
+            this.enqueueChange(accountId, FLASHCARD, id, DELETE, null)
+        }
+
+        removed > 0
+    }
+
+    private fun StoredFlashcard.toPayload() = JSONObject()
+        .put("subject", this.subject).put("question", this.question).put("answer", this.answer)
+
+    private fun flashcardValues(accountId: String, id: String, payload: JSONObject) = ContentValues().apply {
+        put("account_id", accountId)
+        put("id", id)
+        put("subject", payload.getString("subject"))
+        put("question", payload.getString("question"))
+        put("answer", payload.getString("answer"))
     }
 
     private fun createSyncRejections(db: SQLiteDatabase) {
@@ -850,7 +934,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                 current.serverOperation == DELETE
             )
 
-            if (keepServer) {
+            if (keepServer || (current.entityType == FLASHCARD && current.serverOperation == DELETE)) {
                 this.applyChangeToLocalDatabase(
                     db,
                     accountId,
@@ -885,6 +969,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         val table = when (change.entityType) {
             STUDY -> "study_entries"
             SCHEDULED_STUDY -> "scheduled_studies"
+            FLASHCARD -> "flashcards"
             REVIEW -> "review_schedules"
             else -> throw IllegalArgumentException("Unknown sync entity: ${change.entityType}")
         }
@@ -920,6 +1005,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                 put("study_minutes", payload.getInt("studyMinutes"))
                 put("break_minutes", payload.getInt("breakMinutes"))
             }
+            FLASHCARD -> this.flashcardValues(accountId, change.entityId, payload)
             REVIEW -> ContentValues().apply {
                 put("id", change.entityId)
                 put("account_id", accountId)
@@ -971,6 +1057,17 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         )
     }
 
+    internal fun deleteAccountData(accountId: String) = this.inTransaction {
+        val db = super.writableDatabase
+        val tables = listOf(
+            "study_entries", "scheduled_studies", "review_schedules", "flashcards", "pending_changes",
+            "sync_entity_versions", "sync_state", "sync_conflicts", "sync_rejections"
+        )
+
+        tables.forEach { table -> db.delete(table, "account_id = ?", arrayOf(accountId)) }
+
+    }
+
     fun claimDeviceData(installationId: String, accountId: String) {
         val db = super.writableDatabase
         db.beginTransaction()
@@ -979,6 +1076,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
             val scopes = arrayOf("", installationId)
             val studies = scopes.flatMap(::loadStudies).distinctBy { it.id }
             val schedules = scopes.flatMap(::loadScheduledStudies).distinctBy { it.id }
+            val cards = scopes.flatMap(this::loadFlashcards)
             val reviews = scopes.flatMap(::loadReviews).distinctBy { studySubjectKey(it.subject) }
             val accountReviews = this.loadReviews(accountId).associateBy { studySubjectKey(it.subject) }
             db.delete("pending_changes", "account_id IN (?, ?)", scopes)
@@ -993,6 +1091,10 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
                 "UPDATE scheduled_studies SET account_id = ? WHERE account_id IN (?, ?)",
                 arrayOf(accountId, *scopes)
             )
+
+            db.execSQL("UPDATE flashcards SET account_id = ? WHERE account_id IN (?, ?)", arrayOf(accountId, *scopes))
+
+            cards.forEach { this.enqueueChange(accountId, FLASHCARD, it.id, UPSERT, it.toPayload()) }
 
             studies.forEach { enqueueChange(accountId, STUDY, it.id, UPSERT, it.toPayload()) }
 
@@ -1021,6 +1123,7 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
         db.beginTransaction()
 
         try {
+            db.execSQL("UPDATE flashcards SET account_id = ? WHERE account_id = ''", arrayOf(installationId))
             db.execSQL("UPDATE study_entries SET account_id = ? WHERE account_id = ''", arrayOf(installationId))
             db.execSQL(
                 "UPDATE scheduled_studies SET account_id = ? WHERE account_id = ''",
@@ -1198,11 +1301,12 @@ class StudyDatabase(context: Context) : SQLiteOpenHelper(
     companion object {
         const val STUDY = "STUDY"
         const val SCHEDULED_STUDY = "SCHEDULED_STUDY"
+        const val FLASHCARD = "FLASHCARD"
         const val REVIEW = "REVIEW"
         const val UPSERT = "UPSERT"
         const val DELETE = "DELETE"
         private const val DATABASE_NAME = "study_app.db"
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
         private const val LEGACY_MIGRATION_KEY = "legacy_data_migrated_to_sqlite"
         private const val LEGACY_STUDIES_KEY = "user_study_entries"
         private const val LEGACY_SCHEDULED_KEY = "user_scheduled_studies"

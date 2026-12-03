@@ -1,5 +1,9 @@
 package com.studyapp.backend.service;
 
+import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
+import com.studyapp.backend.domain.StoredFlashcard;
+import com.studyapp.backend.repository.FlashcardRepository;
+import org.springframework.dao.DuplicateKeyException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,11 +33,14 @@ public class SyncService {
     private final SyncDataRepository syncDataRepository;
     private final ObjectMapper objectMapper;
     private final Validator validator;
+    private final FlashcardRepository flashcardRepository;
 
-    public SyncService(SyncDataRepository syncDataRepository, ObjectMapper objectMapper, Validator validator) {
+    public SyncService(SyncDataRepository syncDataRepository, ObjectMapper objectMapper, Validator validator,
+            FlashcardRepository flashcardRepository) {
         this.syncDataRepository = syncDataRepository;
         this.objectMapper = objectMapper;
         this.validator = validator;
+        this.flashcardRepository = flashcardRepository;
     }
 
     // All REST and sync writers acquire this row before reading mutable state or assigning a sequence.
@@ -78,12 +85,12 @@ public class SyncService {
             var currentState = this.syncDataRepository.entityState(userId, change.entityType().name(), change.entityId());
             long currentVersion = currentState.version();
 
-            if (change.baseVersion() != currentVersion) {
+            if (change.baseVersion() != currentVersion || (change.entityType() == SyncEntityType.FLASHCARD
+                    && currentState.deleted() && change.operation() == SyncOperation.UPSERT)) {
                 throw new SyncConflictException(change.entityType(), change.entityId(),
                         change.baseVersion(), currentVersion,
                         currentState.deleted() ? SyncOperation.DELETE : SyncOperation.UPSERT,
-                        currentState.deleted() ? null : this.syncDataRepository.currentPayload(
-                                userId, change.entityType().name(), change.entityId()));
+                        currentState.deleted() ? null : this.currentPayload(userId, change));
             }
 
             long nextVersion = currentVersion + 1;
@@ -154,6 +161,11 @@ public class SyncService {
             throw new IllegalArgumentException("Sync identifiers must be UUIDs.");
         }
 
+        if (change.entityType() == SyncEntityType.FLASHCARD
+                && !UUID.fromString(change.entityId()).toString().equals(change.entityId())) {
+            throw new IllegalArgumentException("Invalid flashcard UUID.");
+        }
+
         if (change.operation() == SyncOperation.UPSERT && change.payload() == null) {
             throw new IllegalArgumentException("An upsert must include a payload.");
         }
@@ -167,14 +179,60 @@ public class SyncService {
     private void applyChange(String userId, SyncChange change) {
 
         if (change.operation() == SyncOperation.DELETE) {
-            this.syncDataRepository.deleteEntity(userId, change.entityType().name(), change.entityId());
+            this.deleteEntity(userId, change);
             return;
         }
 
         switch (change.entityType()) {
+            case FLASHCARD -> this.upsertFlashcard(userId, change);
             case STUDY -> this.upsertStudy(userId, change);
             case SCHEDULED_STUDY -> this.upsertScheduledStudy(userId, change);
             case REVIEW -> this.upsertReview(userId, change);
+        }
+
+    }
+
+    private JsonNode currentPayload(String userId, SyncChange change) {
+
+        if (change.entityType() == SyncEntityType.FLASHCARD) {
+            return this.flashcardRepository.find(userId, UUID.fromString(change.entityId()))
+                    .<JsonNode>map(card -> this.objectMapper.valueToTree(
+                            new SaveFlashcardRequest(card.subject(), card.question(), card.answer())))
+                    .orElse(null);
+        }
+
+        return this.syncDataRepository.currentPayload(userId, change.entityType().name(), change.entityId());
+    }
+
+    private void deleteEntity(String userId, SyncChange change) {
+
+        if (change.entityType() == SyncEntityType.FLASHCARD) {
+            this.flashcardRepository.delete(userId, UUID.fromString(change.entityId()));
+        } else {
+            this.syncDataRepository.deleteEntity(userId, change.entityType().name(), change.entityId());
+        }
+
+    }
+
+    private void upsertFlashcard(String userId, SyncChange change) {
+        JsonNode payload = change.payload();
+
+        if (!payload.isObject() || payload.size() != 3 || !payload.path("subject").isTextual()
+                || !payload.path("question").isTextual() || !payload.path("answer").isTextual()) {
+            throw new IllegalArgumentException("Informe assunto, pergunta e resposta em texto.");
+        }
+
+        SaveFlashcardRequest request = this.readPayload(payload, SaveFlashcardRequest.class);
+        this.validatePayload(request);
+        var card = new StoredFlashcard(UUID.fromString(change.entityId()), request.subject(),
+                request.question(), request.answer());
+
+        if (!this.flashcardRepository.update(userId, card)) {
+            try {
+                this.flashcardRepository.insert(userId, card);
+            } catch (DuplicateKeyException exception) {
+                throw new IllegalArgumentException("Identificador de flashcard indisponível.");
+            }
         }
 
     }
@@ -230,7 +288,11 @@ public class SyncService {
     }
 
     private String serialize(JsonNode payload) {
-        if (payload == null) return null;
+
+        if (payload == null) {
+            return null;
+        }
+
         try {
             return this.objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException exception) {
@@ -245,7 +307,7 @@ public class SyncService {
     }
 
     public enum SyncEntityType {
-        STUDY, SCHEDULED_STUDY, REVIEW
+        STUDY, SCHEDULED_STUDY, REVIEW, FLASHCARD
     }
 
     public enum SyncOperation {

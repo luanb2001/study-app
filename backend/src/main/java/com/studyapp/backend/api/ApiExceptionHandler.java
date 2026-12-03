@@ -1,6 +1,8 @@
 package com.studyapp.backend.api;
 
+import com.studyapp.backend.service.AccountEmailSender.SendingLimitException;
 import com.studyapp.backend.service.AuthenticationService;
+import com.studyapp.backend.service.FlashcardGenerationException;
 import com.studyapp.backend.service.ResourceNotFoundException;
 import com.studyapp.backend.service.SyncService;
 import com.studyapp.backend.service.AuthenticationRateLimiter.RateLimitExceededException;
@@ -11,12 +13,32 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 
 import java.net.URI;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(FlashcardGenerationException.class)
+    ResponseEntity<ProblemDetail> handleGeneration(FlashcardGenerationException exception) {
+
+        HttpStatus status = switch (exception.reason()) {
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case PROVIDER_FAILURE -> HttpStatus.BAD_GATEWAY;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+            case QUOTA -> HttpStatus.TOO_MANY_REQUESTS;
+        };
+
+        var response = ResponseEntity.status(status);
+
+        if (exception.retryAfterSeconds() > 0) {
+            response.header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()));
+        }
+
+        return response.body(this.problem(status, exception.getMessage()));
+    }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail handleNotFound(ResourceNotFoundException exception) {
@@ -27,6 +49,15 @@ public class ApiExceptionHandler {
     ResponseEntity<ProblemDetail> handleAuthenticationRateLimit(RateLimitExceededException exception) {
         ProblemDetail problem = this.problem(HttpStatus.TOO_MANY_REQUESTS,
                 "Too many authentication requests. Wait before trying again.");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
+                .body(problem);
+    }
+
+    @ExceptionHandler(SendingLimitException.class)
+    ResponseEntity<ProblemDetail> handleEmailSendingLimit(SendingLimitException exception) {
+        ProblemDetail problem = this.problem(HttpStatus.TOO_MANY_REQUESTS,
+                "O envio de códigos por e-mail atingiu o limite temporário. Aguarde antes de tentar novamente.");
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
                 .body(problem);
@@ -87,6 +118,11 @@ public class ApiExceptionHandler {
                 .collect(Collectors.joining("; "));
 
         return this.problem(HttpStatus.BAD_REQUEST, detail);
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    ProblemDetail handleParameterValidation(HandlerMethodValidationException exception) {
+        return this.problem(HttpStatus.valueOf(exception.getStatusCode().value()), exception.getReason());
     }
 
     private ProblemDetail problem(HttpStatus status, String detail) {

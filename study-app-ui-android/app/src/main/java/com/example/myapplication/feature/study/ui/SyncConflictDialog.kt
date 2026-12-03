@@ -77,7 +77,8 @@ fun SyncConflictDialog(
             }
         },
         dismissButton = {
-            TextButton(enabled = !action.saving, onClick = { resolve(false) }) {
+            TextButton(enabled = !action.saving && !(conflict.entityType == StudyDatabase.FLASHCARD &&
+                    conflict.serverOperation == StudyDatabase.DELETE), onClick = { resolve(false) }) {
                 Text(stringResource(R.string.sync_conflict_keep_local))
             }
         }
@@ -128,6 +129,11 @@ private fun ConflictFields(entityType: String, payload: JSONObject) {
             stringResource(R.string.sync_field_sessions) to payload.optInt("sessionCount").toString(),
             stringResource(R.string.sync_field_study_minutes) to payload.optInt("studyMinutes").toString(),
             stringResource(R.string.sync_field_break_minutes) to payload.optInt("breakMinutes").toString()
+        )
+        StudyDatabase.FLASHCARD -> listOf(
+            stringResource(R.string.sync_field_subject) to payload.optString("subject"),
+            stringResource(R.string.flashcard_question_label) to payload.optString("question"),
+            stringResource(R.string.flashcard_answer_label) to payload.optString("answer")
         )
         StudyDatabase.REVIEW -> listOf(
             stringResource(R.string.sync_field_subject) to payload.optString("subject"),

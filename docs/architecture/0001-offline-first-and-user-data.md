@@ -79,8 +79,9 @@ sincronização por conta**:
 - Cadastro exige verificação do endereço de e-mail antes de liberar o acesso.
   Recuperação de senha e verificação usam códigos aleatórios de seis dígitos,
   com expiração de 15 minutos, hash BCrypt, limite de tentativas e cooldown de
-  envio; SMTP é configurado por variáveis de ambiente. Contas existentes antes
-  dessa mudança precisam verificar o endereço antes de voltar a entrar.
+  envio. O transporte de e-mail é configurado no backend por variáveis de
+  ambiente. Contas existentes antes dessa mudança precisam verificar o
+  endereço antes de voltar a entrar.
 - O protocolo usa `/api/sync`, eventos idempotentes, versões por registro,
   cursor incremental e tombstones. Conflitos retornam HTTP 409 e são resolvidos
   com escolha explícita entre os payloads do servidor e do dispositivo.
@@ -159,10 +160,11 @@ e privacidade antes de existir um caso de uso definido.
 - **Códigos de verificação/recuperação de uso único:** são simples de digitar no
   app sem depender de links profundos, têm validade curta e são armazenados
   somente como hash para limitar o impacto de vazamento do banco.
-- **SMTP configurável, sem mecanismo de bypass:** permite usar provedores
-  diferentes sem acoplar o domínio a um fornecedor; falhas de entrega são
-  explícitas, pois não é seguro ativar contas ou redefinir senhas sem provar
-  acesso ao e-mail.
+- **Transporte de e-mail por `AccountEmailSender`:** preserva a prova de
+  acesso ao endereço para ativação e redefinição de senha. A T22 acrescenta
+  Resend Free via HTTPS para o endereço autorizado no teste pessoal. O
+  transporte SMTP configurável continua disponível como seleção explícita.
+  Veja a [configuração e as restrições da T22](../../backend/README.md#e-mail-pessoal-com-resend-free-t22).
 - **Descartar órfãos legados do backend:** esses registros não têm vínculo
   confiável com uma conta; atribuí-los ao primeiro usuário poderia expor dados
   de outra pessoa, enquanto uma migração manual não foi solicitada. A remoção

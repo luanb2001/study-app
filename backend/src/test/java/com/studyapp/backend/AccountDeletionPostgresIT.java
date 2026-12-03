@@ -56,7 +56,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AccountDeletionPostgresIT {
     private static final List<String> OWNED_TABLES = List.of("study_entries", "scheduled_studies",
             "review_schedules", "sync_change_log", "applied_sync_changes", "sync_entity_versions",
-            "refresh_tokens", "auth_action_tokens");
+            "refresh_tokens", "auth_action_tokens", "flashcards");
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -104,6 +104,25 @@ class AccountDeletionPostgresIT {
     }
 
     @Test
+    void committedDeletionCanBeConfirmedAfterTheResponseIsLost() throws Exception {
+        var account = this.createAccount();
+        var receiptId = UUID.randomUUID();
+        var receipt = Map.of("receiptId", receiptId);
+        String statusPath = "/api/account/deletion-status";
+
+        this.postJson(statusPath, receipt).andExpect(status().isNotFound());
+        this.deleteAccount(account, "wrong-password", receiptId).andExpect(status().isUnauthorized());
+        this.postJson(statusPath, receipt).andExpect(status().isNotFound());
+
+        // Send the request and discard its response, as a disconnected Android client would.
+        this.deleteAccount(account, account.password(), receiptId);
+        this.deleteAccount(account, account.password(), receiptId).andExpect(status().isUnauthorized());
+        this.postJson(statusPath, receipt).andExpect(status().isNoContent());
+        this.postJson(statusPath, Map.of("receiptId", UUID.randomUUID())).andExpect(status().isNotFound());
+        this.assertGone(account.session().accountId());
+    }
+
+    @Test
     void failureAtFinalDeleteRollsBackEveryTableAndAllowsRetry() throws Exception {
         var a = this.createAccount();
         var b = this.createAccount();
@@ -122,7 +141,9 @@ class AccountDeletionPostgresIT {
                     });
             assertThat(this.snapshot(a.session().accountId())).isEqualTo(beforeA);
             assertThat(this.snapshot(b.session().accountId())).isEqualTo(beforeB);
-            this.sync(a.session(), a.queue()).andExpect(status().isOk()).andExpect(jsonPath("$.changes.length()").value(3));
+            this.sync(a.session(), a.queue()).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.changes.length()").value(4))
+                    .andExpect(jsonPath("$.changes[3].entityType").value("FLASHCARD"));
         } finally {
             this.jdbcTemplate.execute("DROP TABLE t15_deletion_guard");
         }
@@ -187,6 +208,10 @@ class AccountDeletionPostgresIT {
                         new ScheduledStudyRequest(day, "Física", 2, 25, 5)),
                 this.upsert(SyncEntityType.REVIEW, reviewId, new ReviewScheduleResponse(reviewId, "Física", day, 0))));
         this.sync(session, queue).andExpect(status().isOk()).andExpect(jsonPath("$.accepted.length()").value(3));
+        this.mockMvc.perform(post("/api/flashcards").header("Authorization", "Bearer " + session.accessToken())
+                .contentType("application/json").content(this.objectMapper.writeValueAsBytes(
+                        Map.of("subject", "Física", "question", "O que foi estudado?", "answer", "Energia"))))
+                .andExpect(status().isCreated());
         assertThat(this.snapshot(session.accountId())).allSatisfy((table, rows) -> assertThat(rows).as(table).isNotEmpty());
         return new Account(session, password, resetCode.getValue(), queue,
                 List.of(original.refreshToken(), rotated.refreshToken(), session.refreshToken()));
@@ -217,6 +242,13 @@ class AccountDeletionPostgresIT {
     private ResultActions deleteAccount(Account account, String password) throws Exception {
         return this.mockMvc.perform(delete("/api/account").header("Authorization", "Bearer " + account.session().accessToken())
                 .contentType("application/json").content(this.objectMapper.writeValueAsBytes(Map.of("password", password))));
+    }
+
+    private ResultActions deleteAccount(Account account, String password, UUID receiptId) throws Exception {
+        return this.mockMvc.perform(delete("/api/account")
+                .header("Authorization", "Bearer " + account.session().accessToken())
+                .contentType("application/json")
+                .content(this.objectMapper.writeValueAsBytes(Map.of("password", password, "receiptId", receiptId))));
     }
 
     private ResultActions postJson(String path, Object body) throws Exception {

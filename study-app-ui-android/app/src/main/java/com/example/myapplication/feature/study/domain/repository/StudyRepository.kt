@@ -1,6 +1,7 @@
 package com.example.myapplication.feature.study.domain.repository
 
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
@@ -15,6 +16,14 @@ import java.time.LocalDate
  * operations are migrated as their screens are updated.
  */
 interface StudyRepository {
+    fun flashcards(): List<StoredFlashcard>
+
+    suspend fun saveFlashcard(card: StoredFlashcard, creating: Boolean): Boolean
+
+    suspend fun saveGeneratedFlashcards(cards: List<StoredFlashcard>): Boolean
+
+    suspend fun deleteFlashcard(id: String): Boolean
+
     // Backend: GET /api/studies
     fun all(): List<StudyEntry>
 

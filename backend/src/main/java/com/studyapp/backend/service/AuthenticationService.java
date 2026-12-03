@@ -58,6 +58,7 @@ public class AuthenticationService {
     public MessageResponse register(String email, String password) {
         String normalizedEmail = normalizeEmail(email);
         this.validatePassword(password);
+        this.accountEmailSender.checkSendingLimit();
         String userId = UUID.randomUUID().toString();
 
         try {
@@ -77,7 +78,7 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public void deleteAccount(AccountPrincipal principal, String password) {
+    public void deleteAccount(AccountPrincipal principal, String password, UUID receiptId) {
         var user = this.verifyCredentialsForUpdate(principal.email(), password);
 
         if (!user.id().equals(principal.id())) {
@@ -85,6 +86,19 @@ public class AuthenticationService {
         }
 
         this.authenticationRepository.deleteAccount(principal.id());
+
+        if (receiptId != null) {
+            this.authenticationRepository.saveDeletionReceipt(this.sha256(receiptId.toString()));
+        }
+
+    }
+
+    public void requireDeletionReceipt(UUID receiptId) {
+
+        if (!this.authenticationRepository.hasDeletionReceipt(this.sha256(receiptId.toString()))) {
+            throw new ResourceNotFoundException("Confirmação de exclusão indisponível.");
+        }
+
     }
 
     private AuthenticationRepository.UserAccount verifyCredentialsForUpdate(String email, String password) {
@@ -119,12 +133,14 @@ public class AuthenticationService {
 
     @Transactional
     public MessageResponse resendVerification(String email) {
+        this.accountEmailSender.checkSendingLimit();
         this.resendActionCode(email, false, VERIFY_EMAIL);
         return VERIFICATION_RESPONSE;
     }
 
     @Transactional
     public MessageResponse requestPasswordReset(String email) {
+        this.accountEmailSender.checkSendingLimit();
         this.resendActionCode(email, true, RESET_PASSWORD);
         return PASSWORD_RESET_RESPONSE;
     }

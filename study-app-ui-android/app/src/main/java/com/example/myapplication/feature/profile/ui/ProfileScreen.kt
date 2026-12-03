@@ -93,6 +93,7 @@ fun ProfileScreen(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onThemeModeChange: (AppThemeMode) -> Unit = {},
     onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
     accountEmail: String? = null,
     trialDaysRemaining: Int? = null,
     onCreateAccount: () -> Unit = {}
@@ -316,6 +317,15 @@ fun ProfileScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(stringResource(R.string.account_sign_out))
+                    }
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            showSettings = false
+                            onDeleteAccount()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.account_delete), color = MaterialTheme.colorScheme.error)
                     }
                 }
 

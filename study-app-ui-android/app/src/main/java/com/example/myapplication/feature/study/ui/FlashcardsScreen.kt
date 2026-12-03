@@ -16,14 +16,12 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,12 +44,6 @@ import com.example.myapplication.ui.theme.spacing
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private sealed interface FlashcardLoadState {
-    data object Loading : FlashcardLoadState
-    data object Error : FlashcardLoadState
-    data class Success(val cards: List<Flashcard>) : FlashcardLoadState
-}
-
 @Composable
 fun FlashcardsScreen(
     subject: String,
@@ -71,19 +63,6 @@ fun FlashcardsScreen(
                 .distinct()
         )
     }
-    var retryToken by remember { mutableIntStateOf(0) }
-    var loadState by remember {
-        mutableStateOf<FlashcardLoadState>(FlashcardLoadState.Loading)
-    }
-    LaunchedEffect(request, retryToken, flashcardGenerator) {
-        loadState = FlashcardLoadState.Loading
-        val result = flashcardGenerator.generate(request)
-        loadState = result.fold(
-            onSuccess = { cards -> cards.toLoadState() },
-            onFailure = { FlashcardLoadState.Error }
-        )
-    }
-
     var currentCardIndex by rememberSaveable(subject) { mutableIntStateOf(0) }
     var isAnswerRevealed by rememberSaveable(subject) { mutableStateOf(false) }
     var weakestDifficulty by rememberSaveable(subject) {
@@ -94,9 +73,6 @@ fun FlashcardsScreen(
     val dateFormatter = remember {
         DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
     }
-    val cards = (loadState as? FlashcardLoadState.Success)?.cards.orEmpty()
-    val selectedCardIndex = currentCardIndex.coerceAtMost(cards.lastIndex.coerceAtLeast(0))
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -125,66 +101,35 @@ fun FlashcardsScreen(
             color = MaterialTheme.colorScheme.primary
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-        FlashcardReviewContent(
-            loadState = loadState,
-            isCompleted = isCompleted,
-            completedSchedule = completedSchedule,
-            dateFormatter = dateFormatter,
-            currentCardIndex = selectedCardIndex,
-            isAnswerRevealed = isAnswerRevealed,
-            onRetry = { retryToken += 1 },
-            onRevealAnswer = { isAnswerRevealed = true },
-            onRateCard = { difficulty ->
-                val weakest = weakestDifficulty.moreDifficultThan(difficulty)
 
-                if (selectedCardIndex == cards.lastIndex) {
-                    completedSchedule = onComplete?.invoke(weakest)
-                    isCompleted = true
-                } else {
-                    weakestDifficulty = weakest
-                    currentCardIndex = selectedCardIndex + 1
-                    isAnswerRevealed = false
-                }
+        if (isCompleted) {
+            CompletedReviewContent(completedSchedule, dateFormatter, onFinish)
+        } else {
+            FlashcardGenerationContent(request, flashcardGenerator) { cards ->
+                val selectedCardIndex = currentCardIndex.coerceAtMost(cards.lastIndex)
+                FlashcardSessionContent(
+                    cards = cards,
+                    currentCardIndex = selectedCardIndex,
+                    isAnswerRevealed = isAnswerRevealed,
+                    onRevealAnswer = { isAnswerRevealed = true },
+                    onRateCard = { difficulty ->
+                        val weakest = weakestDifficulty.moreDifficultThan(difficulty)
 
-            },
-            onFinish = onFinish
-        )
+                        if (selectedCardIndex == cards.lastIndex) {
+                            completedSchedule = onComplete?.invoke(weakest)
+                            isCompleted = true
+                        } else {
+                            weakestDifficulty = weakest
+                            currentCardIndex = selectedCardIndex + 1
+                            isAnswerRevealed = false
+                        }
+
+                    }
+                )
+            }
+        }
+
     }
-}
-
-@Composable
-private fun FlashcardReviewContent(
-    loadState: FlashcardLoadState,
-    isCompleted: Boolean,
-    completedSchedule: ReviewSchedule?,
-    dateFormatter: DateTimeFormatter,
-    currentCardIndex: Int,
-    isAnswerRevealed: Boolean,
-    onRetry: () -> Unit,
-    onRevealAnswer: () -> Unit,
-    onRateCard: (ReviewDifficulty) -> Unit,
-    onFinish: () -> Unit
-) {
-
-    when {
-        isCompleted -> CompletedReviewContent(
-            schedule = completedSchedule,
-            dateFormatter = dateFormatter,
-            onFinish = onFinish
-        )
-
-        loadState is FlashcardLoadState.Success -> FlashcardSessionContent(
-            cards = loadState.cards,
-            currentCardIndex = currentCardIndex,
-            isAnswerRevealed = isAnswerRevealed,
-            onRevealAnswer = onRevealAnswer,
-            onRateCard = onRateCard
-        )
-
-        loadState == FlashcardLoadState.Error -> FlashcardGenerationError(onRetry)
-        loadState == FlashcardLoadState.Loading -> FlashcardGenerationLoading()
-    }
-
 }
 
 @Composable
@@ -231,33 +176,6 @@ private fun CompletedReviewContent(
                 Text(stringResource(if (schedule == null) R.string.flashcards_demo_exit else R.string.flashcards_finish))
             }
         }
-    }
-}
-
-@Composable
-private fun FlashcardGenerationLoading() {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        CircularProgressIndicator()
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-        Text(
-            text = stringResource(R.string.flashcards_generating),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun FlashcardGenerationError(onRetry: () -> Unit) {
-    Text(
-        text = stringResource(R.string.flashcards_generation_error),
-        color = MaterialTheme.colorScheme.error
-    )
-    Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.flashcards_retry))
     }
 }
 
@@ -383,11 +301,6 @@ private fun DifficultyButton(
         Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
-
-private fun List<Flashcard>.toLoadState(): FlashcardLoadState =
-    takeIf { it.isNotEmpty() }
-        ?.let(FlashcardLoadState::Success)
-        ?: FlashcardLoadState.Error
 
 private fun ReviewDifficulty.moreDifficultThan(
     other: ReviewDifficulty

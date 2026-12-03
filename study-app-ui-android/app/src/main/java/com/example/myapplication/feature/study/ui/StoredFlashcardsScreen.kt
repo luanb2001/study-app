@@ -1,0 +1,141 @@
+package com.example.myapplication.feature.study.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.example.myapplication.R
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.repository.StudyRepository
+import com.example.myapplication.ui.components.ConfirmActionDialog
+import com.example.myapplication.ui.components.LocalSaveFeedback
+import com.example.myapplication.ui.components.rememberLocalSaveAction
+import com.example.myapplication.ui.theme.spacing
+import java.util.UUID
+
+@Composable
+internal fun StoredFlashcardsScreen(
+    studyRepository: StudyRepository,
+    onBack: () -> Unit,
+    onGenerateExamples: () -> Unit,
+    onGenerate: (() -> Unit)? = null
+) {
+    val cards = studyRepository.flashcards()
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+
+    editing?.let { id ->
+        FlashcardForm(id, cards.firstOrNull { it.id == id }, creating,
+            onSave = { studyRepository.saveFlashcard(it, creating) }, onDismiss = { editing = null })
+    }
+
+    deleting?.let { id ->
+        ConfirmActionDialog(R.string.flashcard_delete, R.string.flashcard_delete_confirmation, R.string.delete,
+            onConfirm = { studyRepository.deleteFlashcard(id) }, onDismiss = { deleting = null })
+    }
+
+    LazyColumn(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
+        item {
+            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
+            Text(stringResource(R.string.flashcards_title), style = MaterialTheme.typography.headlineMedium)
+            Button(onClick = {
+                creating = true
+                editing = UUID.randomUUID().toString()
+            }) {
+                Text(stringResource(R.string.flashcard_new))
+            }
+
+            if (onGenerate != null) {
+                OutlinedButton(onClick = onGenerate) {
+                    Text(stringResource(R.string.flashcards_generate_title))
+                }
+            } else {
+                Text(stringResource(R.string.flashcards_generate_sign_in))
+            }
+
+            OutlinedButton(onClick = onGenerateExamples) {
+                Text(stringResource(R.string.flashcards_generate_examples))
+            }
+        }
+
+        items(cards, key = { it.id }) { card ->
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.spacing.small)) {
+                Text(card.subject, style = MaterialTheme.typography.labelLarge)
+                Text(card.question, style = MaterialTheme.typography.titleMedium)
+                Text(card.answer)
+                Row {
+                    TextButton(onClick = {
+                        creating = false
+                        editing = card.id
+                    }) {
+                        Text(stringResource(R.string.flashcard_edit))
+                    }
+                    TextButton(onClick = { deleting = card.id }) { Text(stringResource(R.string.delete)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun FlashcardForm(
+    id: String,
+    original: StoredFlashcard?,
+    creating: Boolean,
+    onSave: suspend (StoredFlashcard) -> Boolean,
+    onDismiss: () -> Unit,
+    editSubject: Boolean = true
+) {
+    var subject by rememberSaveable(id) { mutableStateOf(original?.subject.orEmpty()) }
+    var question by rememberSaveable(id) { mutableStateOf(original?.question.orEmpty()) }
+    var answer by rememberSaveable(id) { mutableStateOf(original?.answer.orEmpty()) }
+    val card = StoredFlashcard(subject.trim(), question.trim(), answer.trim(), id)
+    val action = rememberLocalSaveAction(save = { onSave(card) }, onSaved = onDismiss)
+
+    AlertDialog(
+        onDismissRequest = { if (!action.saving) onDismiss() },
+        title = { Text(stringResource(if (creating) R.string.flashcard_new else R.string.flashcard_edit)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+
+                if (editSubject) {
+                    OutlinedTextField(subject, { subject = it }, enabled = !action.saving,
+                        label = { Text(stringResource(R.string.sync_field_subject)) })
+                }
+
+                OutlinedTextField(question, { question = it }, enabled = !action.saving,
+                    label = { Text(stringResource(R.string.flashcard_question_label)) })
+                OutlinedTextField(answer, { answer = it }, enabled = !action.saving,
+                    label = { Text(stringResource(R.string.flashcard_answer_label)) })
+                LocalSaveFeedback(action, R.string.study_change_save_error)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = action::submit, enabled = !action.saving && card.isValid()) {
+                Text(stringResource(R.string.flashcard_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !action.saving) { Text(stringResource(R.string.cancel)) }
+        }
+    )
+}

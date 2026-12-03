@@ -29,13 +29,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import com.example.myapplication.feature.account.data.AccountDataLink
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.feature.account.data.remote.StudyApiException
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
-import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
-import com.example.myapplication.feature.pomodoro.data.service.PomodoroNotificationService
-import com.example.myapplication.feature.study.data.local.StudyDatabase
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -54,8 +52,8 @@ fun AccountScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val apiClient = remember { StudyApiClient() }
-    val sessionStore = remember { AccountSessionStore(context) }
+    val studyApiClient = remember { StudyApiClient() }
+    val accountDataLink = remember(context) { AccountDataLink(context, AccountSessionStore(context)) }
     val unexpectedResponseMessage = stringResource(R.string.account_unexpected_response)
     val rateLimitMessage = stringResource(R.string.account_rate_limited)
     val linkFailedMessage = stringResource(R.string.account_link_failed)
@@ -69,16 +67,7 @@ fun AccountScreen(
 
     suspend fun finishAuthentication(session: AccountSession) {
         try {
-            withContext(Dispatchers.IO) {
-                StudyDatabase(context).use { database ->
-                    database.claimDeviceData(installationId, session.accountId)
-                }
-                PomodoroSessionStore.claimDeviceSession(context, installationId, session.accountId)
-                sessionStore.save(session)
-                sessionStore.ifCurrent(session) {
-                    PomodoroNotificationService.restoreIfActive(context)
-                }
-            }
+            accountDataLink.completeAuthentication(installationId, session)
         } catch (exception: CancellationException) {
             throw exception
         } catch (exception: Exception) {
@@ -193,14 +182,14 @@ fun AccountScreen(
                         when (mode) {
                             AccountFlow.SIGN_IN -> {
                                 val session = withContext(Dispatchers.IO) {
-                                    apiClient.authenticate(email.trim(), password)
+                                    studyApiClient.authenticate(email.trim(), password)
                                 }
                                 finishAuthentication(session)
                             }
 
                             AccountFlow.REGISTER -> {
                                 val message = withContext(Dispatchers.IO) {
-                                    apiClient.register(email.trim(), password)
+                                    studyApiClient.register(email.trim(), password)
                                 }
                                 mode = AccountFlow.VERIFY
                                 statusMessage = message
@@ -208,28 +197,28 @@ fun AccountScreen(
 
                             AccountFlow.VERIFY -> {
                                 val session = withContext(Dispatchers.IO) {
-                                    apiClient.verifyEmail(email.trim(), verificationCode)
+                                    studyApiClient.verifyEmail(email.trim(), verificationCode)
                                 }
                                 finishAuthentication(session)
                             }
 
                             AccountFlow.RESEND -> {
                                 statusMessage = withContext(Dispatchers.IO) {
-                                    apiClient.resendVerification(email.trim())
+                                    studyApiClient.resendVerification(email.trim())
                                 }
                                 mode = AccountFlow.VERIFY
                             }
 
                             AccountFlow.FORGOT -> {
                                 statusMessage = withContext(Dispatchers.IO) {
-                                    apiClient.requestPasswordReset(email.trim())
+                                    studyApiClient.requestPasswordReset(email.trim())
                                 }
                                 mode = AccountFlow.RESET
                             }
 
                             AccountFlow.RESET -> {
                                 statusMessage = withContext(Dispatchers.IO) {
-                                    apiClient.resetPassword(
+                                    studyApiClient.resetPassword(
                                         email.trim(),
                                         verificationCode,
                                         password

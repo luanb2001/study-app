@@ -35,7 +35,7 @@ class ReviewReminderReceiver : BroadcastReceiver() {
             .filter { !it.date.isAfter(today) }
 
         if (dueReviews.isEmpty() && scheduledStudies.isEmpty()) {
-            NotificationManagerCompat.from(context).cancel(REMINDER_NOTIFICATION_ID)
+            Companion.cancelNotification(context)
             return
         }
 
@@ -116,9 +116,13 @@ class ReviewReminderReceiver : BroadcastReceiver() {
             .createNotificationChannel(channel)
     }
 
-    private companion object {
-        const val REVIEW_CHANNEL_ID = "study_review_reminders"
-        const val REMINDER_NOTIFICATION_ID = 7001
-        const val OPEN_APP_REQUEST_CODE = 7002
+    companion object {
+        private const val REVIEW_CHANNEL_ID = "study_review_reminders"
+        private const val REMINDER_NOTIFICATION_ID = 7001
+        private const val OPEN_APP_REQUEST_CODE = 7002
+
+        internal fun cancelNotification(context: Context) {
+            NotificationManagerCompat.from(context).cancel(REMINDER_NOTIFICATION_ID)
+        }
     }
 }

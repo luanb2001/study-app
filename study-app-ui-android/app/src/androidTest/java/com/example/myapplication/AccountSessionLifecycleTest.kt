@@ -25,7 +25,7 @@ import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.account.data.local.SessionRevocationWorker
 import com.example.myapplication.feature.account.data.local.TrialPeriodStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.feature.account.data.remote.StudyApiException
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker

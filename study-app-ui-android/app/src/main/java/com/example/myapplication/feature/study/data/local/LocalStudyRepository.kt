@@ -14,6 +14,7 @@ import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
 import com.example.myapplication.feature.study.domain.model.isValidStudySubject
 import com.example.myapplication.feature.study.domain.model.isValidStudyDescription
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
@@ -33,6 +34,23 @@ class LocalStudyRepository(
     private val authenticatedAccountId: String? = AccountSessionStore(context).load()?.accountId,
     private val accountId: String = authenticatedAccountId ?: DeviceIdentityStore(context).installationId()
 ) : StudyRepository {
+    private val accountSessionStore = AccountSessionStore(context)
+    private val cards = mutableStateListOf(*this.studyDataStore.flashcards().toTypedArray())
+
+    override fun flashcards(): List<StoredFlashcard> = this.cards.toList()
+
+    override suspend fun saveFlashcard(card: StoredFlashcard, creating: Boolean) = this.saveLocalChange {
+        this.studyDataStore.saveFlashcard(card, creating)
+    }
+
+    override suspend fun saveGeneratedFlashcards(cards: List<StoredFlashcard>) = this.saveLocalChange {
+        this.studyDataStore.saveGeneratedFlashcards(cards)
+    }
+
+    override suspend fun deleteFlashcard(id: String) = this.saveLocalChange {
+        this.studyDataStore.deleteFlashcard(id)
+    }
+
     private val studyEntries = mutableStateListOf(*this@LocalStudyRepository.studyDataStore.loadStudies().toTypedArray())
     private val scheduledStudies =
         mutableStateListOf(*this@LocalStudyRepository.studyDataStore.loadScheduledStudies().toTypedArray())
@@ -64,8 +82,10 @@ class LocalStudyRepository(
     }
 
     override fun recordStudy(entry: StudyEntry, isReview: Boolean) {
-        this.validateStudy(entry)
-        this.studyDataStore.recordStudy(entry, this.nextReviewSchedule(entry, isReview))
+        this.accountSessionStore.ifAccountAvailable(this.accountId) {
+            this.validateStudy(entry)
+            this.studyDataStore.recordStudy(entry, this.nextReviewSchedule(entry, isReview))
+        } ?: return
         this.refreshFromDatabase()
         this.scheduleSynchronization()
     }
@@ -115,7 +135,9 @@ class LocalStudyRepository(
             intervalIndex = nextIntervalIndex,
             id = existingSchedule?.id ?: stableReviewId(this@LocalStudyRepository.accountId, subject)
         )
-        this.studyDataStore.saveReview(nextSchedule)
+        this.accountSessionStore.ifAccountAvailable(this.accountId) {
+            this.studyDataStore.saveReview(nextSchedule)
+        } ?: return nextSchedule
         this.refreshFromDatabase()
         this.scheduleSynchronization()
         return nextSchedule
@@ -143,7 +165,10 @@ class LocalStudyRepository(
 
     private suspend fun saveLocalChange(write: () -> Boolean): Boolean = withContext(Dispatchers.IO) {
         try {
-            this@LocalStudyRepository.refreshAfterWrite(write())
+            val changed = this@LocalStudyRepository.accountSessionStore.ifAccountAvailable(
+                this@LocalStudyRepository.accountId, write
+            ) ?: return@withContext false
+            this@LocalStudyRepository.refreshAfterWrite(changed)
             true
         } catch (_: SQLiteException) {
             false
@@ -161,11 +186,14 @@ class LocalStudyRepository(
 
     @Synchronized
     fun refreshFromDatabase() {
+        val cards = this.studyDataStore.flashcards()
         val studies = this.studyDataStore.loadStudies()
         val scheduled = this.studyDataStore.loadScheduledStudies()
         val reviews = this.reviewScheduleStore.load()
         val pending = this.studyDataStore.pendingChangeCount()
         Snapshot.withMutableSnapshot {
+            this.cards.clear()
+            this.cards.addAll(cards)
             this.pendingChanges.intValue = pending
             this.studyEntries.clear()
             this.studyEntries.addAll(studies)

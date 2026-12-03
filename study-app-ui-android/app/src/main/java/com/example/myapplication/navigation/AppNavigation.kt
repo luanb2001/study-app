@@ -24,20 +24,25 @@ import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionSt
 import com.example.myapplication.feature.pomodoro.ui.PomodoroScreen
 import com.example.myapplication.feature.profile.ui.ProfileScreen
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
+import com.example.myapplication.feature.study.ui.FlashcardGenerationScreen
 import com.example.myapplication.feature.study.ui.FlashcardsScreen
+import com.example.myapplication.feature.study.ui.GeneratedFlashcardsScreen
 import com.example.myapplication.feature.study.ui.RegisterStudiedStudyScreen
 import com.example.myapplication.feature.study.ui.ReviewModeScreen
 import com.example.myapplication.feature.study.ui.ScheduleStudyScreen
 import com.example.myapplication.feature.study.ui.StartStudyScreen
 import com.example.myapplication.feature.subjects.ui.SubjectDetailScreen
+import com.example.myapplication.feature.study.ui.StoredFlashcardsScreen
 import com.example.myapplication.feature.subjects.ui.SubjectsScreen
 import java.time.LocalDate
 
 object Routes {
     const val HOME = "home"
     const val CALENDAR = "calendar"
+    const val FLASHCARDS = "stored_flashcards"
     const val SUBJECTS = "subjects"
     const val PROFILE = "profile"
     const val START_STUDY = "start_study"
@@ -55,6 +60,8 @@ object Routes {
     const val SUBJECT_DETAIL = "$SUBJECT_DETAIL_PREFIX{$SUBJECT_ARGUMENT}"
     const val REVIEW_MODE = "$REVIEW_MODE_PREFIX{$SUBJECT_ARGUMENT}"
     const val FLASHCARDS_DEMO = "flashcards-demo"
+    const val GENERATED_FLASHCARDS = "generated_flashcards"
+    const val FLASHCARD_GENERATION = "flashcard_generation"
     const val REGISTER_STUDY_WITH_SUBJECT = "$REGISTER_STUDY?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
     const val SCHEDULE_STUDY_WITH_SUBJECT = "$SCHEDULE_STUDY?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
     const val START_STUDY_WITH_SUBJECT = "$START_STUDY?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
@@ -91,11 +98,13 @@ fun AppNavigation(
     onPomodoroRunningChange: (Boolean) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onSignOut: () -> Unit = {},
+    onDeleteAccount: () -> Unit = {},
     accountEmail: String? = null,
     trialDaysRemaining: Int? = null,
     onCreateAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
-    demoFlashcardGenerator: FlashcardGenerator
+    demoFlashcardGenerator: FlashcardGenerator,
+    remoteFlashcardGenerator: FlashcardGenerator? = null
 ) {
     val isPomodoroRunning = activePomodoro?.let { session ->
         session.isRunning && session.phase != PomodoroPhase.COMPLETED
@@ -238,14 +247,46 @@ fun AppNavigation(
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
                 onSignOut = onSignOut,
+                onDeleteAccount = onDeleteAccount,
                 accountEmail = accountEmail,
                 trialDaysRemaining = trialDaysRemaining,
                 onCreateAccount = onCreateAccount
             )
         }
 
+        composable(Routes.FLASHCARDS) {
+            StoredFlashcardsScreen(
+                studyRepository,
+                onBack = { navController.popBackStack() },
+                onGenerateExamples = { navController.navigate(Routes.GENERATED_FLASHCARDS) },
+                onGenerate = remoteFlashcardGenerator?.let {
+                    { navController.navigate(Routes.FLASHCARD_GENERATION) }
+                }
+            )
+        }
+
+        if (remoteFlashcardGenerator != null) {
+            composable(Routes.FLASHCARD_GENERATION) {
+                FlashcardGenerationScreen(
+                    flashcardGenerator = remoteFlashcardGenerator,
+                    onSave = studyRepository::saveGeneratedFlashcards,
+                    onClose = { navController.popBackStack() }
+                )
+            }
+        }
+
+        composable(Routes.GENERATED_FLASHCARDS) {
+            GeneratedFlashcardsScreen(
+                request = FlashcardGenerationRequest(stringResource(R.string.flashcards_demo_subject), emptyList()),
+                flashcardGenerator = demoFlashcardGenerator,
+                onSave = studyRepository::saveGeneratedFlashcards,
+                onClose = { navController.popBackStack() }
+            )
+        }
+
         composable(Routes.SUBJECTS) {
             SubjectsScreen(
+                onOpenFlashcards = { navController.navigate(Routes.FLASHCARDS) },
                 studyRepository = studyRepository,
                 onOpenSubject = { subject ->
                     navController.navigate(Routes.subjectDetail(subject))

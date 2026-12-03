@@ -6,6 +6,9 @@ import com.studyapp.backend.service.AccountEmailSender;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.availability.AvailabilityChangeEvent;
+import org.springframework.boot.availability.ReadinessState;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -15,6 +18,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
 import org.mockito.ArgumentCaptor;
 
@@ -22,11 +27,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
-@SpringBootTest
+@SpringBootTest(properties = "studyapp.gemini.free-enabled=false")
 @AutoConfigureMockMvc
 class StudyApiIntegrationTest {
     @Autowired
@@ -37,6 +43,21 @@ class StudyApiIntegrationTest {
 
     @MockitoBean
     private AccountEmailSender emailSender;
+
+    @Test
+    void exposesOnlyReadinessToUnauthenticatedProbes(@Autowired ApplicationContext context) throws Exception {
+        this.mockMvc.perform(get("/health")).andExpect(status().isOk()).andExpect(content().string(""));
+        this.mockMvc.perform(get("/api/studies")).andExpect(status().isUnauthorized());
+        this.mockMvc.perform(post("/health")).andExpect(status().isUnauthorized());
+        AvailabilityChangeEvent.publish(context, ReadinessState.REFUSING_TRAFFIC);
+
+        try {
+            this.mockMvc.perform(get("/health")).andExpect(status().isServiceUnavailable())
+                    .andExpect(content().string(""));
+        } finally {
+            AvailabilityChangeEvent.publish(context, ReadinessState.ACCEPTING_TRAFFIC);
+        }
+    }
 
     @Test
     void recordsStudyCreatesFirstReviewAndUpdatesSummary() throws Exception {
@@ -121,18 +142,44 @@ class StudyApiIntegrationTest {
                 .andExpect(jsonPath("$.intervalIndex").value(0))
                 .andExpect(jsonPath("$.dueDate").value(LocalDate.now().plusDays(1).toString()));
 
-        mockMvc.perform(post("/api/flashcards/generate")
-                        .header("Authorization", bearer(token))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new FlashcardRequest(subject, java.util.List.of("Resumo do estudo")))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].answer").value("Resumo do estudo"));
-
         assertThat(objectMapper.readTree(mockMvc.perform(
                 get("/api/studies").header("Authorization", bearer(token)))
                 .andReturn().getResponse().getContentAsString()).size()).isEqualTo(studiesBefore);
+    }
+
+    @Test
+    void generationRequiresAuthenticationAndValidatesInputBeforeUsingQuota() throws Exception {
+        String route = "/api/flashcards/generate";
+        String token = this.bearer(this.registerAccount());
+        String subjectOnly = """
+                {"subject":"Catálogo sintético","studySummaries":[]}
+                """;
+        this.mockMvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content(subjectOnly))
+                .andExpect(status().isUnauthorized());
+
+        var invalidRequests = List.of(
+                new FlashcardRequest(" ", List.of()), new FlashcardRequest("a".repeat(121), List.of()),
+                new FlashcardRequest("A", null), new FlashcardRequest("A", Collections.nCopies(101, "a")),
+                new FlashcardRequest("A", Collections.singletonList(null)), new FlashcardRequest("A", List.of(" ")),
+                new FlashcardRequest("A", List.of("x\0y")), new FlashcardRequest("A", List.of("x".repeat(2_001))),
+                new FlashcardRequest("A", Collections.nCopies(5, "x".repeat(1_601))));
+
+        for (FlashcardRequest invalid : invalidRequests) {
+            this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                            .content(this.objectMapper.writeValueAsBytes(invalid)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":123,\"studySummaries\":[]}"))
+                .andExpect(status().isBadRequest());
+        this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":\"A\",\"studySummaries\":[true]}"))
+                .andExpect(status().isBadRequest());
+        this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(subjectOnly))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("Geração pelo Gemini Free desativada."));
     }
 
     @Test

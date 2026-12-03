@@ -1,0 +1,98 @@
+package com.studyapp.backend.service;
+
+import com.studyapp.backend.api.ApiModels.Flashcard;
+import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
+import com.studyapp.backend.domain.StoredFlashcard;
+import com.studyapp.backend.repository.FlashcardRepository;
+import com.studyapp.backend.service.SyncService.SyncEntityType;
+import com.studyapp.backend.service.SyncService.SyncOperation;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class FlashcardService {
+    private final FlashcardRepository flashcardRepository;
+    private final SyncService syncService;
+    private final GeminiFlashcardGenerator geminiFlashcardGenerator;
+
+    public FlashcardService(FlashcardRepository flashcardRepository, SyncService syncService,
+                            GeminiFlashcardGenerator geminiFlashcardGenerator) {
+        this.flashcardRepository = flashcardRepository;
+        this.syncService = syncService;
+        this.geminiFlashcardGenerator = geminiFlashcardGenerator;
+    }
+
+    public List<Flashcard> generate(String userId, FlashcardGenerationRequest request) {
+        return this.geminiFlashcardGenerator.generate(userId, request);
+    }
+
+    @Transactional
+    public StoredFlashcard create(SaveFlashcardRequest request) {
+        // Use the existing account lock to serialize creation with account deletion.
+        String userId = this.syncService.lockAccountForWrite();
+        StoredFlashcard flashcard = this.flashcard(UUID.randomUUID(), request);
+        this.flashcardRepository.insert(userId, flashcard);
+        this.publishFlashcard(userId, flashcard);
+        return flashcard;
+    }
+
+    public List<StoredFlashcard> list(String userId, String subject) {
+
+        if (subject == null) {
+            return this.flashcardRepository.list(userId);
+        }
+
+        if (subject.isBlank()) {
+            throw new IllegalArgumentException("Informe o assunto para filtrar os flashcards.");
+        }
+
+        return this.flashcardRepository.listBySubject(userId, subject.strip());
+    }
+
+    public StoredFlashcard get(String userId, UUID id) {
+        return this.flashcardRepository.find(userId, id)
+                .orElseThrow(this::notFound);
+    }
+
+    @Transactional
+    public StoredFlashcard update(UUID id, SaveFlashcardRequest request) {
+        String userId = this.syncService.lockAccountForWrite();
+        StoredFlashcard flashcard = this.flashcard(id, request);
+
+        if (!this.flashcardRepository.update(userId, flashcard)) {
+            throw this.notFound();
+        }
+
+        this.publishFlashcard(userId, flashcard);
+        return flashcard;
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        String userId = this.syncService.lockAccountForWrite();
+
+        if (!this.flashcardRepository.delete(userId, id)) {
+            throw this.notFound();
+        }
+
+        this.syncService.publishDirectChange(userId, SyncEntityType.FLASHCARD, id.toString(), SyncOperation.DELETE, null);
+    }
+
+    private void publishFlashcard(String userId, StoredFlashcard flashcard) {
+        var payload = new SaveFlashcardRequest(flashcard.subject(), flashcard.question(), flashcard.answer());
+        this.syncService.publishDirectChange(userId, SyncEntityType.FLASHCARD, flashcard.id().toString(),
+                SyncOperation.UPSERT, payload);
+    }
+
+    private StoredFlashcard flashcard(UUID id, SaveFlashcardRequest request) {
+        return new StoredFlashcard(id, request.subject(), request.question(), request.answer());
+    }
+
+    private ResourceNotFoundException notFound() {
+        return new ResourceNotFoundException("Flashcard não encontrado.");
+    }
+}

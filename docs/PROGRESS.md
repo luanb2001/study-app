@@ -1,15 +1,22 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-01 (America/Sao_Paulo).
+Atualizado em 2026-12-03 (America/Sao_Paulo).
 
 ## Retomada rápida
 
 1. Ler [AGENTS.md](../AGENTS.md) e [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 2. Conferir status/diffs e inspecionar o código da tarefa pretendida.
-3. **T01 a T15 e E01 concluídas.** Os registros por tarefa preservam as
+3. **T01 a T21 e E01 concluídas.** Os registros por tarefa preservam as
    respectivas autorizações e evidências.
-4. A T15 validou a exclusão transacional de conta no backend com PostgreSQL
-   real. A T16, exclusão pelo Android, aguarda autorização.
+4. A T19 validou a revisão e a gravação offline dos cartões selecionados.
+   A T20 validou a geração real no backend local com uma chamada ao Gemini Free.
+   A T21 validou o Android com Gemini Free pelo backend HTTPS local.
+5. A T22 confirmou a entrega real de cadastro, reenvio de verificação e
+   recuperação pelo Resend Free, com backend HTTPS e PostgreSQL locais.
+6. A T23 publicou a API de teste no Render Free com PostgreSQL 17 no Neon
+   Free. A seção da T23 registra a restauração, o redeploy e a leitura com o PC desligado.
+7. A T24 gerou o APK pessoal 1.0 (1) e o instalou no telefone e em dois
+   emuladores. O aceite remoto com conta descartável foi concluído em 03/12.
 
 ## Situação geral e evidência
 
@@ -19,11 +26,11 @@ isso não comprova seu funcionamento completo em execução. Foram identificados
 problemas de persistência, SQL e sincronização que originaram T01–T24.
 
 **Na conversa inicial, nenhuma das 24 tarefas havia sido concluída.**
-T01 a T15 e a implementação adicional E01 foram concluídas com as evidências
+T01 a T20 e a implementação adicional E01 foram concluídas com as evidências
 registradas abaixo. O PostgreSQL local foi usado na validação do resumo mensal
-e na sincronização de estudos e revisões entre dois clientes. A publicação do
-backend e a validação do banco remoto e da IA real seguem pendentes.
-O app oferece uma demonstração isolada de flashcards.
+e na sincronização de estudos e revisões entre dois clientes. A T23 publicou
+o backend e verificou o banco remoto com dados sintéticos. O backend local já
+gerou sugestões com o Gemini Free. O Android oferece a demonstração isolada.
 
 Na T05, passaram os 11 testes de integração com H2 e os 7 casos de resumo
 mensal com PostgreSQL 17.7 real. As suítes usam e-mail simulado.
@@ -38,14 +45,14 @@ mensal com PostgreSQL 17.7 real. As suítes usam e-mail simulado.
 | Primeiro lançamento | Uso pessoal para testar o produto completo. |
 | Orçamento | R$ 0 por mês; sem habilitar gastos ou fallback pago. |
 | Objetivo remoto | Backend, PostgreSQL e geração real de flashcards na nuvem, sem PC ligado; frontend é aplicativo Android. |
-| IA inicial | Avaliar Gemini Free; ainda sem integração real. |
+| IA inicial | Gemini Free validado com conteúdo sintético e projeto de teste autorizado na T20. |
 | Provedores pessoais | Permitir futuramente configuração por chave de API, com planejamento/aprovação próprios. |
 | ChatGPT/Claude | Não presumir créditos de API pela assinatura; verificar benefícios/regras oficiais específicos. |
 | Método de trabalho | Uma tarefa aprovada por vez; explicar antes, testar/revisar e atualizar progresso depois; aguardar aprovação da próxima. |
 
-Render Free + Neon Free + Gemini Free e Resend HTTPS para o e-mail pessoal são
-uma proposta técnica, não serviços já contratados/configurados. Conta, limites,
-elegibilidade e uso de dados devem ser revalidados na etapa correspondente.
+Render Free e Neon Free hospedam o ensaio pessoal da T23. O Gemini Free foi
+usado no ensaio da T20. A T22 selecionou Resend Free por HTTPS para o e-mail
+pessoal e revalidou a elegibilidade, os limites e o tratamento de dados.
 Cold start/cotas são limitações aceitas para avaliar uma solução gratuita, não
 garantia de disponibilidade ilimitada. A alternativa manual de copiar um prompt
 para um chat gratuito e importar cartões não foi escolhida nem implementada.
@@ -72,15 +79,15 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 | T13 | Concluída | PostgreSQL 17.7 novo e legado chegaram à V3. Vínculos por conta, rollback e restauração em banco separado validados. |
 | T14 | Concluída | Fluxos de estudo, sincronização e sessão de conta em I/O. Persistência, navegação offline, nova tentativa e isolamento por proprietário validados no emulador API 37. |
 | T15 | Concluída | Exclusão integral e rollback validados com duas contas em PostgreSQL 17.7. JWT, fila antiga e operações em voo não restauraram a conta excluída. |
-| T16 | Pendente | Exclusão de conta no Android. |
-| T17 | Pendente | CRUD persistente de flashcards no backend. |
-| T18 | Pendente | Persistência/sync de flashcards no Android. |
-| T19 | Pendente | Editor/revisão antes de salvar. |
-| T20 | Pendente | Geração real, validação e cotas no backend. |
-| T21 | Pendente | Integração Android por assunto/texto. |
-| T22 | Pendente | Entrega de e-mail real compatível com nuvem gratuita. |
-| T23 | Pendente | Deploy, HTTPS, segredos e backup/restauração. |
-| T24 | Pendente | Release e validação completa em aparelho/nuvem. |
+| T16 | Concluída | Confirmação com senha, reautenticação e limpeza local após HTTP 204 validadas no emulador com PostgreSQL 18.6, inclusive com fila pendente. |
+| T17 | Concluída | CRUD autenticado, isolamento, validação e persistência após reinício do backend verificados em PostgreSQL 18.6. |
+| T18 | Concluída | Criação e edição offline após reabrir, conflitos, reenvios e exclusão validados com SQLite e PostgreSQL 18.6. |
+| T19 | Concluída | Revisão, edição, seleção, remoção e cancelamento verificados em emulador offline. Gravação atômica, estados da geração e avaliação cobertos. |
+| T20 | Concluída | Uma geração real autorizada retornou sugestões válidas sem gravação. Timeout, repetição e cotas foram testados com respostas controladas. |
+| T21 | Concluída | Android gerou por assunto e texto com Gemini Free real via HTTPS local. Seleção, reabertura e sincronização validadas em SQLite e PostgreSQL 18.6. |
+| T22 | Concluída | Três mensagens do Resend Free recebidas no endereço autorizado. Verificação e recuperação concluídas com os códigos reais. Falhas e cotas validadas localmente. |
+| T23 | Concluída | HTTPS, restauração remota, persistência após reinício e redeploy, retomada após inatividade e leitura autenticada com o PC desligado verificados a R$ 0. |
+| T24 | Concluída | APK pessoal 1.0 (1) instalado. Trial, vínculo, estudo offline, sync entre instalações, Gemini Free e exclusão validados com a API publicada. |
 
 ## E01 — preservação do trial
 
@@ -1810,3 +1817,921 @@ mvn verify
 
 **T15 concluída.** A próxima tarefa recomendada é a T16, exclusão pelo
 Android com confirmação e limpeza local, mediante autorização.
+
+## T16 — exclusão de conta no Android
+
+Em 2026-12-01, o usuário autorizou a T16 e pediu confirmação, reautenticação,
+tratamento de falha remota e limpeza local com sincronização pendente. O
+endpoint da T15 já estava implementado e a árvore de trabalho estava limpa.
+
+- `ProfileScreen`, `AppNavigation`, `StudyApp`, `AccountDeletionDialog` e
+  `strings.xml` apresentam a ação em **Perfil → Configurações**, avisam sobre
+  a perda das alterações pendentes e pedem a senha atual.
+- `AccountDeletion` e `StudyApiClient` exigem HTTP 204 de `DELETE /api/account`.
+  Em sessão vencida, tentam renovação e repetem a requisição uma vez. Se as
+  credenciais da sessão forem recusadas, o app pede novo login e conserva os
+  dados. A senha digitada fica apenas em memória.
+- `AccountSessionStore` persiste a confirmação do servidor e encerra a sessão
+  correspondente. A limpeza local pode ser retomada. Ela cancela o
+  `StudySyncWorker`, remove os registros em uma transação de oito tabelas
+  em `StudyDatabase` e limpa o Pomodoro e os lembretes. `LocalStudyRepository`, `AccountScreen` e
+  `PomodoroSessionStore` bloqueiam gravações tardias da conta excluída. O
+  aviso de sucesso aparece após a conclusão da limpeza.
+- `AccountDeletionUiTest` cobre o fluxo da interface com dados sintéticos.
+  `study-app-ui-android/APP_RULES.md` descreve o comportamento.
+
+### Validação
+
+Com JDK 25.0.2, em `study-app-ui-android/`:
+
+```bash
+./gradlew --offline --no-daemon --no-configuration-cache \
+  -PstudyAppApiBaseUrl=http://127.0.0.1:18016 \
+  :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+```
+
+- **11 testes unitários aprovados**, APKs debug montados e lint executado
+  com **0 erros, 95 avisos e 2 sugestões**.
+- Em `backend/`, `./scripts/test-postgres-summary.sh AccountDeletionPostgresIT`
+  passou com **5 testes** em PostgreSQL 18.6 real e descartável. A suíte
+  confirmou isolamento, rollback, revogação e as operações concorrentes
+  que atingem a exclusão.
+- No emulador API 37 descartável, executou-se `adb shell am instrument -w -r`
+  com `-e class` e o runner
+  `com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner`.
+  Os dois casos reais de `AccountDeletionUiTest` usaram
+  `adb reverse tcp:18016 tcp:18016` para o Spring Boot local com PostgreSQL
+  18.6, duas contas verificadas sintéticas (`t16-a@example.test` e
+  `t16-b@example.test`) e senha de teste via `-e t16Password`. O emulador
+  ficou em modo avião, com Wi-Fi e dados móveis desligados, para manter
+  pendente a sincronização normal durante o teste.
+- Os casos reais passaram. A senha errada preservou sessão e dados. Depois
+  da renovação do token, o servidor excluiu a conta A e recusou o JWT e a
+  fila antigos. Um gatilho de teste fez a última exclusão no SQLite falhar.
+  A transação reverteu as oito tabelas, a interface adiou o sucesso e a
+  limpeza voltou a ser oferecida após recriar a atividade. Ao retirar o
+  gatilho, a nova tentativa removeu os registros de A nas oito tabelas, a
+  sessão, o Pomodoro e o status da sincronização. O trabalho pendente ficou cancelado,
+  as gravações antigas testadas foram barradas, e B e o trial mantiveram
+  seus dados. A consulta direta em PostgreSQL encontrou zero contas A e
+  uma conta B. A recusa do refresh de B exigiu login e preservou sua fila.
+- Com `-e t16RemoteFailure 500`, `200` e `offline`, o teste de confirmação
+  passou nos três cenários. Um servidor local simulado respondeu HTTP 500
+  e HTTP 200, e o ensaio offline retirou o redirecionamento. Cancelar ou
+  receber qualquer uma dessas falhas preservou o SQLite e a sessão, sem
+  exibir confirmação.
+- `ManualStudyOfflineE2eTest` passou com erro local, nova tentativa e
+  reabertura comprovando estudo, revisão e fila. Os dois testes de
+  `AccountAccessOfflineTest` e o de `PomodoroFinalizationTest` também
+  passaram. Foram **9 execuções instrumentadas** no total. Os relatórios estão em
+  `study-app-ui-android/app/build/reports/t16/` e
+  `backend/target/surefire-reports/`. `git diff --check` passou.
+
+Os ensaios iniciais apontaram colisão de assunto entre fixtures e novo toque
+na aba Perfil já selecionada. Os ajustes ficaram no teste, e os cenários
+finais foram executados em instalações limpas. Se a conexão cair depois da
+exclusão no servidor e antes de o app receber o HTTP 204, o app informa que
+não recebeu confirmação e conserva os dados locais. A validação foi local,
+com custo de R$ 0 e sem publicação.
+
+**T16 concluída.** A próxima tarefa recomendada é a T17, persistência e CRUD de
+flashcards no backend, mediante autorização.
+
+## T17 — modelo persistente e CRUD de flashcards no backend
+
+Em 2026-12-01, o usuário autorizou a T17 e pediu validação, isolamento em
+cada operação e persistência após reiniciar o backend. A T13 já estava
+concluída. As alterações preexistentes da T16 foram preservadas.
+
+- `V4__create_flashcards.sql` cria UUID, proprietário obrigatório, assunto,
+  chave normalizada, pergunta e resposta. A chave estrangeira remove os
+  cartões dentro da transação de exclusão da conta.
+- `StoredFlashcard`, `FlashcardRepository`, `FlashcardService`,
+  `FlashcardController` e `ApiModels` implementam criação, listagem com
+  filtro opcional, consulta individual, edição e exclusão em
+  `/api/flashcards`. O servidor gera o UUID e obtém o proprietário do JWT.
+  O contrato está em `backend/README.md`.
+- O primeiro ensaio HTTP expôs uma resposta 401 para o filtro acima de 120
+  unidades UTF-16. A validação gerava HTTP 400, mas o despacho de erro
+  acionava a autenticação outra vez. `ApiExceptionHandler` passou a
+  devolver HTTP 400 diretamente para falhas de validação de parâmetros.
+
+### Validação
+
+Em `backend/`, com JDK 25.0.2:
+
+```bash
+./scripts/test-postgres-summary.sh 'FlashcardPostgresIT,MigrationPostgresIT,AccountDeletionPostgresIT'
+mvn verify
+git diff --check
+```
+
+- **12 testes passaram em PostgreSQL 18.6 descartável.** Os dois testes
+  HTTP da T17 usaram duas contas sintéticas, verificaram cada operação,
+  a recusa de dados inválidos e os limites aceitos, incluindo a expansão
+  Unicode na chave de assunto. O backend foi encerrado e iniciado novamente
+  sobre o mesmo banco. Os cartões salvos e editados reapareceram com os
+  mesmos UUIDs, e o cartão excluído continuou ausente.
+- Cinco testes de migração confirmaram instalação nova, atualização e
+  restauração, incluindo V3 → V4 com dados existentes. Cinco testes de
+  exclusão de conta incluíram os flashcards nas verificações de isolamento
+  e rollback. O cluster descartável foi encerrado. O Flyway instalado
+  advertiu que sua versão declara suporte testado até PostgreSQL 17.
+- `mvn verify` passou com **18 testes** e gerou o JAR. Nenhum teste falhou
+  ou foi ignorado. `git diff --check` passou. Relatórios em
+  `backend/target/surefire-reports/` e logs em `backend/target/t17/`.
+- O backend não tem lint configurado. O registro manual offline e as
+  tarefas Android ficaram fora do escopo desta mudança de backend. A
+  validação foi local, com custo de R$ 0 e sem publicação.
+
+**T17 concluída.** A próxima tarefa recomendada é a T18, persistência e
+sincronização dos flashcards no Android, mediante autorização.
+
+## T18 — flashcards offline no Android e sincronização por conta
+
+Em 2026-12-01, o usuário autorizou a T18. A T09 e a T17 já forneciam o
+controle de versões por conta e o CRUD persistente. A árvore de trabalho
+continha mudanças anteriores da T16 e da T17.
+
+- Em **Assuntos → Flashcards**, é possível criar, ler, editar e apagar
+  cartões manualmente. `StoredFlashcardsScreen` acessa `StudyRepository`.
+  `LocalStudyRepository`, `LocalStudyDataStore` e `StudyDatabase` mantêm
+  UUID, assunto, pergunta e resposta na partição do proprietário. A versão 5
+  do SQLite adiciona a tabela. Cada gravação ou exclusão confirma o cartão e
+  a operação da fila na mesma transação. O vínculo do trial transfere os
+  cartões e a exclusão de conta limpa a partição correspondente.
+- `SyncService`, `SyncDataRepository` e `FlashcardService` integram o tipo
+  `FLASHCARD` a `/api/sync` e ao histórico das operações REST. A migração
+  Flyway V5 publica um evento inicial para cada cartão da V4. O Android usa
+  os diálogos existentes de conflito e rejeição. Para um UUID já excluído,
+  o servidor recusa outra gravação e o cliente pode confirmar a exclusão.
+  O contrato e o acesso pela interface estão em `backend/README.md` e
+  `study-app-ui-android/APP_RULES.md`.
+
+### Validação local
+
+Em `backend/`, com JDK 25.0.2 e PostgreSQL 18.6 descartável:
+
+```bash
+mvn verify
+./scripts/test-postgres-summary.sh AccountDeletionPostgresIT,FlashcardPostgresIT,SyncConcurrencyPostgresIT,MigrationPostgresIT
+```
+
+O Maven gerou o JAR e aprovou 18 testes. O cluster PostgreSQL aprovou 21
+testes, incluindo a atualização de uma V4 com cartão existente, leitura
+pelo cursor anterior, eventos REST, edição pela fila, isolamento, exclusão
+e rollback. A regressão de rollback da T15 contava três eventos na
+resposta. Ela passou a verificar também o quarto evento, produzido pelo
+cartão da conta. O Flyway advertiu que declara suporte testado até PostgreSQL 17.
+
+Em `study-app-ui-android/`, com JDK 25.0.2:
+
+```bash
+./gradlew --offline --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
+```
+
+A instrumentação executou `adb shell am instrument -w -r -e class` com
+`AndroidJUnitRunner`, usando um AVD API 37 criado para a validação, em
+modo avião. Para o caso autenticado, `adb reverse tcp:18018 tcp:18018`
+conectou o emulador ao Spring Boot em loopback. O teste recebeu
+`t18ApiUrl` e `t18Password` para a conta sintética `t18@example.test`.
+
+- `FlashcardOfflineUiTest` criou e editou um cartão pela tela, encerrou
+  e reabriu a Activity e conferiu a resposta editada, o mesmo UUID e as
+  duas versões base na fila.
+- `FlashcardSyncTest` verificou a atualização do SQLite v4 preservando
+  estudo, fila e cursor. Uma falha induzida ao inserir na fila desfez a
+  criação do cartão. Reabrir o banco preservou as edições. O vínculo
+  transferiu a versão final e a limpeza por conta respeitou o proprietário.
+- Dois clientes com bancos SQLite independentes e sessões distintas da
+  mesma conta trocaram cartões pelo HTTP real. Edições concorrentes
+  produziram HTTP 409. Após aceitar a edição do servidor, uma edição
+  atrasada encontrou a exclusão remota. Reaplicar uma página antiga e
+  reenviar a criação já aceita preservaram a exclusão nos dois clientes.
+- `ManualStudyOfflineE2eTest` exercitou erro de gravação, nova tentativa,
+  reabertura, histórico e revisão do registro manual offline.
+
+Passaram os cinco casos instrumentados, os 11 testes unitários do Android e
+os builds dos APKs. O lint final apresentou 0 erros, 96 avisos e 2 sugestões.
+A consulta direta ao PostgreSQL encontrou zero cartões e as marcas de exclusão
+na versão 3 para os dois ensaios de sincronização. Relatórios em
+`study-app-ui-android/app/build/reports/t18/isolated-*.log`,
+`study-app-ui-android/app/build/reports/lint-results-debug.html` e
+`backend/target/surefire-reports/`. A revisão incluiu `git diff --check`.
+
+No ensaio preliminar, o emulador usou o disco do AVD já configurado apesar
+de receber `-datadir`. Nesse AVD houve instalação dos APKs, limpeza dos dados
+do app entre cenários e ajustes de rede, animações e permissão de notificações.
+O diálogo de notificações encobriu a interface no primeiro ensaio. Para a
+validação final foi criado um AVD T18 com `ANDROID_AVD_HOME` temporário,
+disco de dados conferido e permissão concedida antes dos testes. Uma análise
+preliminar de lint falhou ao resolver um enum; a execução final completou.
+Os serviços locais de teste e o emulador foram encerrados. Custo de R$ 0.
+
+**T18 concluída.** A próxima tarefa recomendada é a T19, revisão dos cartões
+gerados antes de salvar, mediante autorização.
+
+## T19 — revisão de cartões gerados antes de salvar
+
+Em 2026-12-01, o usuário autorizou a T19. A T18 já oferecia coleção local,
+identidade por cartão e fila de sincronização. As alterações preexistentes
+foram preservadas.
+
+- **Assuntos → Flashcards → Gerar cartões de exemplo** abre o rascunho
+  gerado localmente pelo contrato `FlashcardGenerator`. Em
+  `GeneratedFlashcardsScreen`, os cartões começam selecionados. A pessoa
+  pode revisar, editar a pergunta e a resposta pelo formulário da coleção,
+  desmarcar, remover ou cancelar. O rascunho sobrevive à recriação da Activity.
+- `StudyRepository`, `LocalStudyRepository`, `LocalStudyDataStore` e
+  `StudyDatabase` gravam os escolhidos e os respectivos eventos em uma
+  transação SQLite na partição ativa. A operação reaproveita as validações,
+  os UUIDs estáveis e a proteção contra reenvio da criação manual.
+- `FlashcardGenerationContent` apresenta carregamento, vazio, erro e nova
+  tentativa nas duas telas. A demonstração acessada pela revisão diária
+  continua com pergunta, revelação, avaliação e conclusão. A navegação,
+  os textos e as regras do Android foram atualizados.
+
+### Validação local
+
+Em `study-app-ui-android/`, com JDK 25.0.5.1:
+
+```bash
+./gradlew --offline --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
+```
+
+Os dois APKs foram gerados e os **11 testes unitários** passaram. O lint
+apresentou 0 erros, 96 avisos e 2 sugestões, os mesmos totais da T18.
+Foram executados **6 testes instrumentados** em um AVD API 37 descartável,
+em modo avião. Os APKs foram instalados com `adb install -r -g`. Entre as
+classes, os dados do app foram limpos e a permissão de notificações foi
+concedida no AVD. Cada classe rodou com o comando abaixo, usando o nome
+completo da classe em `CLASSE`.
+
+```bash
+adb -s emulator-5560 shell am instrument -w -r -e class CLASSE com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+- `GeneratedFlashcardsUiTest` cobriu carregamento, vazio, erro e nova
+  tentativa no editor e na avaliação. Verificou a revelação da resposta,
+  a dificuldade final e a conclusão. Também confirmou que a seleção vazia
+  desabilita o salvamento e que somente os dois escolhidos reaparecem no
+  SQLite e na fila após reabrir o banco. Um gatilho abortou a inserção do
+  segundo evento, revertendo ambos os cartões e preservando a fila anterior.
+  A nova tentativa confirmou o lote e o reenvio dos mesmos UUIDs preservou
+  a fila.
+- `GeneratedFlashcardCollectionUiTest` abriu o editor pela navegação do
+  app, editou um cartão, recriou a Activity e cancelou. A reabertura
+  confirmou a coleção anterior e os mesmos eventos na fila.
+- `FlashcardOfflineUiTest` e `ManualStudyOfflineE2eTest` passaram.
+  A regressão cobriu criação e edição manual de flashcards, registro manual
+  de estudo, nova tentativa após falha, histórico e revisão offline.
+
+Os ensaios preliminares expuseram dois erros de compilação nas novas telas e
+uma incompatibilidade do harness Compose com `InputManager.getInstance` na
+API 37. A execução final usou `ActivityScenario` e o auxiliar de acessibilidade
+já usado no projeto. Evidências em
+`study-app-ui-android/app/build/reports/t19/` e
+`study-app-ui-android/app/build/reports/lint-results-debug.html`.
+`git diff --check` passou.
+
+A validação foi local, com dados sintéticos e custo de R$ 0. A mudança
+reutiliza o protocolo de sincronização da T18 e a validação específica da
+T19 ficou no Android e no SQLite. A geração real e a integração com API
+ficam nas T20 e T21. Nenhum serviço externo foi ativado.
+
+**T19 concluída.** A próxima tarefa recomendada é a T20, geração real e
+controle de cotas no backend, mediante autorização.
+
+## Revisão corretiva de T15–T19
+
+Em 2026-12-01, o usuário autorizou corrigir os pontos encontrados na revisão
+das alterações. A correção não iniciou a T20 nem mudou os contratos públicos.
+
+- A normalização de assunto, pergunta e resposta foi centralizada em
+  `StoredFlashcard`, mantendo REST e sincronização consistentes ao remover
+  espaços externos antes da persistência.
+- O teste PostgreSQL de integração passou a enviar espaços externos pelo sync
+  e conferir o cartão normalizado pelo CRUD.
+- O bloco condicional de serialização foi ajustado às convenções de formatação.
+- A alteração local de `.idea/workspace.xml`, sem relação com as tarefas, foi
+  removida do conjunto de mudanças.
+
+Validação: `JAVA_HOME=/home/luan/.jdks/openjdk-25.0.2 mvn test` recompilou o
+backend e executou 18 testes com sucesso. O teste `FlashcardPostgresIT` foi
+ampliado, mas não foi executado nesta revisão porque as variáveis do PostgreSQL
+temporário não estavam configuradas. `git diff --check` passou. A tentativa
+inicial com o runtime Java do sistema falhou antes da compilação porque ele não
+inclui `javac`; a repetição com o JDK completo passou.
+
+## T20 — geração de flashcards com Gemini Free
+
+Em 2026-12-01, o usuário autorizou implementar a T20 e condicionou a geração
+real ao acesso autorizado. As dependências T12 e T17 estavam concluídas.
+A rota autenticada ainda gerava três sugestões fixas. A mudança substituiu
+esse comportamento e preservou o CRUD, a sincronização e as alterações locais
+anteriores à tarefa.
+
+**Implementação.** `FlashcardController` encaminha a identidade do JWT e o
+pedido validado em `ApiModels` ao `GeminiFlashcardGenerator`. O cliente usa
+HTTPS, chave no cabeçalho e um único modelo. O prompt `flashcards-v1.txt`
+fica separado do material enviado pelo usuário. `GeminiFlashcardResponse`
+verifica a conclusão da resposta, lê JSON estrito e aplica os limites do CRUD
+a cada sugestão. Respostas parciais, perguntas repetidas, campos inesperados
+e dados fora dos limites são rejeitados integralmente.
+
+`FlashcardGenerationQuota` limita a instância a dez tentativas em 24 horas e
+cada conta a uma por minuto. São limites locais adotados para o teste pessoal.
+O HTTP 429 do provedor suspende pedidos de todas as contas pelo prazo indicado.
+`FlashcardGenerationException` e `ApiExceptionHandler` expõem a falha e o
+tempo de espera sem repassar o corpo do provedor. A configuração em
+`application.properties` mantém a integração desativada por padrão. O backend
+não faz repetição automática nem tenta modelos ou serviços pagos.
+
+**Avaliação do provedor.** O Gemini 3.1 Flash-Lite lista entrada e saída
+gratuitas no Free. O Brasil é região atendida. É necessário verificar finalidade,
+idade, nível Free, faturamento desvinculado e cotas efetivas do projeto antes
+do ensaio. Os limites são por projeto e modelo. Entradas e saídas podem ser
+usadas na melhoria dos produtos do Google e revistas por pessoas. O
+[README do backend](../backend/README.md#geração-com-gemini-free-t20) registra
+as condições, as fontes oficiais, o contrato e o procedimento do ensaio.
+
+**Validação local.** No diretório `backend/`, com
+`JAVA_HOME=/home/luan/.jdks/openjdk-25.0.2`:
+
+- `mvn -o -Dtest=GeminiFlashcardGeneratorTest test` exercitou o gerador com
+  HTTP em loopback e conteúdo sintético. A suíte final incluiu expiração
+  durante o corpo da resposta, chamadas simultâneas, esgotamento local e
+  remoto, recuperação após espera, indisponibilidade e JSON inválido.
+  A contagem de POSTs confirmou uma única chamada na disputa da mesma conta.
+- `mvn -o verify` passou com **39 testes**, todos executados sem falhas.
+  Foram 20 casos do gerador, 12 de integração da API e 7 de limites de
+  autenticação. Pela rota, `StudyApiIntegrationTest` verificou JWT, tipos,
+  tamanhos, caracteres inválidos e a mensagem de geração desativada.
+  O Maven gerou o JAR executável com o prompt v1. Relatórios em
+  `backend/target/surefire-reports/`. A revisão do diff e
+  `git diff --check` passaram.
+- O backend não tem lint configurado. A geração não altera SQL nem envolve
+  transações concorrentes de banco. O registro manual offline e o Android
+  não foram alterados nesta tarefa.
+
+**Estado após a primeira validação local: implementada — validação pendente.** O ambiente não dispunha de
+`GEMINI_API_KEY` de teste nem de confirmação do projeto Free autorizado. A
+consulta à documentação e os testes locais tiveram custo de R$ 0. Nenhum
+serviço foi publicado ou ativado. `GeminiFreeLiveIT` foi compilado e ficou
+fora da suíte automática. Falta executar uma geração sintética real pela rota
+autenticada e registrar o resultado antes de concluir a T20. A próxima ação
+recomendada é essa validação da própria T20.
+
+### T20 — validação real e conclusão em 2026-12-01
+
+O proprietário confirmou o nível Free do projeto de teste e autorizou uma
+geração sintética. Em `backend/`, com JDK 25.0.2 e o gerador habilitado
+apenas para o processo de teste, foi executado
+`mvn -o -Dt20.live=true -Dtest=GeminiFreeLiveIT test`. A opção `-o` usa as
+dependências Maven locais. O backend enviou o pedido por HTTPS ao modelo
+`gemini-3.1-flash-lite` com o prompt `flashcards-v1.txt`.
+
+- A conta sintética autenticada enviou o fato “No catálogo fictício, Lumera tem
+  sete luas”. A rota retornou HTTP 200 com uma lista JSON de um a três cartões
+  validada pelo backend. O teste confirmou a referência a Lumera e à quantidade
+  de luas. Em seguida, a consulta da coleção da mesma conta retornou HTTP 200 e
+  uma lista vazia no H2 isolado.
+- O Surefire registrou **1 teste executado, 0 falhas, 0 erros e 0 ignorados** em
+  `backend/target/surefire-reports/TEST-com.studyapp.backend.GeminiFreeLiveIT.xml`.
+  Essa evidência complementa os 39 testes locais já registrados.
+- A cópia temporária da chave foi removida. O ensaio usou o projeto Free
+  confirmado pelo proprietário, sem publicação, ativação de faturamento ou
+  fallback pago. Nesta etapa, apenas `docs/PROGRESS.md` foi atualizado.
+
+**T20 concluída.** A próxima tarefa recomendada é a T21, mediante aprovação.
+
+## T21 — geração autenticada por assunto ou texto no Android
+
+Em 2026-12-01, o usuário autorizou a T21. A T19 já oferecia o editor e a
+gravação atômica no SQLite, e a T20 já fornecia a rota autenticada e a
+evidência de uma geração real. O caminho da coleção ainda oferecia somente
+cartões de exemplo.
+
+- Em **Assuntos → Flashcards → Gerar flashcards**, o usuário autenticado
+  informa um assunto e pode colar até 2.000 caracteres de texto. A tela
+  informa o envio ao Gemini Free. O cliente envia somente os dois campos
+  preenchidos no formulário, usando lista de resumos vazia para assunto
+  ou uma entrada para texto. A demonstração local continua disponível.
+- `StudyApp`, `AppNavigation`, `StoredFlashcardsScreen` e
+  `FlashcardGenerationScreen` ligam o formulário e o editor ao repositório
+  da conta ativa. O editor reutiliza a seleção, a edição e o salvamento da
+  T19. O SQLite mantém os selecionados e a fila de sincronização.
+- `StudyApiClient` chama `POST /api/flashcards/generate` com o token da
+  sessão e valida a lista de sugestões. `RemoteFlashcardGenerator` usa a
+  sessão cifrada, trata uma renovação após HTTP 401 e aplica o prazo de
+  `Retry-After` após HTTP 429. `FlashcardGenerationContent` mantém a
+  mensagem e a espera ao recriar a Activity. Uma resposta interrompida
+  pode ser solicitada novamente pelo usuário.
+- `RemoteFlashcardGenerationUiTest` e `FlashcardAndroidHttpsIT` exercitam
+  a navegação do app, o contrato do Spring Boot e a coleção sincronizada
+  com PostgreSQL. O gerador recebe respostas sintéticas sob controle do
+  teste. O certificado é confiado apenas pela cópia descartável do APK.
+
+### Comandos de validação
+
+No diretório `study-app-ui-android/`, com JDK 25.0.2:
+
+```bash
+./gradlew --offline --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest \
+  :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+```
+
+Para o ensaio HTTPS, foi usado um AVD API 37 descartável e uma base PostgreSQL
+18.6 nova. Em uma cópia temporária do Android, o manifesto de debug recebeu
+uma configuração de rede que confia no certificado de teste apenas para
+`localhost`. Os dois APKs de debug foram montados com
+`-PstudyAppApiBaseUrl=https://localhost:18443`, instalados com
+`adb -s "$SERIAL" install -r -g` e conectados com
+`adb -s "$SERIAL" reverse tcp:18443 tcp:18443`. O backend só escutou em
+loopback. O teste preparou uma conta verificada sintética e invocou a
+instrumentação. No diretório `backend/`, usando um PKCS#12 para o certificado
+de teste e a URL da base descartável:
+
+```bash
+mvn -o -Dt21.https=true -Dt21.emulator="$SERIAL" -Dt21.adb="$ADB" \
+  -Dserver.address=127.0.0.1 -Dserver.port=18443 \
+  -Dserver.ssl.key-store="file:$KEYSTORE" -Dserver.ssl.key-store-type=PKCS12 \
+  -Dserver.ssl.key-store-password="$TLS_TEST_PASSWORD" \
+  -Dspring.datasource.url="$TEST_DATABASE_URL" -Dspring.datasource.username="$TEST_DATABASE_USER" \
+  -Dtest=FlashcardAndroidHttpsIT test
+```
+
+Para os cenários offline, o AVD ficou em modo avião, com Wi-Fi e dados móveis
+desativados. O comando `adb -s "$SERIAL" shell am instrument -w -r -e class`
+usou cada uma das classes listadas no resultado, com o pacote
+`com.example.myapplication` e o runner
+`com.example.myapplication.test/androidx.test.runner.AndroidJUnitRunner`.
+
+### Resultados e pendência
+
+- O ensaio HTTPS passou no Android e no Spring Boot. A primeira resposta
+  truncada produziu o aviso de conexão. A nova tentativa recebeu HTTP 429
+  com `Retry-After`. O botão ficou desabilitado durante a espera e recriar
+  a Activity preservou o aviso. O teste verificou a lista vazia no pedido
+  por assunto, o texto no segundo pedido e a identidade autenticada em ambos.
+- A instrumentação editou um cartão, desmarcou uma sugestão em cada lote e
+  reabriu a coleção.
+  Exatamente os dois cartões escolhidos ficaram na partição da conta no
+  SQLite e chegaram ao PostgreSQL 18.6, incluindo a resposta editada.
+- Passaram os builds debug, de instrumentação e release sem assinatura.
+  Os **11 testes unitários Android** passaram. O lint terminou com 0 erros,
+  96 avisos e 2 sugestões, os mesmos totais da T19.
+- Passaram os **6 testes instrumentados offline** de
+  `GeneratedFlashcardsUiTest`, `GeneratedFlashcardCollectionUiTest`,
+  `FlashcardOfflineUiTest` e `ManualStudyOfflineE2eTest`. Eles cobriram o editor,
+  a demonstração, a criação manual de cartão e a reabertura do estudo e da
+  revisão registrados offline.
+- `mvn -o verify` passou com 39 testes. O teste
+  `FlashcardAndroidHttpsIT` passou separadamente e executou um caso na API
+  e um no emulador. Uma expressão regular inválida na primeira compilação
+  do teste foi corrigida antes da execução. O teste final reduziu os logs
+  HTTP para evitar registrar credenciais sintéticas.
+
+`git diff --check` passou. As evidências estão em
+`study-app-ui-android/app/build/reports/t21/` e
+`backend/target/surefire-reports/`. O AVD, a instância PostgreSQL e o
+servidor HTTPS temporários foram encerrados.
+
+**Estado após o ensaio controlado: implementada — validação pendente.** A integração HTTPS e o fluxo
+offline-first foram validados no ambiente isolado com respostas controladas.
+A próxima ação recomendada é validar a T21 pelo Android com o Gemini Free
+real, usando uma credencial de teste autorizada configurada exclusivamente
+no backend. A T20 já registra uma chamada real separada e a respectiva
+autorização. A T21 teve custo de R$ 0 e não publicou serviços. A T22
+continua pendente de aprovação.
+
+Em 2026-12-01, o usuário autorizou reutilizar a credencial de teste da T20
+para a validação real da T21. A cópia temporária registrada na T20 já havia
+sido removida, e a variável `GEMINI_API_KEY` estava ausente no ambiente
+atual. O ensaio real aguarda a disponibilização da mesma credencial ao
+processo local do backend.
+
+### T21 — validação real e conclusão em 2026-12-01
+
+O usuário disponibilizou novamente a credencial do projeto Gemini Free
+autorizado. A chave foi lida como `GEMINI_API_KEY` exclusivamente no processo
+de teste do backend, com `GEMINI_FREE_ENABLED=true`. O arquivo indicado ficou
+com permissões `0600`.
+
+- O ensaio usou um AVD API 37, uma conta sintética, Spring Boot em HTTPS
+  local e PostgreSQL 18.6 descartável. Cópias temporárias da instrumentação
+  e do teste de integração usaram o gerador real. O código de produção
+  permaneceu idêntico ao já validado.
+- O Android gerou pelo assunto **Órbitas**, abriu o editor e sincronizou
+  um cartão selecionado. O pedido seguinte encontrou o limite por conta e
+  exibiu o aviso com **Tentar novamente** desabilitado. A primeira execução
+  parou na checagem da tela logo após acionar a nova tentativa.
+- A execução seguinte, após mais de um minuto, preservou a mesma base e
+  retomou apenas a geração por texto. O editor recebeu sugestões com
+  referência a **Lumera**, do texto sintético. Fechar e abrir o app mostrou
+  apenas os dois cartões escolhidos. O PostgreSQL confirmou uma linha para
+  cada assunto na conta de teste.
+- Passaram `./gradlew --offline --max-workers=2 -PstudyAppApiBaseUrl=https://localhost:18443 :app:assembleDebug :app:assembleDebugAndroidTest`
+  e, nas cópias de teste, `mvn -B -o -Dt21.live=true -Dtest=FlashcardAndroidLiveIT test`,
+  com os parâmetros de HTTPS, PostgreSQL e AVD descritos acima. O teste final
+  executou **1 caso Spring Boot e 1 instrumentado**, ambos com sucesso.
+  `git diff --check` passou. Evidências em
+  `study-app-ui-android/app/build/reports/t21/live-https-text.txt` e
+  `live-surefire.xml`. A chave está ausente dos relatórios.
+
+**T21 concluída.** A validação usou o projeto Free autorizado, com dados
+sintéticos, custo de R$ 0 e infraestrutura local descartável. A próxima
+tarefa recomendada é a T22, mediante aprovação.
+
+## T22 — e-mail transacional pessoal com Resend Free
+
+Em 2026-12-02, o usuário autorizou implementar a T22 e condicionou o envio
+real à conta e ao destinatário autorizados. As alterações preexistentes
+foram preservadas. A documentação oficial confirmou a elegibilidade do
+Resend Free para o ensaio pessoal, a ausência de exigência de dados de
+cobrança, as cotas de 100 e-mails por dia UTC e 3.000 por mês e o limite
+inicial de 10 requisições por segundo por equipe. `onboarding@resend.dev`
+só entrega ao endereço associado à conta Resend. O domínio de teste e a
+porta HTTPS 443 permitem o ensaio sem aquisição de domínio e são
+compatíveis com as restrições de saída da hospedagem proposta. As fontes,
+a retenção de conteúdo e os pré-requisitos da conta estão documentados no
+[README do backend](../backend/README.md#e-mail-pessoal-com-resend-free-t22).
+
+- `AccountEmailSender`, `AccountEmailMessage`, `SmtpAccountEmailSender` e
+  `ResendAccountEmailSender` mantêm os textos e os fluxos existentes. A
+  seleção em `application.properties` usa Resend exclusivamente quando
+  habilitado e restringe o destinatário ao endereço de teste configurado.
+  O cliente envia JSON por HTTPS, autentica no cabeçalho, limita o tamanho
+  e o prazo da resposta e verifica a confirmação do provedor.
+- `ResendEmailQuota`, `AuthenticationService` e `ApiExceptionHandler`
+  aplicam até dez tentativas por dia UTC por instância e pausam após
+  HTTP 429 do provedor. O estado fica em memória. Uma pausa estabelecida
+  retorna HTTP 429 e `Retry-After` antes de consultar o endereço. A
+  solicitação que encontra a falha preserva sua resposta condicional e
+  reverte a emissão. O transporte não tenta outra opção de envio.
+- O [ADR offline-first](architecture/0001-offline-first-and-user-data.md)
+  registra a seleção de transporte e a exigência de provar acesso ao
+  endereço. O Android e o fluxo de registro manual offline ficaram fora
+  do diff. O backend não tem tarefa de lint configurada.
+
+### Validação local
+
+Em `backend/`, com JDK 25.0.2 e dados sintéticos:
+
+- Antes da alteração, `mvn -B -o -Dtest=AuthenticationRateLimitTest test`
+  passou com **7 testes** do contrato de autenticação existente.
+- `mvn -B -o verify` passou com **51 testes** e gerou o JAR executável.
+  `ResendAccountEmailSenderTest` usou um provedor em loopback com TLS e
+  certificado descartável. Verificou cadastro, cooldown, reenvio,
+  verificação, recuperação, uso único, rejeição de outro destinatário,
+  falhas HTTP 403 e 503, rollback, HTTP 429, resposta incompleta, tamanho
+  máximo, ausência de redirecionamento e timeout durante o corpo da
+  resposta. `ResendEmailQuotaTest` cobriu reservas simultâneas, pausa por
+  cota diária e mensal e retomada após o prazo.
+- `./scripts/test-postgres-summary.sh ResendAccountEmailSenderTest,AuthenticationRateLimitTest`
+  passou com **12 testes** em PostgreSQL 18.6 real e descartável. Confirmou
+  a reversão do cadastro e a preservação do código de recuperação anterior
+  quando a emissão seguinte falha. A instância temporária foi encerrada.
+- O JAR iniciou em loopback com HTTPS e PostgreSQL descartável usando
+  `java -jar`, configuração Resend sintética e `curl --cacert`. O cadastro
+  de um endereço fora da lista retornou HTTP 201 condicional e a tentativa
+  de login retornou HTTP 401. A instância local foi encerrada.
+- A primeira execução focada expôs que a limpeza entre cenários tentava
+  excluir a conta antes das sessões. O teste passou a usar a exclusão pelo
+  repositório existente. As duas execuções finais passaram.
+  `git diff --check` passou. Evidências em `backend/target/surefire-reports/`.
+
+**Estado após os testes locais: implementada — validação pendente.** O
+titular ainda preparava a conta e a chave de envio do Resend. A validação
+local teve custo de R$ 0.
+
+### Entrega real e conclusão da T22 em 2026-12-02
+
+O titular confirmou o plano Free, a ausência de forma de pagamento e de
+cobrança por excedentes, e autorizou três mensagens ao endereço salvo. A
+chave de envio foi lida de um arquivo com permissão `0600` e passou ao
+processo local do backend por variável de ambiente.
+
+- O lançador temporário `bash launch.sh "$ARQUIVO_DE_CREDENCIAIS"` iniciou
+  o JAR com JDK 25.0.2, HTTPS em loopback e PostgreSQL 18.6 descartável.
+  `curl --cacert` confirmou a resposta HTTP 401 na rota protegida. O
+  backend enviou as mensagens ao Resend por HTTPS.
+- O roteiro `python3 confirm.py --iniciar` cadastrou a conta de teste
+  (HTTP 201) e confirmou a rejeição do login antes da verificação (HTTP
+  403). No terminal, `python3 confirm.py` confirmou o recebimento na
+  caixa postal do e-mail de cadastro e dos e-mails de reenvio e de
+  recuperação. Os códigos recebidos nas duas últimas mensagens concluíram
+  a verificação e a redefinição de senha (HTTP 200 nas duas operações).
+- A API rejeitou a reutilização dos dois códigos (HTTP 400) e a senha
+  anterior (HTTP 401). O login com a nova senha criou sessão (HTTP 200).
+  A evidência em `backend/target/t22/resend-free-live.log` registra apenas
+  os estados HTTP e as confirmações do destinatário.
+- O HTTPS local e a instância PostgreSQL foram encerrados e a base
+  descartável foi removida. O ensaio teve custo de R$ 0, sem publicação
+  de serviços. A fase real atualizou apenas este registro de progresso.
+
+**T22 concluída.** A próxima tarefa recomendada é a T23, mediante aprovação.
+
+## T23 — configuração de deploy e recuperação
+
+Em 2026-12-02, o usuário autorizou a melhoria T23. T09, T12, T13 e T22
+estavam concluídas. Durante a execução, autorizou especificamente publicar
+uma instância de teste no Render Free e um PostgreSQL no Neon Free e
+confirmou as duas contas sem forma de pagamento, faturamento ou recarga.
+As alterações de tarefas anteriores foram preservadas.
+
+- `render.yaml`, `backend/Dockerfile`, `backend/.dockerignore` e
+  `application-render.properties` preparam um serviço Free, com deploy
+  manual, imagens Java 25 fixadas por digest, JWT gerado pelo provedor e
+  credenciais injetadas em execução. O perfil usa HTTPS no ingresso do
+  Render, IP de origem encaminhado pelo ingresso e TLS com verificação de
+  identidade no PostgreSQL direto. O heap, as threads e o pool foram
+  dimensionados para o ensaio pessoal.
+- `HealthController`, `SecurityConfiguration` e `StudyApiIntegrationTest`
+  expõem e verificam a prontidão pública em `GET /health`. A leitura
+  autenticada de dados verifica a disponibilidade efetiva do banco.
+- O README do backend aponta para o [roteiro da T23](operations/T23.md),
+  com variáveis, cotas, migrações Flyway V1–V5, backup cifrado,
+  restauração, reinício, redeploy, acesso fora do PC e primeira chamada
+  após suspensão. As migrações e o protocolo de sync existentes foram reutilizados.
+
+### Verificações locais
+
+| Comando ou ensaio | Resultado |
+| --- | --- |
+| `mvn -B -o verify` em `backend/`, com `JAVA_HOME` no JDK 25.0.2 | 52 testes aprovados e JAR executável gerado. Inclui prontidão 200/503, corpo vazio e proteção da rota de dados. |
+| `./scripts/test-postgres-summary.sh 'MigrationPostgresIT,SyncConcurrencyPostgresIT,AuthenticationRateLimitTest'` | 20 testes aprovados com PostgreSQL 18.6 real. A suíte de migração verificou bancos novos, legado, rollback, dump, restauração, integridade e cursor. |
+| `./scripts/test-postgres-summary.sh MigrationPostgresIT` com servidor 17.12 | 6 testes aprovados na versão principal recomendada para o Neon. O Flyway atual também executou no 18.6, com aviso de que a versão oficialmente testada vai até 17. |
+| `buildah bud --isolation rootless --network host -t localhost/studyapp-t23 backend` com armazenamento temporário | Build das duas etapas a partir do Dockerfile, sem publicação da imagem. Inspeção confirmou o entrypoint e UID/GID 10001. |
+| `hadolint backend/Dockerfile`, validação local de `render.yaml` contra o [esquema oficial](https://render.com/schema/render.yaml.json), `bash -n` nos blocos do roteiro e `git diff --check` | Aprovados. O projeto Maven não define lint Java. |
+
+O ensaio com `systemd-run --user --scope -p MemoryMax=512M` e `bwrap`
+executou o JRE e o JAR extraídos da imagem, como UID 10001, com sistema de
+arquivos somente leitura, temporários novos por processo e perfil `render`.
+O cluster PostgreSQL 18.6, o backend e as chaves de teste eram descartáveis.
+A API escutou somente em loopback. Usou certificado local confiável para
+HTTPS e TLS com verificação completa para JDBC. A tentativa de usar um host
+diferente do nome no certificado impediu a inicialização.
+
+A API aplicou V1–V5. Uma conta sintética autenticou e gravou estudo,
+revisão e cartão. Reiniciar o banco e a API e depois substituir novamente
+o processo com a mesma imagem preservou IDs, conteúdo, sessão e cursor.
+Após 88 s o pool chegou a zero conexões, mesmo recebendo sondas de saúde.
+As duas sequências seguintes de quatro leituras autenticadas levaram
+71 ms e 53 ms no total, respectivamente. Esses tempos medem reconexão
+local. A suspensão e a latência dos provedores aguardam o ensaio remoto.
+
+Com os escritores parados, `pg_dump -Fc | gpg --symmetric` gerou o
+arquivo cifrado. `createdb --template=template0` criou a base isolada e
+`gpg --decrypt | pg_restore --single-transaction --no-owner --no-acl`
+restaurou o conteúdo. A API reabriu a cópia, devolveu os mesmos dados e
+eventos e gravou outro cartão. Só o cursor da cópia avançou. As instâncias
+foram encerradas. Evidências resumidas em `backend/target/t23/`.
+
+O primeiro Maven usou um compilador incompatível. Selecionar o JDK completo
+resolveu. O build local usou Buildah rootless porque Docker estava ausente.
+No ensaio HTTPS foram corrigidos o ponto de montagem temporário e a extensão
+de uso da chave na CA de teste. A execução final usou verificação estrita.
+O fluxo Android de registro manual offline ficou fora das alterações e seu
+teste instrumentado não foi executado nesta tarefa.
+
+**Estado: implementada — validação pendente.** Custo de R$ 0. A sessão
+ainda não tinha conexão autenticada com Render ou Neon. Foram oferecidas
+as conexões e a alternativa de disponibilizar credenciais em arquivo
+privado fora do Git. Não houve criação de recursos nem publicação. A
+próxima ação é retomar a própria T23 com esse acesso, publicar a revisão
+testada e registrar HTTPS com o PC desligado, persistência após reinício
+e redeploy, restauração da base remota em destino isolado e primeira
+chamada após inatividade. A T24 continua pendente.
+
+### T23 — publicação no Render Free e no Neon Free em 2026-12-02
+
+O titular forneceu as credenciais em arquivo local privado e autorizou
+publicar o código de produção na branch pública `t23-deploy`. Uma
+worktree separada recebeu os arquivos necessários ao build. O comando
+`git push origin HEAD:refs/heads/t23-deploy` publicou a revisão
+`40f66812c50ada0b096b2b497f852b75cce2929d`. O envio preservou a
+`main` e as alterações locais do Android. [Revisão publicada](https://github.com/luanb2001/study-app/commit/40f66812c50ada0b096b2b497f852b75cce2929d)
+
+- As APIs de gerenciamento autenticaram ambas as chaves. O Neon confirmou
+  a organização Free. `POST /projects` criou o projeto isolado
+  `study-app-t23` com PostgreSQL 17.12 em Virgínia, compute de 0,25 CU e
+  suspensão automática. O primeiro acesso usou o perfil `render` com o JAR
+  em loopback, conectado ao Neon. O Flyway aplicou V1–V5 no banco vazio.
+  O cliente `psql` com `PGSSLMODE=verify-full` confirmou TLS 1.3.
+- `POST /services` criou uma instância Docker do tipo web em Virgínia,
+  plano `free`, com deploy automático desativado, JWT gerado pelo Render,
+  credenciais de banco no ambiente e sonda `/health`. Gemini e Resend
+  ficaram desativados. A aplicação publicada respondeu 301 de HTTP para
+  HTTPS, 200 com corpo vazio na sonda e 401 ao ler estudos sem sessão.
+  Com a conta sintética, o login retornou 200 e o cadastro de um cartão
+  pelo serviço público retornou 201. [API de teste](https://study-app-api-t23.onrender.com/health)
+- O backup do primeiro conjunto sintético incluiu um estudo, uma revisão,
+  um cartão e o histórico de sincronização. `pg_dump -Fc --no-owner --no-acl`
+  alimentou o GnuPG com AES-256. A frase de recuperação ficou em arquivo
+  privado separado. `createdb --template=template0` criou uma base vazia
+  no mesmo projeto Neon e `pg_restore --single-transaction --exit-on-error`
+  restaurou o arquivo decifrado por pipe. As contagens e resumos do
+  conteúdo das 12 tabelas coincidiram. Um processo local da API leu a
+  cópia com autenticação, gravou outro cartão e avançou apenas o cursor
+  dessa base. A conexão dos clientes PostgreSQL usou verificação completa
+  do certificado e do nome do servidor.
+- `POST /services/{id}/restart` e a consulta a `/instances` confirmaram
+  a substituição da instância inicial. Depois, `POST /services/{id}/deploys`
+  iniciou um novo build da mesma revisão, que atingiu o estado `live`.
+  A comparação autenticada após cada operação preservou um estudo, uma
+  revisão, dois cartões e o mesmo histórico de sync com seu cursor.
+  A janela de inatividade começou às 15h33 de Brasília.
+- Após 16 minutos sem tráfego, a API de gerenciamento do Neon mostrou o
+  compute em estado `idle` e o Render listou zero instâncias. A primeira
+  requisição externa a `GET /health` retornou HTTP 200 com corpo vazio
+  em 83,667 s. A segunda levou 0,611 s. A leitura autenticada confirmou
+  os mesmos dados e cursor. O maior valor de memória amostrado naquele
+  ensaio foi 183,5 MB, com limite de 512 MB na instância Free. A espera
+  inicial observada supera o timeout de leitura comum de 20 s do Android.
+
+O titular desligou o PC e mudou o Android físico para dados móveis. Entre
+20h27min09s e 20h27min13s, horário de Brasília, o aparelho registrou
+transporte celular, HTTP 200 em `GET /health`, na renovação do token e na
+leitura autenticada de `GET /api/studies`. A resposta continha o ID do
+estudo esperado. O logout retornou HTTP 200 e o script removeu os arquivos
+de sessão temporários. O comando `adb shell cat` recuperou o resultado
+após reconectar. O identificador de boot mudou, e o PC voltou a ligar
+às 20h32min18s, depois da leitura. Evidência em
+`backend/target/t23/celular.json`.
+
+**Estado: concluída.** A validação usou uma conta sintética nas instâncias
+Free do Render e do Neon, com custo de R$ 0. A T24 é a próxima tarefa,
+mediante aprovação.
+
+## T24 — release Android pessoal
+
+Em 2026-12-02 o titular autorizou a T24. T16, T21 e T23 estavam concluídas.
+O titular também autorizou ativar Resend Free e Gemini Free na API de teste
+e fazer o redeploy. Confirmou os planos sem faturamento ou recarga. A consulta
+à API de gerenciamento do Render confirmou o serviço existente no plano Free.
+
+**Artefato.** `app/build/outputs/t24/study-app-1.0-personal.apk`, a partir da
+árvore de trabalho local com as alterações Android anteriores. Versão 1.0
+(código 1), pacote `com.example.myapplication.personal`, minSdk 26, targetSdk
+37. O pacote separado preservou a instalação debug no telefone. O ajuste em
+`app/build.gradle.kts` configura a URL real por padrão e valida HTTPS ao
+gerar o BuildConfig de release. O manifesto dá à instalação pessoal o nome
+**Study App (teste)**. A chave PKCS12 de teste permanece fora do repositório.
+
+- SHA-256 do APK: `289bd0b3b8f0109c68deee72352aebcdfd09644c855657411827e0f1dd214729`.
+- SHA-256 do certificado: `3cb0cea7df1e70730617a4527baa0bb122b03ac3847bf926af5bac9be231a797`.
+- `zipalign -c -P 16 4` aprovado. `apksigner verify --verbose --print-certs`
+  confirmou v2 e v3. `aapt dump badging` confirmou pacote e versão. O DEX
+  contém `https://study-app-api-t23.onrender.com`. A sonda HTTPS respondeu
+  HTTP 200 com corpo vazio. `adb install` e `dumpsys package` confirmaram
+  o mesmo APK 1.0 (1) em um Galaxy S23 e dois emuladores independentes API 37.
+- Build com JDK 25.0.2, `./gradlew --offline --no-configuration-cache
+  -PstudyAppPersonalInstall=true :app:testDebugUnitTest :app:assembleDebug
+  :app:assembleDebugAndroidTest :app:assembleRelease :app:lintDebug
+  :app:lintRelease` aprovado. Reexecução de `:app:testDebugUnitTest --rerun`
+  com 11 testes aprovados. Lint debug com 0 erros, 96 avisos e 2 sugestões.
+  Lint release com 0 erros, 95 avisos e 2 sugestões. O ensaio negativo com
+  `-PstudyAppApiBaseUrl=http://example.test :app:generateReleaseBuildConfig`
+  falhou com a mensagem esperada de HTTPS obrigatório.
+- Com `adb shell am instrument -w -r -e class`, o debug isolado passou em
+  `ManualStudyOfflineE2eTest` (1 teste) e `TrialExpiryWorkerTest` (3 testes).
+  As tentativas iniciais do teste manual encontraram timeout de inicialização,
+  espera pela interface e o diálogo de notificações depois de limpar os dados.
+  A execução final usou o emulador inicializado, modo avião e a permissão de
+  notificações concedida. Verificou gravação, rollback, reabertura, SQLite,
+  revisão e as duas operações na fila.
+- No **release**, A iniciou offline com relógio em 01/11, salvou
+  `T24-Lumera` com resumo, uma sessão e 25 minutos. Após `am force-stop` e
+  reabertura, a tela mostrou um registro, o resumo e duas operações pendentes.
+  O calendário exibiu a revisão em 02/11. Restaurar o relógio para 02/12 e
+  reabrir ainda offline exibiu o bloqueio de fim do trial e a mensagem de
+  preservação. Os relógios do telefone e de B permaneceram na data real.
+
+[Roteiro de assinatura, instalação e aceite](operations/T24.md).
+
+**Integrações no serviço publicado.** Em 02/12, a API do Render atualizou
+individualmente as cinco variáveis de Resend e Gemini. Um redeploy da imagem
+existente (`deployMode=deploy_only`) chegou a `live` na mesma revisão
+`40f66812c50ada0b096b2b497f852b75cce2929d`. A sonda voltou a 200 com
+corpo vazio. O cadastro pela instalação A abriu a tela de verificação.
+Em 03/12 o titular informou que o código havia expirado e solicitou o
+reenvio. A primeira chamada excedeu 40 s durante a retomada da instância.
+A sonda levou 61,49 s e a nova chamada a `POST /api/auth/resend-verification`
+retornou HTTP 200 às 09h00 de Brasília.
+
+**Execução autenticada em 03/12.** O titular recebeu o novo código pelo
+Resend. A API publicada aceitou `POST /api/auth/verify-email` com HTTP
+200. A verificação após o reenvio foi feita pela API HTTPS. O cadastro,
+o login nas duas instalações, o vínculo, o estudo e a geração foram
+exercitados pela interface do APK.
+
+| Caso | Resultado de execução |
+| --- | --- |
+| Vínculo após o fim do trial | A autenticou com a data real, preservou `T24-Lumera` e publicou o estudo e a revisão. Em B, o mesmo login recuperou o resumo original. |
+| Estudo autenticado offline e sync inversa | Com ausência de rede padrão confirmada em B, a interface salvou `T24-Estudo-B` e o exibiu após reabrir. Ao reconectar B, o estudo chegou a A. `GET /api/studies` e `GET /api/reviews` mostraram dois estudos (25 e 20 min) e duas revisões (02/11 e 04/12). A segunda leitura após reabrir e sincronizar preservou IDs, conteúdo e contagens. |
+| Geração real e leitura offline | Em A, o texto sintético sobre o planeta Lumera gerou uma sugestão com a resposta “O planeta Lumera possui duas luas.”. O APK salvou a seleção. `GET /api/flashcards` retornou um cartão. B o leu após sincronizar e novamente após fechar e reabrir sem rede. |
+| Exclusão e fila de outra instalação | B ficou offline com um terceiro estudo e duas operações aguardando envio. Em A, o diálogo identificou o cadastro de teste. Após confirmar a senha, o APK exibiu “Conta excluída” e confirmou a limpeza local. Ao reconectar B, a sincronização levou à tela de reautenticação. Leitura e sync com o access token anterior, renovação com o refresh token anterior e login com a senha de teste retornaram HTTP 401, inclusive após B tentar sincronizar. |
+
+**Evidências e limites.** O SHA-256 do `base.apk` instalado nos três
+destinos coincidiu com o artefato assinado. As interações ponta a ponta
+usaram os dois emuladores e a API pública com PostgreSQL real no Neon.
+O telefone recebeu o APK ao lado da instalação debug. A T23 registra o
+ensaio em dados móveis com o PC desligado. A T24 usou o PC para controlar
+os emuladores. As evidências locais de build, instrumentação e respostas
+sem credenciais estão em `app/build/outputs/t24/evidencias/`. A seção de
+conectividade de `APP_RULES.md` agora aponta para o roteiro. Revisão dos
+diffs da T24 e `git diff --check` aprovados.
+
+**Estado: concluída.** A confirmação por e-mail, inicialmente pendente,
+foi atendida em 03/12. Todos os casos solicitados na T24 foram executados.
+As integrações seguem ativas no serviço de teste, em planos Free, com
+orçamento de R$ 0 e sem fallback pago. A conta descartável foi excluída.
+O APK está disponível para o teste pessoal do titular. Qualquer nova tarefa
+depende de autorização própria.
+
+### Revisão transversal após a T24
+
+O titular solicitou revisar o diff aberto, incluindo arquivos novos do
+Android, backend, testes, deploy e documentação. A revisão foi estática.
+O estado das tarefas e os resultados de execução acima registram os
+cenários já exercitados.
+
+- **Exclusão (T16).** A limpeza local é registrada depois que o Android
+  recebe HTTP 204. Se a resposta se perder depois do commit remoto, o
+  Android não grava a limpeza pendente. Um novo pedido pode receber 401
+  porque a conta e suas sessões já foram removidas. O ensaio da T24
+  recebeu a resposta de sucesso e não cobriu essa falha parcial.
+- **Camadas Android (T16, T18, T21).** A tela de conta abre SQLite,
+  coordena vínculo e restaura Pomodoro. A inicialização do app também
+  coordena o vínculo. O cliente no pacote remoto de conta ganhou o
+  transporte de geração de flashcards. A revisão recomenda concentrar o
+  vínculo na camada de dados e manter a integração de geração na feature
+  de estudo, com reaproveitamento do transporte HTTP existente.
+- **Camadas backend (T17, T18, T20).** O controller de flashcards conhece
+  o provedor Gemini e o serviço leva status e cabeçalhos HTTP até a cota
+  de geração. O sync gravou cartões pelo repositório de flashcards e
+  concentrou leitura para conflito e exclusão no repositório geral de sync.
+  SQL parametrizado e publicação transacional dos eventos foram preservados.
+- **Convenções.** Há acessos implícitos a membro de companion object,
+  nomes genéricos de dependências locais e blocos com espaçamento
+  divergente. Os tipos internos pequenos localizados na revisão, como
+  `Attempt`, `StrictTextDeserializer` e `ControlledGenerator`, se
+  enquadram na exceção do projeto. O lint de release registrou o rótulo
+  redundante na Activity.
+
+`git status --short`, listagem de arquivos novos, inspeção do diff e
+`git diff --check` foram usados na revisão. Não houve alteração funcional
+nem nova execução de build ou testes. A próxima correção recomendada é
+validar a perda da resposta de exclusão em ambiente isolado e tratar a
+recuperação com autorização própria.
+
+### Correções da revisão pós-T24
+
+O titular autorizou corrigir os achados da revisão. Foram mantidos os IDs
+T16, T17, T18, T20, T21 e T24 para rastrear as áreas envolvidas.
+
+- **T16.** O Android registra um UUID de confirmação antes de pedir a
+  exclusão. A migração V6 permite ao backend gravar somente o hash do
+  UUID na mesma transação que apaga a conta. Ao voltar ao app ou tentar
+  novamente, o cliente consulta a confirmação e retoma a limpeza local
+  mesmo com as credenciais revogadas. Sem confirmação, os dados locais
+  são preservados. A consulta tem limite por origem e o recibo
+  no banco não contém identificadores da conta.
+- **T16, T18 e T21.** `AccountDataLink` concentra o vínculo do SQLite e
+  do Pomodoro. A tela de conta delega a conclusão da autenticação e a
+  inicialização reaproveita o vínculo. `FlashcardApiClient` fica na
+  feature de estudo e usa o mesmo transporte HTTP do cliente de conta.
+- **T17, T18 e T20.** O controller delega geração ao serviço de
+  flashcards. A API traduz falhas e espera de cota em status e cabeçalhos
+  HTTP. As leituras para conflito e as exclusões de cartões também usam
+  `FlashcardRepository`, com versões e eventos mantidos pela sincronização.
+- **T24.** Foram ajustados nomes de dependências, qualificações de
+  membros e espaçamento nos pontos revisados. A Activity passou a
+  herdar o rótulo da aplicação.
+
+No backend, `./scripts/test-postgres-summary.sh '*Test,AccountDeletionPostgresIT,MigrationPostgresIT,FlashcardPostgresIT'`
+executou 67 testes aprovados, incluindo migrações, exclusão e sync de
+cartões com PostgreSQL 18.6 real. `mvn -B -o -DskipTests package` gerou
+o JAR após essa execução.
+
+No Android, o Gradle com JDK 25.0.2 executou `:app:testDebugUnitTest`
+(11 aprovados), `:app:assembleDebug`, `:app:assembleDebugAndroidTest`,
+`:app:assembleRelease`, `:app:lintDebug` e `:app:lintRelease` com
+`--offline --no-configuration-cache -PstudyAppPersonalInstall=true`.
+Os dois relatórios de lint tiveram zero erros, com 96 avisos em debug e
+95 em release. O aviso de rótulo redundante foi removido.
+
+Em emulador API 37 descartável sem rede, `adb shell am instrument -w -r -e class`
+executou seis testes aprovados. O registro manual passou com revisão D+1
+e reabertura. Os três casos do worker de trial passaram. A criação e a
+edição de cartão offline sobreviveram à reabertura. O teste de exclusão
+derrubou a conexão antes da resposta, simulou a confirmação indisponível
+e verificou que uma nova instância do fluxo recupera o mesmo recibo,
+remove a sessão e limpa o estudo e a fila só após receber HTTP 204.
+`git diff --check` passou.
+
+As correções foram validadas localmente, com custo de R$ 0. A ativação
+em nuvem requer publicar o backend com V6 e distribuir um APK atualizado.
+O deploy e o APK assinado do ensaio anterior da T24 continuam sendo a
+versão usada naquele aceite.

@@ -25,6 +25,9 @@ Execute os comandos acima dentro de `backend/`. O backend lê `DATABASE_URL`,
 local iniciado pelo Compose. O Flyway migra um banco vazio durante a inicialização. Os testes
 executados por `mvn test` usam H2 em memória.
 
+Para preparar ou validar o serviço remoto de teste, siga o
+[roteiro de publicação, saúde e restauração da T23](../docs/operations/T23.md).
+
 ### Regressão do resumo mensal no PostgreSQL (T05)
 
 Com JDK 25, Maven, Bash, OpenSSL e os binários de servidor PostgreSQL 17
@@ -110,6 +113,11 @@ execute em `backend/` com os pré-requisitos da T05.
 | `GET` | `/api/reviews?dueOnOrBefore=AAAA-MM-DD` | Lista revisões, opcionalmente vencidas até a data |
 | `PUT` | `/api/reviews/{reviewId}` | Reagenda revisão para hoje ou depois |
 | `POST` | `/api/reviews/{reviewId}/complete` | Conclui revisão Pomodoro e registra estudo |
+| `POST` | `/api/flashcards` | Cria um cartão e retorna HTTP 201 com `Location` |
+| `GET` | `/api/flashcards?subject=Java` | Lista os cartões da conta, com filtro opcional de assunto |
+| `GET` | `/api/flashcards/{id}` | Consulta um cartão pelo UUID |
+| `PUT` | `/api/flashcards/{id}` | Substitui assunto, pergunta e resposta do cartão |
+| `DELETE` | `/api/flashcards/{id}` | Exclui o cartão e retorna HTTP 204 |
 | `POST` | `/api/flashcards/generate` | Gera cartões com base nos resumos fornecidos |
 | `POST` | `/api/reviews/{reviewId}/flashcards/complete` | Atualiza revisão com dificuldade `AGAIN`, `HARD` ou `EASY` |
 | `POST` | `/api/auth/register` | Cria conta pendente e envia código de verificação |
@@ -123,8 +131,8 @@ execute em `backend/` com os pré-requisitos da T05.
 | `POST` | `/api/sync` | Envia alterações pendentes e recebe alterações desde o cursor |
 
 `POST /api/flashcards/generate` recebe `{"subject":"Java","studySummaries":["Resumo"]}`.
-O gerador atual é determinístico/de demonstração e deve ser substituído por integração
-com um serviço de geração antes de ser usado como IA.
+Uma lista vazia permite gerar pelo assunto. A resposta é uma lista de sugestões
+com `question` e `answer`. Veja a configuração e os limites da T20 abaixo.
 
 Os vencimentos são 1, 7, 21 e 60 dias. Para flashcards, `AGAIN` reinicia em 1 dia,
 `HARD` mantém o intervalo e `EASY` avança de etapa; a conclusão não cria registro de
@@ -152,19 +160,92 @@ credenciais fortes e um serviço PostgreSQL gerenciado em produção.
 Verificação de e-mail e recuperação usam códigos numéricos de seis dígitos,
 armazenados como hashes BCrypt, válidos por 15 minutos e limitados a cinco
 tentativas. Há um intervalo mínimo de 60 segundos entre emissões do mesmo tipo
-de código por conta. Configure entrega SMTP com `SMTP_HOST`, `SMTP_PORT`,
+de código por conta. Cadastro e solicitações de código retornam uma mensagem
+condicional. Se o envio falhar, o backend reverte a emissão. Os avisos do
+backend omitem endereço, código e credenciais.
+
+### E-mail pessoal com Resend Free (T22)
+
+Em 2026-12-02, a documentação do Resend listava um plano Free permanente,
+sem exigir dados de cobrança, com 100 e-mails transacionais por dia UTC e
+3.000 por mês, contando mensagens enviadas e recebidas. O limite inicial da
+API é de 10 requisições por segundo compartilhadas pela equipe. O titular
+deve ter mais de 18 anos e os destinatários devem consentir com o envio.
+Antes de ativar, confirme o plano Free da equipe, as cotas disponíveis e a
+ausência de forma de pagamento e de cobrança por excedentes.
+[Preços](https://resend.com/pricing) ·
+[Cotas e limites](https://resend.com/docs/knowledge-base/account-quotas-and-limits) ·
+[Termos do Resend](https://resend.com/legal/terms-of-service)
+
+O `AccountEmailSender` usa `POST https://api.resend.com/emails` com o
+remetente `Study App <onboarding@resend.dev>`. Esse domínio de teste só
+entrega ao endereço associado à conta Resend. O teste pessoal dispensa
+domínio próprio. Para outros destinatários, a Resend exige verificação de
+um domínio próprio e mudança de remetente. O Render Free bloqueia a saída
+nas portas SMTP 25, 465 e 587. A API de envio usa HTTPS na porta 443.
+[API de envio](https://resend.com/docs/api-reference/emails/send-email) ·
+[Restrição do domínio de teste](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain) ·
+[Portas de saída do Render](https://render.com/articles/can-i-send-email-over-smtp-from-render)
+
+| Variável do backend | Configuração |
+| --- | --- |
+| `RESEND_FREE_ENABLED` | `true` seleciona exclusivamente o Resend. O padrão `false` seleciona o transporte SMTP existente. |
+| `RESEND_API_KEY` | Chave da equipe de teste com permissão **Sending access**. Injete pelo ambiente do processo do backend. |
+| `RESEND_TEST_RECIPIENT` | Único endereço autorizado, igual ao e-mail associado à conta Resend. |
+
+Chave ou destinatário ausente ou inválido impedem a inicialização com
+Resend habilitado. Ao selecionar SMTP, use `SMTP_HOST`, `SMTP_PORT`,
 `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` e `SMTP_FROM`.
-Cadastro e solicitações de código retornam uma mensagem condicional. Se o
-SMTP falhar, o backend reverte a emissão e registra um aviso sem incluir o
-endereço, o código ou as credenciais. Use credenciais de aplicação SMTP e
-TLS em produção.
+O envio via Resend inclui destinatário, remetente, assunto e texto com o
+código temporário. O serviço informa retenção de conteúdo e logs por 30 dias
+no Free, com armazenamento nos EUA.
+[Permissões da chave](https://resend.com/changelog/new-api-key-permissions) ·
+[Segurança e retenção](https://resend.com/security)
+
+A instância admite até dez tentativas de envio por dia UTC para o teste
+pessoal. O contador é mantido em memória. Em caso de HTTP 429 do provedor,
+o envio também é pausado. A cota diária pausa até a virada UTC e respeita
+uma espera maior indicada no `Retry-After`. A cota mensal usa 24 horas
+quando a API não informa prazo. O limite por segundo usa 60 segundos
+nesse caso. Pedidos posteriores de códigos recebem HTTP 429 com mensagem
+e `Retry-After` antes da consulta à conta. O pedido que encontrou a falha
+mantém a resposta condicional e reverte a emissão. Códigos válidos já
+emitidos podem ser consumidos normalmente. O envio tem prazo total de
+cinco segundos. Cada operação usa uma chave de idempotência e executa um
+único pedido, sem fallback para SMTP ou opção paga. Um ID do provedor
+confirma a aceitação do pedido e a entrega é confirmada na caixa postal.
+[Erros de envio do Resend](https://resend.com/docs/api-reference/errors)
+
+#### Verificação da T22
+
+Em `backend/`, execute `mvn -o verify` para a suíte local e o build. Com os
+pré-requisitos da T05, execute também a regressão com PostgreSQL descartável.
+
+```bash
+./scripts/test-postgres-summary.sh ResendAccountEmailSenderTest,AuthenticationRateLimitTest
+```
+
+Para o ensaio real, use uma instância local acessível somente por loopback,
+uma base de teste limpa e a chave e o destinatário autorizados pelo titular.
+Injete as três variáveis no ambiente do backend. A partir da API local ou
+da tela de conta apontada para esse backend, execute estas etapas.
+
+1. Cadastre o e-mail com uma senha exclusiva do teste. Confirme a chegada do
+   primeiro código na caixa postal e a rejeição do login antes da verificação.
+2. Após pelo menos 60 segundos, solicite o reenvio. Confirme a chegada da
+   segunda mensagem e use esse código para verificar a conta.
+3. Solicite a recuperação de senha. Confirme a chegada da terceira mensagem,
+   redefina a senha com o código recebido e verifique o login com a nova senha.
+
+Registre somente os estados de entrega e das respostas da API. Descarte a
+base de teste depois do ensaio.
 
 ### Exclusão de conta (T15)
 
 `DELETE /api/account` exige o JWT de acesso e um corpo JSON com o campo
 `password` contendo a senha atual. O servidor obtém o proprietário do JWT,
 confere a senha com BCrypt e bloqueia a linha da conta até o fim da transação.
-O HTTP 204 confirma a exclusão da conta, dos estudos, agendamentos, revisões,
+O HTTP 204 confirma a exclusão da conta, dos estudos, agendamentos, revisões, flashcards,
 histórico e metadados de sincronização, códigos de ação e refresh tokens de
 todas as sessões. Uma falha no banco reverte a operação inteira.
 
@@ -176,11 +257,122 @@ Os contadores temporários de tentativas por e-mail e IP seguem a janela da
 T12, inclusive para endereços sem cadastro. A limpeza do SQLite no aparelho
 pertence à T16.
 
+O Android pode enviar `receiptId`, um UUID aleatório, ao solicitar a
+exclusão. A migração V6 permite gravar o hash desse valor na mesma transação
+que exclui a conta. Se a resposta se perder, `POST /api/account/deletion-status`
+aceita o UUID no corpo e devolve HTTP 204 quando há confirmação ou HTTP 404
+quando ela está indisponível. A consulta é limitada por origem e o registro
+contém somente o hash, sem vínculo com conta, e-mail ou sessões. O recibo
+continua consultável após a revogação das credenciais. A limpeza local só
+começa após confirmação. Clientes que omitem `receiptId` continuam
+recebendo HTTP 204 no fluxo original.
+
 Para reproduzir a regressão com contas sintéticas e PostgreSQL temporário, execute em `backend/`.
 
 ```bash
 ./scripts/test-postgres-summary.sh AccountDeletionPostgresIT
 ```
+
+### Flashcards persistentes (T17)
+
+As rotas exigem JWT de acesso. A conta autenticada define o proprietário.
+O servidor gera o UUID na criação. Consultas, edições e exclusões de um UUID
+ausente ou de outra conta retornam HTTP 404.
+
+`POST` e `PUT` recebem, por exemplo,
+`{"subject":"Java","question":"O que é um record?","answer":"Um tipo de dado imutável em seus componentes."}`
+e retornam o cartão com os mesmos campos e o UUID em `id`. Os três campos
+são obrigatórios e aceitam até 120, 500 e 2.000 unidades UTF-16,
+respectivamente. O servidor remove espaços externos e rejeita texto em
+branco ou com caractere nulo. O filtro `subject` ignora espaços externos
+e diferenças entre maiúsculas e minúsculas, preservando os acentos.
+
+A migração V4 cria a tabela e o vínculo obrigatório à conta. Excluir a conta
+remove seus cartões na mesma transação. A geração retorna sugestões para revisão.
+Para persistir um cartão, use o `POST` do CRUD.
+
+Para verificar o CRUD com duas contas sintéticas e reinício do servidor HTTP
+sobre o mesmo PostgreSQL descartável, execute em `backend/`:
+
+```bash
+./scripts/test-postgres-summary.sh 'FlashcardPostgresIT,MigrationPostgresIT,AccountDeletionPostgresIT'
+```
+
+### Sincronização de cartões (T18)
+
+O Android envia `FLASHCARD` para `POST /api/sync` com um UUID estável em
+`entityId`. O payload de `UPSERT` contém assunto (`subject`), pergunta
+(`question`) e resposta (`answer`). `DELETE` usa o mesmo ID e omite o
+payload. Ambos seguem o cursor, a versão base e o reenvio idempotente da conta.
+O CRUD REST publica alterações no mesmo histórico dentro da transação de escrita.
+A V5 publica os cartões existentes da V4 com versão 1 para os clientes que já
+possuíam um cursor. Uma edição de cartão excluído retorna conflito com a
+operação `DELETE`, inclusive se tentar reutilizar a versão da exclusão.
+
+### Geração com Gemini Free (T20)
+
+A rota autenticada usa o modelo estável `gemini-3.1-flash-lite` por HTTPS.
+Encaminha o assunto e os resumos presentes no pedido, junto com as instruções
+de `src/main/resources/prompts/flashcards-v1.txt`. A conta do JWT serve para
+o controle local de frequência. Nenhum histórico é consultado e as sugestões
+só são persistidas se o cliente usar o CRUD.
+
+**Elegibilidade e dados.** Consulta em 2026-12-01. O Brasil está na lista de
+regiões atendidas. Os termos exigem idade mínima de 18 anos e finalidade de
+desenvolvimento profissional ou empresarial. Eles também restringem aplicativos
+dirigidos a menores ou que provavelmente sejam acessados por menores. No EEE,
+Suíça e Reino Unido, a distribuição a usuários exige serviços pagos. O teste
+pessoal do proprietário requer confirmação de que seu uso e projeto se enquadram
+nessas condições. Alguns projetos Free exigem verificação. [Regiões](https://ai.google.dev/gemini-api/docs/available-regions) · [Termos](https://ai.google.dev/gemini-api/terms) · [Verificação](https://ai.google.dev/gemini-api/docs/verification)
+
+No serviço gratuito no Brasil, o Google pode usar entradas e saídas para melhorar
+produtos, inclusive com revisão humana. Use material sintético no ensaio e
+mantenha informações pessoais, sensíveis e confidenciais fora do pedido.
+[Tratamento de dados](https://ai.google.dev/gemini-api/terms#data-use-unpaid)
+
+**Custo e acesso.** A tabela do modelo inclui entrada e saída gratuitas no Free.
+Os limites de requisições por minuto e por dia e de tokens de entrada por minuto
+dependem do projeto e do modelo. São compartilhados entre as chaves do projeto.
+A cota diária do Google reinicia à meia-noite do horário do Pacífico. Consulte
+os valores ativos no AI Studio da conta de teste. [Preços do modelo](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.1-flash-lite) · [Cotas](https://ai.google.dev/gemini-api/docs/rate-limits) · [Limites ativos](https://aistudio.google.com/rate-limit)
+
+O gerador inicia desativado. Para o ensaio autorizado, confirme no AI Studio
+que o projeto de teste está no nível **Free**, com cota disponível, sem conta
+de faturamento vinculada, recarga ou pré-pagamento. O nome do modelo e a chave
+não comprovam o nível do projeto. Forneça `GEMINI_API_KEY` como segredo do
+processo do backend e defina `GEMINI_FREE_ENABLED=true` apenas após essa
+confirmação. O código usa um único modelo, sem ferramentas externas, troca de
+chave ou fallback. [Faturamento](https://ai.google.dev/gemini-api/docs/billing) · [Chaves de API](https://ai.google.dev/gemini-api/docs/api-key)
+
+**Contrato e limites locais.** O assunto aceita até 120 unidades UTF-16 e a
+lista, até 100 resumos de 2.000 unidades cada, totalizando até 8.000 nos resumos.
+A resposta deve conter de um a três cartões com perguntas distintas. O backend
+exige JSON no esquema solicitado, valida os campos pelos mesmos critérios do
+CRUD e rejeita a resposta inteira se estiver inválida, truncada ou bloqueada.
+A requisição limita a saída a 2.048 tokens e aceita até 64 KiB de resposta.
+
+| Situação | Resposta da API |
+| --- | --- |
+| Entrada inválida ou falta de autenticação | 400 ou 401, respectivamente |
+| Geração desativada ou chave ausente | 503 |
+| Repetição em menos de 60 segundos pela mesma conta ou 10 tentativas por instância nas últimas 24 horas | 429 com `Retry-After` |
+| Cota esgotada no Gemini | 429 com mensagem e `Retry-After`. O bloqueio vale para toda a instância pelo prazo do provedor ou por 60 segundos se ele não indicar um prazo válido. |
+| Prazo de 20 segundos excedido, inclusive durante a leitura do corpo | 504 |
+| Falha de comunicação, outro erro do provedor ou resposta inválida | 502 |
+
+Cada tentativa admitida consome o limite local, inclusive em caso de timeout.
+Uma nova tentativa depende de outro pedido explícito. Os contadores locais
+ficam em memória e reiniciam com o processo, como na T12. O Google continua
+aplicando as cotas do projeto entre reinícios e instâncias.
+
+**Validação.** Em `backend/`, `mvn verify` executa a suíte local com HTTP em
+loopback, chave sintética e dados de teste. Para uma única geração real, depois
+de obter acesso autorizado e configurar o ambiente acima, execute
+`mvn -Dt20.live=true -Dtest=GeminiFreeLiveIT test`. Esse teste exercita a rota
+com JWT de uma conta sintética em H2 isolado. Envia um fato fictício sobre as
+luas de Lumera, verifica a referência ao fato na resposta e confere que a
+coleção continua vazia. Registre no progresso data, modelo, versão do prompt e
+resultado do Surefire. Preserve a chave e o JWT fora de logs e documentos.
 
 ### Limites de autenticação (T12)
 

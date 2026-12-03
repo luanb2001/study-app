@@ -156,7 +156,27 @@ O intervalo de 60 dias se repete indefinidamente. Ao concluir uma revisão, o ap
 
 Uma revisão está pendente quando sua data é hoje ou anterior. Datas anteriores a hoje são exibidas como atrasadas; revisões vencendo hoje são exibidas como revisão do dia. O plano da tela **Início** ordena as revisões pela data de vencimento.
 
-Ao abrir uma revisão pelo **Início**, o usuário pode revisar o assunto com Pomodoro (25/5 minutos, quatro sessões) ou experimentar a demonstração de flashcards. A demonstração usa um assunto de exemplo e gera cartões pelo contrato assíncrono `FlashcardGenerator`. A interface trata carregamento, falha e nova tentativa.
+Em **Assuntos → Flashcards**, é possível criar, consultar, editar e apagar
+cartões manualmente, inclusive offline. O SQLite mantém o cartão e a alteração
+pendente na mesma transação. No vínculo do trial, a conta recebe os cartões
+atuais. Ao sincronizar dois dispositivos, edições concorrentes permitem escolher
+uma versão. Quando o servidor já excluiu o cartão, a resolução aplica a exclusão.
+
+Com uma conta autenticada, **Gerar flashcards** aceita um assunto de até
+120 caracteres e um texto opcional de até 2.000 caracteres. O app envia
+somente o assunto e o texto informado à API HTTPS. A tela informa que o
+backend usa o Gemini Free e que o conteúdo pode ser usado pelo Google para
+melhorar seus produtos. Falhas de conexão permitem nova tentativa. Ao
+receber HTTP 429, a tela aguarda o prazo de `Retry-After` para habilitá-la.
+**Gerar cartões de exemplo** continua disponível offline.
+
+Os cartões gerados começam selecionados no editor. É possível editar a
+pergunta e a resposta, desmarcar ou remover cada cartão. **Salvar
+selecionados** adiciona os cartões escolhidos e suas alterações pendentes
+em uma única transação SQLite. Cancelar descarta o rascunho e preserva a
+coleção.
+
+Ao abrir uma revisão pelo **Início**, o usuário pode revisar o assunto com Pomodoro (25/5 minutos, quatro sessões) ou experimentar a demonstração de flashcards. A demonstração usa um assunto de exemplo e gera cartões pelo contrato assíncrono `FlashcardGenerator`. As duas telas de geração distinguem carregamento, lista vazia e falha e permitem nova tentativa após um resultado vazio ou falha.
 
 Cada cartão mostra primeiro a pergunta; depois de revelar a resposta, o usuário avalia com **Errei**, **Difícil** ou **Fácil**. As avaliações da demonstração servem apenas para avançar nos cartões. O calendário e o histórico da conta permanecem iguais após a demonstração.
 
@@ -258,6 +278,15 @@ conta**, o app indica o andamento e confere se a sessão ainda é a mesma. Uma
 falha permite repetir a saída. A saída confirmada volta ao trial se estiver
 vigente ou à tela de autenticação se o prazo tiver vencido.
 
+Em **Perfil → Configurações → Excluir conta**, a confirmação informa a perda
+dos dados pendentes e exige a senha atual. O Android tenta renovar um token
+de acesso vencido. Se a renovação for recusada, é necessário entrar novamente.
+A exclusão exige conexão e só começa a limpeza local após o servidor retornar
+HTTP 204. A limpeza encerra a sessão da conta, cancela sua sincronização e
+remove estudos, agendamentos, revisões, fila, metadados e Pomodoro do aparelho.
+Se ela falhar, pode ser retomada ao abrir o app ou pela opção **Tentar
+novamente**. A confirmação de sucesso aparece quando a limpeza termina.
+
 A sessão da conta, incluindo o refresh token, é cifrada com AES-GCM usando uma
 chave do Android Keystore e excluída das regras de backup/transferência. O
 access token expira em 15 minutos e o app renova a sessão em segundo plano com
@@ -283,9 +312,12 @@ Ao atingir o limite de autenticação, o app pede que o usuário aguarde antes
 de tentar de novo. Se o limite atingir uma renovação em segundo plano, o
 WorkManager tenta outra vez e preserva a sessão local e a fila de estudos.
 
-O endereço da API em debug é `http://10.0.2.2:8080` (emulador Android). Para
-release, configure a propriedade Gradle `studyAppApiBaseUrl` com a URL HTTPS do
-backend. O manifesto permite HTTP sem TLS apenas no build debug. A identidade e
+O endereço da API em debug é `http://10.0.2.2:8080` (emulador Android).
+O release usa a API de teste publicada em `https://study-app-api-t23.onrender.com`.
+A propriedade Gradle `studyAppApiBaseUrl` permite configurar outra URL HTTPS.
+O [roteiro da T24](../docs/operations/T24.md) descreve a assinatura e a
+instalação da edição pessoal **Study App (teste)**. O manifesto permite HTTP
+sem TLS apenas no build debug. A identidade e
 o início do período ficam em preferências excluídas de backup, assim como o
 banco local para evitar levar dados vinculados a outro aparelho. Limpar dados
 ou reinstalar pode reiniciar o período; o prazo local não é uma prova

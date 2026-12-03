@@ -101,6 +101,7 @@ private data class SubjectListItem(
 fun SubjectsScreen(
     studyRepository: StudyRepository,
     modifier: Modifier = Modifier,
+    onOpenFlashcards: () -> Unit,
     onOpenSubject: (String) -> Unit,
     onStartStudy: () -> Unit,
     onRegisterStudy: () -> Unit,
@@ -202,6 +203,12 @@ fun SubjectsScreen(
                         tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
+            }
+        }
+
+        item {
+            OutlinedButton(onClick = onOpenFlashcards) {
+                Text(stringResource(R.string.flashcards_title))
             }
         }
 

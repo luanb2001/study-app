@@ -41,6 +41,7 @@ fun RejectedSyncChangeDialog(
     val entityFields = when (change.entityType) {
         StudyDatabase.STUDY -> listOf(Field.SUBJECT, Field.DATE, Field.DESCRIPTION, Field.DURATION, Field.SESSIONS)
         StudyDatabase.SCHEDULED_STUDY -> listOf(Field.SUBJECT, Field.DATE, Field.SESSIONS, Field.STUDY_MINUTES, Field.BREAK)
+        StudyDatabase.FLASHCARD -> listOf(Field.SUBJECT, Field.QUESTION, Field.ANSWER)
         StudyDatabase.REVIEW -> listOf(Field.SUBJECT, Field.DUE_DATE, Field.INTERVAL)
         else -> emptyList()
     }
@@ -104,6 +105,7 @@ fun RejectedSyncChangeDialog(
                 val type = when (change.entityType) {
                     StudyDatabase.STUDY -> R.string.sync_item_study
                     StudyDatabase.SCHEDULED_STUDY -> R.string.sync_item_schedule
+                    StudyDatabase.FLASHCARD -> R.string.sync_item_flashcard
                     StudyDatabase.REVIEW -> R.string.sync_item_review
                     else -> R.string.sync_rejected_title
                 }
@@ -143,6 +145,8 @@ fun RejectedSyncChangeDialog(
 
 private enum class Field(val key: String, val label: Int, val range: IntRange? = null) {
     SUBJECT("subject", R.string.sync_field_subject),
+    QUESTION("question", R.string.flashcard_question_label),
+    ANSWER("answer", R.string.flashcard_answer_label),
     DESCRIPTION("description", R.string.sync_field_summary),
     DATE("date", R.string.sync_field_date),
     DUE_DATE("dueDate", R.string.sync_field_due_date),
@@ -155,7 +159,12 @@ private enum class Field(val key: String, val label: Int, val range: IntRange? =
     fun error(input: String, entityType: String): FieldError? {
         val value = input.trim()
         return when (this) {
-            SUBJECT -> FieldError.SUBJECT.takeUnless { isValidStudySubject(value) }
+            SUBJECT -> FieldError.SUBJECT.takeUnless {
+                isValidStudySubject(value) && (entityType != StudyDatabase.FLASHCARD || '\u0000' !in value)
+            }
+            QUESTION, ANSWER -> FieldError.CARD_TEXT.takeIf {
+                value.isBlank() || '\u0000' in value || value.length > (if (this == QUESTION) 500 else 2000)
+            }
             DESCRIPTION -> FieldError.DESCRIPTION.takeIf { !isValidStudyDescription(value) }
             DATE, DUE_DATE -> {
                 val date = runCatching { LocalDate.parse(value) }.getOrNull()
@@ -171,10 +180,11 @@ private enum class Field(val key: String, val label: Int, val range: IntRange? =
 }
 
 private enum class FieldError {
-    SUBJECT, DESCRIPTION, DATE, FUTURE, NUMBER;
+    SUBJECT, DESCRIPTION, DATE, FUTURE, NUMBER, CARD_TEXT;
 
     @Composable
     fun message(field: Field): String = when (this) {
+        CARD_TEXT -> stringResource(R.string.flashcard_text_limit, if (field == Field.QUESTION) 500 else 2000)
         SUBJECT -> stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)
         DESCRIPTION -> stringResource(R.string.study_description_limit, MAX_DESCRIPTION_LENGTH)
         DATE -> stringResource(R.string.sync_date_format)

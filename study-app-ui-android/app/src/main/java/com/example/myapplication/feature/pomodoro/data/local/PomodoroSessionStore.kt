@@ -83,7 +83,9 @@ object PomodoroSessionStore {
         this.save(context, state, this.ownerId(context))
 
     fun save(context: Context, state: PomodoroSessionState, ownerId: String) {
-        this.editSession(context, state, ownerId).apply()
+        AccountSessionStore(context).ifAccountAvailable(ownerId) {
+            this.editSession(context, state, ownerId).apply()
+        }
     }
 
     suspend fun complete(
@@ -103,11 +105,12 @@ object PomodoroSessionStore {
             }
 
             val pending = current.copy(studyEntryId = current.studyEntryId.ifEmpty { UUID.randomUUID().toString() })
+            val saved = AccountSessionStore(context).ifAccountAvailable(ownerId) {
+                this@PomodoroSessionStore.editSession(context, pending, ownerId).commit()
+            }
 
             // Persist the identity even for timers restored from versions without a study ID.
-            if (!this@PomodoroSessionStore.editSession(context, pending, ownerId).commit() ||
-                !record(pending)
-            ) {
+            if (saved != true || !record(pending)) {
                 return@withLock false
             }
 
@@ -148,9 +151,19 @@ object PomodoroSessionStore {
 
     fun clear(context: Context, ownerId: String) {
         this.migrateLegacySession(context)
+        this.removeSession(context, ownerId).apply()
+    }
+
+    internal fun deleteAccountSession(context: Context, accountId: String) {
+        check(this.removeSession(context, accountId).commit())
+    }
+
+    private fun removeSession(context: Context, ownerId: String): SharedPreferences.Editor {
         val editor = this.preferences(context).edit()
+
         this.SESSION_KEYS.forEach { editor.remove(this.scopedKey(ownerId, it)) }
-        editor.apply()
+
+        return editor
     }
 
     fun claimDeviceSession(context: Context, installationId: String, accountId: String) {

@@ -52,6 +52,10 @@ abstract class OfflineStudyUiTest {
         this.awaitNode(label, scroll) { true }
     }
 
+    protected fun assertDisabled(label: String) {
+        this.awaitNode(label, scroll = false) { !it.isEnabled }
+    }
+
     protected fun assertNotVisible(label: String) {
         assertTrue("Controle inesperado: '$label'", this.visibleNodes().none { it.matches(label) })
     }

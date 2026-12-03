@@ -37,6 +37,16 @@ public class AuthenticationRepository {
                 "SELECT EXISTS (SELECT 1 FROM app_users WHERE id = ?)", Boolean.class, userId));
     }
 
+    public void saveDeletionReceipt(String receiptHash) {
+        this.jdbcTemplate.update("INSERT INTO account_deletion_receipts (receipt_hash) VALUES (?)", receiptHash);
+    }
+
+    public boolean hasDeletionReceipt(String receiptHash) {
+        return Boolean.TRUE.equals(this.jdbcTemplate.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM account_deletion_receipts WHERE receipt_hash = ?)",
+                Boolean.class, receiptHash));
+    }
+
     public void deleteAccount(String userId) {
         // Remove the sync receipts before their events, and events before their versions.
         this.jdbcTemplate.update("DELETE FROM applied_sync_changes WHERE user_id = ?", userId);

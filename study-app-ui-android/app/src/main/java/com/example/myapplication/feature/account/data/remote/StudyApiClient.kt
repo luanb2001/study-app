@@ -1,19 +1,20 @@
 package com.example.myapplication.feature.account.data.remote
 
 import com.example.myapplication.BuildConfig
+import com.example.myapplication.core.data.remote.StudyApiException
+import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.sync.AcceptedSyncChange
 import com.example.myapplication.feature.study.data.sync.DownloadedSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncChange
-import java.io.IOException
 import java.net.HttpURLConnection
-import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
 
 class StudyApiClient(
-    private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('/')
+    baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('/')
 ) {
+    private val studyHttpClient = StudyHttpClient(baseUrl)
     fun authenticate(email: String, password: String): AccountSession =
         this.session(this.post(
             "/api/auth/login",
@@ -48,6 +49,26 @@ class StudyApiClient(
 
     fun logout(refreshToken: String) {
         this.post("/api/auth/logout", JSONObject().put("refreshToken", refreshToken))
+    }
+
+    fun deleteAccount(accessToken: String, password: String, receiptId: String? = null) {
+        this.studyHttpClient.request(
+            "DELETE", "/api/account", JSONObject().put("password", password).put("receiptId", receiptId), accessToken,
+            expectedStatus = HttpURLConnection.HTTP_NO_CONTENT
+        )
+    }
+
+    internal fun deletionConfirmed(receiptId: String): Boolean = try {
+        this.studyHttpClient.request(
+            "POST", "/api/account/deletion-status", JSONObject().put("receiptId", receiptId),
+            accessToken = null, expectedStatus = HttpURLConnection.HTTP_NO_CONTENT
+        )
+        true
+    } catch (exception: StudyApiException) {
+
+        if (exception.statusCode != HttpURLConnection.HTTP_NOT_FOUND) throw exception
+
+        false
     }
 
     private fun session(response: JSONObject) = AccountSession(
@@ -113,46 +134,9 @@ class StudyApiClient(
         )
     }
 
-    private fun post(path: String, payload: JSONObject, accessToken: String? = null): JSONObject {
+    private fun post(path: String, payload: JSONObject, accessToken: String? = null): JSONObject =
+        JSONObject(this.studyHttpClient.request("POST", path, payload, accessToken))
 
-        if (!BuildConfig.DEBUG && !this@StudyApiClient.baseUrl.startsWith("https://")) {
-            throw IOException("The production API URL must use HTTPS.")
-        }
-
-        val connection = URL("${this@StudyApiClient.baseUrl}$path").openConnection() as HttpURLConnection
-        connection.requestMethod = "POST"
-        connection.connectTimeout = CONNECT_TIMEOUT_MILLIS
-        connection.readTimeout = READ_TIMEOUT_MILLIS
-        connection.doOutput = true
-        connection.setRequestProperty("Content-Type", "application/json")
-        connection.setRequestProperty("Accept", "application/json")
-
-        if (accessToken != null) {
-            connection.setRequestProperty("Authorization", "Bearer $accessToken")
-        }
-
-        try {
-            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { writer ->
-                writer.write(payload.toString())
-            }
-            val status = connection.responseCode
-            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val body = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-
-            if (status !in 200..299) {
-                throw StudyApiException(status, body)
-            }
-
-            return JSONObject(body)
-        } finally {
-            connection.disconnect()
-        }
-    }
-
-    private companion object {
-        const val CONNECT_TIMEOUT_MILLIS = 10_000
-        const val READ_TIMEOUT_MILLIS = 20_000
-    }
 }
 
 data class SyncApiResponse(
@@ -161,8 +145,3 @@ data class SyncApiResponse(
     val accepted: List<AcceptedSyncChange>,
     val changes: List<DownloadedSyncChange>
 )
-
-class StudyApiException(
-    val statusCode: Int,
-    val responseBody: String
-) : IOException("Study API returned HTTP $statusCode.")

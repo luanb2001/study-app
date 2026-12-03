@@ -3,6 +3,7 @@ package com.example.myapplication.feature.study.data.local
 import android.content.Context
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
@@ -15,6 +16,16 @@ class LocalStudyDataStore(
             ?: DeviceIdentityStore(context).installationId(),
     private val studyDatabase: StudyDatabase = StudyDatabase(context)
 ) {
+
+    fun flashcards() = this.studyDatabase.loadFlashcards(this.accountId)
+
+    fun saveFlashcard(card: StoredFlashcard, creating: Boolean) =
+        this.studyDatabase.saveFlashcard(this.accountId, card, creating)
+
+    fun saveGeneratedFlashcards(cards: List<StoredFlashcard>) =
+        this.studyDatabase.saveGeneratedFlashcards(this.accountId, cards)
+
+    fun deleteFlashcard(id: String) = this.studyDatabase.deleteFlashcard(this.accountId, id)
 
     fun recordStudy(entry: StudyEntry, review: ReviewSchedule) =
         this.studyDatabase.recordStudyAndEnqueue(this.accountId, entry, review)
