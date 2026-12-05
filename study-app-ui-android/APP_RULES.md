@@ -316,7 +316,7 @@ O endereço da API em debug é `http://10.0.2.2:8080` (emulador Android).
 O release usa a API de teste publicada em `https://study-app-api-t23.onrender.com`.
 A propriedade Gradle `studyAppApiBaseUrl` permite configurar outra URL HTTPS.
 O [roteiro da T24](../docs/operations/T24.md) descreve a assinatura e a
-instalação da edição pessoal **Study App (teste)**. O manifesto permite HTTP
+instalação da edição pessoal **Study App**. O manifesto permite HTTP
 sem TLS apenas no build debug. A identidade e
 o início do período ficam em preferências excluídas de backup, assim como o
 banco local para evitar levar dados vinculados a outro aparelho. Limpar dados
@@ -344,7 +344,7 @@ Consulte o racional e as consequências no
 ## 13. Configuração técnica do aplicativo
 
 - `applicationId`: `com.example.myapplication`
-- Versão declarada: `1.0` (`versionCode` 1)
+- Versão declarada: `1.0.1` (`versionCode` 2)
 - Android mínimo: API 26
 - SDK alvo e de compilação: API 37
 - Interface: Jetpack Compose com Material 3

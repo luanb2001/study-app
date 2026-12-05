@@ -17,9 +17,8 @@ android {
         applicationId = "com.example.myapplication"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
-        manifestPlaceholders["appLabel"] = "@string/app_name"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,7 +43,6 @@ android {
 
             if (providers.gradleProperty("studyAppPersonalInstall").orNull == "true") {
                 applicationIdSuffix = ".personal"
-                manifestPlaceholders["appLabel"] = "Study App (teste)"
             }
 
             optimization {
