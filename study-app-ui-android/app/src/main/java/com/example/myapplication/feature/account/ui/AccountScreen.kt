@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.account.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -78,6 +79,7 @@ fun AccountScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         verticalArrangement = Arrangement.Center
@@ -118,6 +120,7 @@ fun AccountScreen(
             label = { Text(stringResource(R.string.account_email)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
+            readOnly = mode == AccountFlow.VERIFY,
             enabled = !isSubmitting
         )
 

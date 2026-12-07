@@ -730,6 +730,26 @@ private data class SyncStatus(
 fun BottomNavigation(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    var selectedRootRoute by rememberSaveable(navController) {
+        mutableStateOf(Routes.HOME)
+    }
+
+    LaunchedEffect(currentRoute) {
+        when (currentRoute) {
+            Routes.HOME, Routes.CALENDAR, Routes.SUBJECTS, Routes.PROFILE -> {
+                selectedRootRoute = currentRoute.orEmpty()
+            }
+            Routes.SUBJECT_DETAIL -> {
+                selectedRootRoute = Routes.SUBJECTS
+            }
+        }
+    }
+
+    val selectedRoute = when (currentRoute) {
+        Routes.HOME, Routes.CALENDAR, Routes.SUBJECTS, Routes.PROFILE -> currentRoute
+        Routes.SUBJECT_DETAIL -> Routes.SUBJECTS
+        else -> selectedRootRoute
+    }
 
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -737,9 +757,7 @@ fun BottomNavigation(navController: NavHostController) {
     ) {
 
         bottomNavigationDestinations.forEach { destination ->
-            val isSelected = currentRoute == destination.route ||
-                (destination.route == Routes.SUBJECTS &&
-                    currentRoute == Routes.SUBJECT_DETAIL)
+            val isSelected = selectedRoute == destination.route
             NavigationBarItem(
                 selected = isSelected,
                 colors = NavigationBarItemDefaults.colors(

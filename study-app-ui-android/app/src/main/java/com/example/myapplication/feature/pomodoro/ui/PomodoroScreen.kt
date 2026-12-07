@@ -214,6 +214,8 @@ fun PomodoroScreen(
             ) {
                 Text(
                     text = subject,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )

@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-03 (America/Sao_Paulo).
+Atualizado em 2026-12-07 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -17,6 +17,10 @@ Atualizado em 2026-12-03 (America/Sao_Paulo).
    Free. A seção da T23 registra a restauração, o redeploy e a leitura com o PC desligado.
 7. A T24 gerou o APK pessoal 1.0 (1) e o instalou no telefone e em dois
    emuladores. O aceite remoto com conta descartável foi concluído em 03/12.
+8. A T25 melhora a legibilidade da autenticação no tema escuro e mantém o
+   e-mail visível e bloqueado durante a verificação.
+9. A T26 ajusta timeout de cold start, campos com teclado aberto, cabeçalho do
+   Pomodoro e retornos/trocas de tela.
 
 ## Situação geral e evidência
 
@@ -57,7 +61,7 @@ Cold start/cotas são limitações aceitas para avaliar uma solução gratuita, 
 garantia de disponibilidade ilimitada. A alternativa manual de copiar um prompt
 para um chat gratuito e importar cartões não foi escolhida nem implementada.
 
-## Estado das 24 tarefas
+## Estado das 26 tarefas
 
 As descrições completas, prioridades, complexidades, dependências e critérios
 estão no plano. Esta tabela registra execução, não aprovação implícita.
@@ -88,6 +92,8 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 | T22 | Concluída | Três mensagens do Resend Free recebidas no endereço autorizado. Verificação e recuperação concluídas com os códigos reais. Falhas e cotas validadas localmente. |
 | T23 | Concluída | HTTPS, restauração remota, persistência após reinício e redeploy, retomada após inatividade e leitura autenticada com o PC desligado verificados a R$ 0. |
 | T24 | Concluída | APK pessoal 1.0 (1) instalado. Trial, vínculo, estudo offline, sync entre instalações, Gemini Free e exclusão validados com a API publicada. |
+| T25 | Implementada — validação pendente | Fundo da autenticação acompanha o tema e o e-mail permanece visível, somente leitura, na etapa de verificação. `git diff --check` no escopo passou; build e testes não executados. |
+| T26 | Implementada — validação pendente | A API tolera o cold start observado, os formulários consideram o teclado, o título longo é truncado e a navegação evita duplicar o Pomodoro ativo. Build e validação visual não executados. |
 
 ## E01 — preservação do trial
 
@@ -2735,3 +2741,53 @@ As correções foram validadas localmente, com custo de R$ 0. A ativação
 em nuvem requer publicar o backend com V6 e distribuir um APK atualizado.
 O deploy e o APK assinado do ensaio anterior da T24 continuam sendo a
 versão usada naquele aceite.
+
+## T25 — usabilidade da tela de conta
+
+Em 2026-12-07, o usuário autorizou corrigir a legibilidade da autenticação
+no tema escuro e manter o endereço visível durante a verificação do código.
+
+- `AccountScreen` agora pinta toda a área, incluindo a região atrás das barras
+  do sistema, com `MaterialTheme.colorScheme.background`. Os textos e campos
+  existentes já usam as cores do tema Material 3.
+- No modo de verificação, o campo de e-mail continua visível como referência,
+  mas fica somente leitura para evitar trocar o destinatário após o envio do
+  código. Nos demais modos, continua editável.
+- Arquivos: `AccountScreen.kt`, `IMPLEMENTATION_PLAN.md` e `PROGRESS.md`.
+- Revisão: `git diff --check` no escopo da tarefa passou. A checagem global
+  apontou espaços em branco em alterações preexistentes em `gradlew.bat`, fora
+  do escopo; esse arquivo foi preservado. Nenhum build ou teste foi executado.
+
+**Estado: implementada — validação pendente.** O diff passou na checagem de
+formatação; build e validação visual em aparelho/emulador continuam pendentes.
+Os outros itens da lista de melhorias precisam de escopos próprios.
+
+## T26 — estudo e navegação
+
+Em 2026-12-07, o usuário autorizou implementar os ajustes de cold start,
+teclado, responsividade do cronômetro e comportamento de retorno/troca de telas.
+
+- O timeout padrão de leitura HTTP passou de 20 para 120 segundos, cobrindo a
+  retomada de aproximadamente 84 segundos observada na T23. A geração de
+  flashcards mantém seu timeout específico de 30 segundos. A gravação de
+  estudos permanece local-first e o WorkManager já tenta novamente falhas
+  transitórias de sincronização.
+- As telas de início e agendamento aplicam `imePadding()` ao conteúdo rolável,
+  deixando a área útil acompanhar o teclado ao editar duração, intervalo e
+  quantidade de sessões.
+- O assunto do Pomodoro fica em uma linha com reticências no cabeçalho; o
+  nome completo continua usado no registro do estudo.
+- Transições entre abas principais mantêm o movimento direcional. Rotas de
+  formulários e detalhes usam fade quando não há uma direção de aba estável.
+  A aba correspondente aos fluxos aninhados fica selecionada, e abrir/retomar
+  Pomodoro retorna a uma entrada já existente quando disponível.
+- Arquivos alterados: `StudyHttpClient.kt`, `StartStudyScreen.kt`,
+  `ScheduleStudyScreen.kt`, `PomodoroScreen.kt`, `AppNavigation.kt`,
+  `StudyApp.kt`, `IMPLEMENTATION_PLAN.md` e `PROGRESS.md`.
+- Build, testes instrumentados e validação visual não foram executados.
+
+**Estado: implementada — validação pendente.** Necessário conferir compilação,
+campos com teclado aberto em aparelho/emulador e retorno entre abas com Pomodoro
+ativo. A espera de até 120 segundos continua sujeita à duração real do cold
+start do provedor; uma retomada mais longa ainda dependerá da nova tentativa
+automática do WorkManager.

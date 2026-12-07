@@ -122,28 +122,52 @@ fun AppNavigation(
                 initialState.destination.route,
                 targetState.destination.route
             )
-            slideInHorizontally(tween(250)) { direction * it } + fadeIn(tween(180))
+
+            if (direction == null) {
+                fadeIn(tween(180))
+            } else {
+                slideInHorizontally(tween(250)) { direction * it } + fadeIn(tween(180))
+            }
+
         },
         exitTransition = {
             val direction = navigationDirection(
                 initialState.destination.route,
                 targetState.destination.route
             )
-            slideOutHorizontally(tween(250)) { -direction * it } + fadeOut(tween(180))
+
+            if (direction == null) {
+                fadeOut(tween(180))
+            } else {
+                slideOutHorizontally(tween(250)) { -direction * it } + fadeOut(tween(180))
+            }
+
         },
         popEnterTransition = {
             val direction = navigationDirection(
                 initialState.destination.route,
                 targetState.destination.route
             )
-            slideInHorizontally(tween(250)) { direction * it } + fadeIn(tween(180))
+
+            if (direction == null) {
+                fadeIn(tween(180))
+            } else {
+                slideInHorizontally(tween(250)) { direction * it } + fadeIn(tween(180))
+            }
+
         },
         popExitTransition = {
             val direction = navigationDirection(
                 initialState.destination.route,
                 targetState.destination.route
             )
-            slideOutHorizontally(tween(250)) { -direction * it } + fadeOut(tween(180))
+
+            if (direction == null) {
+                fadeOut(tween(180))
+            } else {
+                slideOutHorizontally(tween(250)) { -direction * it } + fadeOut(tween(180))
+            }
+
         }
     ) {
         composable(Routes.HOME) {
@@ -173,7 +197,7 @@ fun AppNavigation(
                     )
                 },
                 onContinuePomodoro = { session ->
-                    navController.navigate(session.pomodoroRoute())
+                    navigateToPomodoro(navController, session, session.pomodoroRoute())
                 },
                 onSeeProgress = {
                     navController.navigate(Routes.PROFILE) {
@@ -488,19 +512,21 @@ fun AppNavigation(
 
 }
 
-private fun navigationDirection(initialRoute: String?, targetRoute: String?): Int {
-    val initialPosition = routePosition(initialRoute)
-    val targetPosition = routePosition(targetRoute)
-    return if (targetPosition >= initialPosition) 1 else -1
+private fun navigationDirection(initialRoute: String?, targetRoute: String?): Int? {
+    val initialPosition = routePosition(initialRoute) ?: return null
+    val targetPosition = routePosition(targetRoute) ?: return null
+
+    if (initialPosition == targetPosition) return null
+
+    return if (targetPosition > initialPosition) 1 else -1
 }
 
-private fun routePosition(route: String?): Int = when {
-    route == Routes.HOME -> 0
-    route == Routes.CALENDAR -> 1
-    route == Routes.SUBJECTS ||
-        route?.startsWith(Routes.SUBJECT_DETAIL_PREFIX) == true -> 2
-    route == Routes.PROFILE -> 3
-    else -> 0
+private fun routePosition(route: String?): Int? = when (route) {
+    Routes.HOME -> 0
+    Routes.CALENDAR -> 1
+    Routes.SUBJECTS, Routes.SUBJECT_DETAIL -> 2
+    Routes.PROFILE -> 3
+    else -> null
 }
 
 private fun PomodoroSessionState.pomodoroRoute(): String =
@@ -538,5 +564,16 @@ private fun navigateToPomodoro(
     currentSession: PomodoroSessionState?,
     requestedRoute: String
 ) {
-    navController.navigate(currentSession?.pomodoroRoute() ?: requestedRoute)
+    val existingPomodoro = runCatching {
+        navController.getBackStackEntry(Routes.POMODORO)
+    }.getOrNull()
+
+    if (existingPomodoro != null) {
+        navController.popBackStack(existingPomodoro.destination.id, inclusive = false)
+    } else {
+        navController.navigate(currentSession?.pomodoroRoute() ?: requestedRoute) {
+            launchSingleTop = true
+        }
+    }
+
 }

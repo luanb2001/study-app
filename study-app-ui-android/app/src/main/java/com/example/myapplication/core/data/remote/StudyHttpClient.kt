@@ -57,7 +57,7 @@ internal class StudyHttpClient(private val baseUrl: String = BuildConfig.API_BAS
 
     private companion object {
         const val CONNECT_TIMEOUT_MILLIS = 10_000
-        const val READ_TIMEOUT_MILLIS = 20_000
+        const val READ_TIMEOUT_MILLIS = 120_000
     }
 }
 

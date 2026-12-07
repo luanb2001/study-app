@@ -1,6 +1,6 @@
 # Plano de implementação — Study App
 
-Atualizado em 2026-11-15 (America/Sao_Paulo).
+Atualizado em 2026-12-07 (America/Sao_Paulo).
 
 ## Uso deste documento
 
@@ -73,6 +73,8 @@ e registrar evidências. Aprovação para próxima tarefa é separada da conclus
 | T22 | M/N | P1 | Entrega de e-mail compatível com hospedagem gratuita | Média | Escolha de provedor gratuito | Reutilizar `AccountEmailSender`; cadastro/verificação/recuperação entregues realmente ao e-mail pessoal por HTTPS, sem bypass; testar falhas e limites. |
 | T23 | M | P1 | Deploy, HTTPS, segredos, saúde e backup | Média | T09, T12, T13, T22 | Backend e PostgreSQL remotos acessíveis sem PC; reinício/redeploy preservam dados; migrações, saúde e restauração verificadas; memória/cold start tratados e sem cobrança habilitada. |
 | T24 | M | P1 | Release Android e validação ponta a ponta | Média | T23; T16, T21 para o escopo completo | API HTTPS obrigatória, APK assinado/configurado e instalado; validar conta, trial, estudo, sync, exclusão e IA reais na nuvem; testes/lint/build e roteiro reproduzível. |
+| T25 | M | P2 | Melhorias de usabilidade na tela de conta | Baixa | — | Tela de autenticação legível nos temas claro/escuro; durante a verificação, o e-mail de destino continua visível e não pode ser alterado acidentalmente. |
+| T26 | M | P1 | Melhorias no fluxo de estudo e navegação | Média | — | Primeira chamada após inatividade tolera cold start medido mantendo a gravação local e as novas tentativas; teclado não cobre os campos; assunto longo não altera o cabeçalho do cronômetro; navegação por abas, voltar e retomar Pomodoro mantêm seleção e pilha coerentes. |
 
 T05 e T22 têm dependências independentes de parte da cadeia local, mas o trabalho
 continua sendo uma tarefa aprovada por vez. T14 pode ser repartida em subtarefas
