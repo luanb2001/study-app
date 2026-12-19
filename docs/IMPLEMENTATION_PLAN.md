@@ -1,6 +1,6 @@
 # Plano de implementação — Study App
 
-Atualizado em 2026-12-07 (America/Sao_Paulo).
+Atualizado em 2026-12-16 (America/Sao_Paulo).
 
 ## Uso deste documento
 
@@ -75,6 +75,11 @@ e registrar evidências. Aprovação para próxima tarefa é separada da conclus
 | T24 | M | P1 | Release Android e validação ponta a ponta | Média | T23; T16, T21 para o escopo completo | API HTTPS obrigatória, APK assinado/configurado e instalado; validar conta, trial, estudo, sync, exclusão e IA reais na nuvem; testes/lint/build e roteiro reproduzível. |
 | T25 | M | P2 | Melhorias de usabilidade na tela de conta | Baixa | — | Tela de autenticação legível nos temas claro/escuro; durante a verificação, o e-mail de destino continua visível e não pode ser alterado acidentalmente. |
 | T26 | M | P1 | Melhorias no fluxo de estudo e navegação | Média | — | Primeira chamada após inatividade tolera cold start medido mantendo a gravação local e as novas tentativas; teclado não cobre os campos; assunto longo não altera o cabeçalho do cronômetro; navegação por abas, voltar e retomar Pomodoro mantêm seleção e pilha coerentes. |
+| T27 | M | P2 | Usar os dados do estudo nos flashcards de demonstração | Baixa | — | Fluxos de demonstração recebem o assunto selecionado e resumos locais daquele assunto; não usam mais assunto fixo; a geração permanece local e não altera a agenda de revisões. |
+| T28 | M/N | P1 | Gerar flashcards com metadados estruturados do estudo | Média | T19, T20, T21 | Com consentimento explícito, enviar assunto e registros selecionados (data, descrição, duração e sessões, sem ID) ao Gemini Free; prompt fundamenta respostas nas descrições, usa os outros campos como contexto, respeita limites/cotas e abre sugestões no editor para revisão e gravação. |
+| T29 | M | P1 | Fixar um JDK completo para o daemon Gradle | Baixa | — | O build provisiona JDK 25 completo e reproduzível pelo Gradle, incluindo `jlink`; executar testes, montagem e lint sem depender do runtime selecionado pela IDE. |
+| T30 | M/N | P2 | Integrar páginas compartilhadas do Notion à geração de flashcards | Média | T28 | Conexão interna com token somente no backend e acesso limitado à conta proprietária; busca, seleção e prévia consentida; texto de páginas compartilhadas alimenta a geração sem IDs/URLs para a IA; limites e testes cobrem a integração. |
+| T31 | M/N | P1 | OAuth do Notion com várias conexões por usuário e escolha por geração | Alta | T28, T30 | Cada conta Study App pode autorizar várias contas/workspaces Notion por OAuth; tokens são cifrados e renovados no backend; listagem, escolha, busca, prévia, geração e desconexão são isoladas por proprietário e conexão; usuário escolhe a conexão por geração; consentimento e limites preservados; testes backend/Android cobrem isolamento e ciclo OAuth. |
 
 T05 e T22 têm dependências independentes de parte da cadeia local, mas o trabalho
 continua sendo uma tarefa aprovada por vez. T14 pode ser repartida em subtarefas

@@ -3,6 +3,8 @@ package com.studyapp.backend.api;
 import com.studyapp.backend.service.AccountEmailSender.SendingLimitException;
 import com.studyapp.backend.service.AuthenticationService;
 import com.studyapp.backend.service.FlashcardGenerationException;
+import com.studyapp.backend.service.NotionConnectionException;
+import com.studyapp.backend.service.NotionReconnectRequiredException;
 import com.studyapp.backend.service.ResourceNotFoundException;
 import com.studyapp.backend.service.SyncService;
 import com.studyapp.backend.service.AuthenticationRateLimiter.RateLimitExceededException;
@@ -43,6 +45,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail handleNotFound(ResourceNotFoundException exception) {
         return this.problem(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(NotionReconnectRequiredException.class)
+    ProblemDetail handleNotionReconnectRequired(NotionReconnectRequiredException exception) {
+        return this.problem(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler(NotionConnectionException.class)
+    ProblemDetail handleNotionUnavailable(NotionConnectionException exception) {
+        return this.problem(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
     }
 
     @ExceptionHandler(RateLimitExceededException.class)

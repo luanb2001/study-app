@@ -10,7 +10,7 @@ internal class StudyHttpClient(private val baseUrl: String = BuildConfig.API_BAS
     fun request(
         method: String,
         path: String,
-        payload: JSONObject,
+        payload: JSONObject?,
         accessToken: String?,
         expectedStatus: Int? = null,
         readTimeoutMillis: Int = READ_TIMEOUT_MILLIS
@@ -24,8 +24,6 @@ internal class StudyHttpClient(private val baseUrl: String = BuildConfig.API_BAS
         connection.requestMethod = method
         connection.connectTimeout = CONNECT_TIMEOUT_MILLIS
         connection.readTimeout = readTimeoutMillis
-        connection.doOutput = true
-        connection.setRequestProperty("Content-Type", "application/json")
         connection.setRequestProperty("Accept", "application/json")
 
         if (expectedStatus != null) connection.instanceFollowRedirects = false
@@ -35,9 +33,16 @@ internal class StudyHttpClient(private val baseUrl: String = BuildConfig.API_BAS
         }
 
         try {
-            connection.outputStream.bufferedWriter(Charsets.UTF_8).use { writer ->
-                writer.write(payload.toString())
+
+            // Writing a body would turn GET into POST in HttpURLConnection.
+            if (payload != null) {
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.bufferedWriter(Charsets.UTF_8).use { writer ->
+                    writer.write(payload.toString())
+                }
             }
+
             val status = connection.responseCode
 
             if (status == expectedStatus && status == HttpURLConnection.HTTP_NO_CONTENT) return ""

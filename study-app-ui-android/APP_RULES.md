@@ -168,7 +168,32 @@ somente o assunto e o texto informado à API HTTPS. A tela informa que o
 backend usa o Gemini Free e que o conteúdo pode ser usado pelo Google para
 melhorar seus produtos. Falhas de conexão permitem nova tentativa. Ao
 receber HTTP 429, a tela aguarda o prazo de `Retry-After` para habilitá-la.
-**Gerar cartões de exemplo** continua disponível offline.
+**Gerar com estudos salvos** permite escolher um assunto e conferir os
+registros que serão enviados antes de confirmar. Cada registro inclui data,
+descrição, duração e quantidade de sessões; o ID local não é enviado. São
+incluídos até 100 estudos recentes com descrição, limitados a 8.000 caracteres
+de conteúdo. A geração usa Gemini Free e abre as sugestões no editor existente.
+**Gerar cartões de exemplo** continua disponível offline e pede um assunto com
+estudos registrados. Os exemplos usam os resumos locais desse assunto; sem
+histórico, a ação fica desabilitada.
+
+Na geração a partir de estudos, o usuário também pode usar anotações do Notion.
+Ele conecta até dez contas ou workspaces pela autorização oficial, no navegador,
+e escolhe uma conexão para cada geração. A lista mostra o workspace e o
+proprietário informado pelo Notion. Quando há uma única conexão, ela já aparece
+escolhida. A busca é pelo título e mostra só páginas liberadas na autorização.
+
+O usuário seleciona até cinco páginas e precisa conferir o texto antes de
+confirmar. Trocar de conexão limpa as páginas escolhidas; mudar a seleção exige
+nova prévia. O backend relê as páginas e envia apenas títulos e textos ao Gemini.
+Os tokens do Notion ficam cifrados no servidor e não chegam ao Android. O
+conteúdo pode ser truncado; anexos, comentários e texto de imagens não são
+importados. A tela explica que o conteúdo revisado seguirá ao Google Gemini Free.
+
+Cancelamento, prazo expirado, falha de rede e acesso encerrado pelo Notion têm
+mensagens próprias e permitem tentar ou conectar novamente. **Desconectar** pede
+confirmação e remove somente a conexão indicada; estudos, flashcards e as outras
+conexões permanecem.
 
 Os cartões gerados começam selecionados no editor. É possível editar a
 pergunta e a resposta, desmarcar ou remover cada cartão. **Salvar
@@ -176,7 +201,7 @@ selecionados** adiciona os cartões escolhidos e suas alterações pendentes
 em uma única transação SQLite. Cancelar descarta o rascunho e preserva a
 coleção.
 
-Ao abrir uma revisão pelo **Início**, o usuário pode revisar o assunto com Pomodoro (25/5 minutos, quatro sessões) ou experimentar a demonstração de flashcards. A demonstração usa um assunto de exemplo e gera cartões pelo contrato assíncrono `FlashcardGenerator`. As duas telas de geração distinguem carregamento, lista vazia e falha e permitem nova tentativa após um resultado vazio ou falha.
+Ao abrir uma revisão pelo **Início**, o usuário pode revisar o assunto com Pomodoro (25/5 minutos, quatro sessões) ou experimentar a demonstração de flashcards. A demonstração usa o assunto selecionado e os resumos locais dos estudos correspondentes pelo contrato assíncrono `FlashcardGenerator`. Ela permanece isolada e não atualiza o calendário nem o histórico. As telas de geração distinguem carregamento, lista vazia e falha e permitem nova tentativa após um resultado vazio ou falha.
 
 Cada cartão mostra primeiro a pergunta; depois de revelar a resposta, o usuário avalia com **Errei**, **Difícil** ou **Fácil**. As avaliações da demonstração servem apenas para avançar nos cartões. O calendário e o histórico da conta permanecem iguais após a demonstração.
 
@@ -343,6 +368,10 @@ Consulte o racional e as consequências no
 
 ## 13. Configuração técnica do aplicativo
 
+- O daemon Gradle usa JDK 25 Eclipse Temurin definido em
+  `gradle/gradle-daemon-jvm.properties`. No primeiro build, o Gradle pode baixar
+  essa distribuição. Não configure o Gradle para usar um runtime/JRE sem `jlink`;
+  isso causa falha ao transformar os módulos do Android SDK.
 - `applicationId`: `com.example.myapplication`
 - Versão declarada: `1.0.1` (`versionCode` 2)
 - Android mínimo: API 26

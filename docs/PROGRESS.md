@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-07 (America/Sao_Paulo).
+Atualizado em 2026-12-19 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -21,6 +21,17 @@ Atualizado em 2026-12-07 (America/Sao_Paulo).
    e-mail visível e bloqueado durante a verificação.
 9. A T26 ajusta timeout de cold start, campos com teclado aberto, cabeçalho do
    Pomodoro e retornos/trocas de tela.
+10. A T27 associa as demonstrações de flashcards ao assunto e aos resumos dos
+    estudos locais.
+11. A T28 envia metadados estruturados ao Gemini após consentimento e abre as
+    sugestões no editor de revisão.
+12. A T29 fixa o JDK completo usado pelo daemon Gradle, evitando o JRE sem
+    `jlink` selecionado automaticamente pela IDE.
+13. A T30 integra a busca e leitura consentida de páginas compartilhadas do
+    Notion à geração de flashcards.
+14. A T31 muda a integração para OAuth com várias contas Notion conectadas por
+    usuário Study App e escolha da conexão na geração. Veja o handoff em
+    [AI_HANDOFF_NOTION_MULTI_ACCOUNT.md](AI_HANDOFF_NOTION_MULTI_ACCOUNT.md).
 
 ## Situação geral e evidência
 
@@ -61,7 +72,7 @@ Cold start/cotas são limitações aceitas para avaliar uma solução gratuita, 
 garantia de disponibilidade ilimitada. A alternativa manual de copiar um prompt
 para um chat gratuito e importar cartões não foi escolhida nem implementada.
 
-## Estado das 26 tarefas
+## Estado das 31 tarefas
 
 As descrições completas, prioridades, complexidades, dependências e critérios
 estão no plano. Esta tabela registra execução, não aprovação implícita.
@@ -94,6 +105,11 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 | T24 | Concluída | APK pessoal 1.0 (1) instalado. Trial, vínculo, estudo offline, sync entre instalações, Gemini Free e exclusão validados com a API publicada. |
 | T25 | Implementada — validação pendente | Fundo da autenticação acompanha o tema e o e-mail permanece visível, somente leitura, na etapa de verificação. `git diff --check` no escopo passou; build e testes não executados. |
 | T26 | Implementada — validação pendente | A API tolera o cold start observado, os formulários consideram o teclado, o título longo é truncado e a navegação evita duplicar o Pomodoro ativo. Build e validação visual não executados. |
+| T27 | Implementada — validação pendente | A demonstração recebe o assunto de revisão ou o assunto escolhido na coleção, junto dos resumos locais; não depende mais de Kotlin fixo. Revisão estática; build e testes não executados. |
+| T28 | Implementada — validação local aprovada; publicação pendente | 52 testes backend e 11 testes unitários Android aprovados; APK debug compilado; lint com 0 erros, 106 avisos e 2 dicas. A API publicada ainda não recebeu o endpoint. |
+| T29 | Implementada — validação aprovada | Gradle fixa Eclipse Temurin JDK 25 e provisiona uma distribuição completa; testes unitários, APK debug e lint passam sem configurar `JAVA_HOME` manualmente. |
+| T30 | Implementada — validação local aprovada; modelo substituído pela T31 | A versão com conexão interna passou 57 testes backend e validação Android; não validava workspace real. O usuário escolheu OAuth individual e múltiplas conexões; as alterações atuais não foram validadas. |
+| T31 | Implementada — validação local aprovada; OAuth real pendente | Backend e Android suportam até dez conexões Notion por conta, com escolha por geração. Testes usam um Notion falso. Faltam criar a integração pública, cadastrar segredos, publicar e validar com um workspace real. |
 
 ## E01 — preservação do trial
 
@@ -2791,3 +2807,195 @@ campos com teclado aberto em aparelho/emulador e retorno entre abas com Pomodoro
 ativo. A espera de até 120 segundos continua sujeita à duração real do cold
 start do provedor; uma retomada mais longa ainda dependerá da nova tentativa
 automática do WorkManager.
+
+## T27 — flashcards de demonstração com dados do estudo
+
+Em 2026-12-16, o usuário autorizou adequar os flashcards de demonstração aos
+metadados locais do estudo, eliminando o assunto fixo.
+
+- A demonstração aberta pelo plano de revisão agora recebe o assunto escolhido
+  e consulta os registros locais desse assunto para montar os resumos usados
+  pelo `FlashcardGenerator`.
+- Na coleção de flashcards, **Gerar cartões de exemplo** pede um assunto já
+  estudado. A geração usa os resumos desse assunto e mantém os cartões no fluxo
+  local de edição/salvamento. Sem histórico de estudo, a ação fica desabilitada
+  e a tela explica como habilitá-la.
+- O gerador local usa os resumos fornecidos; sem resumo, a resposta orienta a
+  revisar as anotações do assunto escolhido. A demonstração não altera a agenda
+  de revisões nem envia dados ao servidor.
+- Arquivos alterados: `AppNavigation.kt`, `StoredFlashcardsScreen.kt`,
+  `MockFlashcardGenerator.kt`, `strings.xml`, `APP_RULES.md`,
+  `IMPLEMENTATION_PLAN.md` e `PROGRESS.md`.
+- Build, testes instrumentados e validação visual não foram executados.
+
+**Estado: implementada — validação pendente.** Revisar compilação, navegação
+com assuntos contendo espaços/caracteres especiais, seleção de histórico e
+conteúdo dos cartões gerados antes de concluir.
+
+## T28 — geração com metadados estruturados de estudo
+
+Em 2026-12-16, o usuário autorizou usar os metadados salvos no estudo para
+gerar flashcards reais com o Gemini Free e revisar as sugestões antes de salvar.
+
+- A coleção de flashcards oferece **Gerar com estudos salvos** para contas
+  autenticadas. O usuário escolhe o assunto, confere os registros e confirma
+  explicitamente o envio. A tela informa que o backend e o Gemini Free recebem
+  data, descrição, duração e sessões; o ID local não é enviado.
+- A seleção inclui até 100 registros recentes com descrição e até 8.000
+  caracteres somados. Registros sem descrição ficam fora por não fornecerem
+  conteúdo para fundamentar cartões; a tela informa quando há omissões.
+- O Android envia `subject` e `studies[]` a
+  `/api/flashcards/generate-from-studies`. Cada item contém `date`,
+  `description`, `durationMinutes` e `sessionCount`. A rota valida os limites
+  antes de chamar o gerador. O modelo usa as descrições como fonte factual,
+  prioriza datas recentes e usa duração/sessões apenas como contexto de
+  abrangência e nível de detalhe. Cotas, timeout e validação da resposta
+  existentes continuam ativos.
+- Após consentir, a geração usa o backend autenticado e abre o editor existente
+  para revisar, editar, remover e selecionar sugestões antes da gravação SQLite.
+  O formulário manual e os exemplos locais continuam disponíveis.
+- Arquivos alterados: `FlashcardGenerator.kt`, `FlashcardApiClient.kt`,
+  `StoredFlashcardsScreen.kt`, `StudyMetadataFlashcardGenerationScreen.kt`,
+  `AppNavigation.kt`, `strings.xml`, `ApiModels.java`, `FlashcardController.java`,
+  `FlashcardService.java`, `GeminiFlashcardGenerator.java`,
+  `flashcards-v1.txt`, `APP_RULES.md`, `backend/README.md`,
+  `IMPLEMENTATION_PLAN.md` e `PROGRESS.md`.
+- A primeira execução de `mvn test` identificou que a normalização de uma
+  lista ausente no DTO manual aceitava uma requisição inválida. A normalização
+  foi removida e o contrato anterior voltou a rejeitar a entrada com HTTP 400.
+- `JAVA_HOME=/home/luan/.jdks/openjdk-25.0.2 mvn clean test` não pôde compilar
+  porque esse caminho apontava a um runtime sem `javac`. Com o JDK Temurin 25.0.5,
+  `mvn clean test` concluiu: 52 testes, 0 falhas, 0 erros.
+- `./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest
+  :app:assembleDebug :app:lintDebug` concluiu com JDK Temurin 25.0.5: 11 testes
+  unitários, APK debug compilado e lint com 0 erros, 106 avisos e 2 dicas. A
+  seleção temporária do fornecedor Temurin no arquivo do daemon Gradle foi
+  restaurada após o build. A lint reportou avisos existentes em outros pontos,
+  incluindo `ModifierParameter` em `AppNavigation.kt`.
+- `git diff --check` passou para os arquivos do escopo.
+
+**Estado: implementada — validação local aprovada; publicação pendente.** A API
+publicada ainda precisa receber o endpoint novo antes do uso na instalação
+release. A implantação não foi feita nesta tarefa.
+
+## T29 — fixar JDK completo para o daemon Gradle
+
+Em 2026-12-16, o usuário relatou que a falha `jlink executable ... does not
+exist` voltou ao sincronizar/compilar no Android Studio. A IDE selecionava o
+runtime da extensão Java do VS Code, que não contém `jlink`.
+
+- `gradle/gradle-daemon-jvm.properties` agora fixa versão 25 e fornecedor
+  `ADOPTIUM`. O Gradle provisiona o Eclipse Temurin JDK completo, com `jlink`,
+  em vez de depender do JDK/JRE selecionado pela IDE.
+- `APP_RULES.md` registra o requisito e a causa do erro para evitar regressões.
+- Validação sem `JAVA_HOME` manual: `./gradlew --no-daemon
+  --no-configuration-cache :app:testDebugUnitTest :app:assembleDebug :app:lintDebug`.
+  Resultado: BUILD SUCCESSFUL; as tarefas passaram e o teste unitário, APK e
+  lint já estavam atualizados pelo build completo executado anteriormente.
+- A configuração temporária usada para testar o fornecedor foi restaurada;
+  a propriedade agora está versionada no arquivo do daemon.
+
+**Estado: implementada e validada.** Android Studio deve sincronizar o projeto
+e baixar o JDK completo na primeira execução, com acesso à rede.
+
+## T30 — integração Notion para embasar flashcards
+
+Em 2026-12-17, o usuário autorizou integrar anotações do Notion à geração
+estruturada da T28.
+
+- O backend usa a conexão interna do Notion por `NOTION_API_TOKEN`, restringe
+  todas as rotas à conta definida em `NOTION_ALLOWED_EMAIL` e aceita versão de
+  API configurável em `NOTION_API_VERSION`. Nenhum segredo é colocado no APK.
+- As rotas autenticadas `POST /api/notion/pages/search` e
+  `POST /api/notion/pages/preview` permitem buscar títulos, escolher até cinco
+  páginas e revisar o conteúdo antes do consentimento. O backend relê as páginas
+  na geração e envia títulos/texto junto aos metadados T28; IDs e links ficam
+  fora do conteúdo enviado ao Gemini.
+- A leitura percorre blocos filhos e limita cada página a 500 blocos, 30
+  requisições de filhos, quatro níveis e 5.000 caracteres; o total por pedido
+  fica limitado a 12.000 caracteres. Anexos e comentários não são importados.
+- `backend/README.md` e `APP_RULES.md` documentam criação da conexão, segredo,
+  compartilhamento explícito de páginas, limites, privacidade e uso no editor.
+- Testes incluem cabeçalhos/extração recursiva, autorização do proprietário,
+  rotas autenticadas e confirmação de que IDs das páginas não seguem ao Gemini.
+- `JAVA_HOME=/home/luan/.gradle/jdks/eclipse_adoptium-25-amd64-linux.2
+  mvn clean test`: 57 testes, 0 falhas e 0 erros. A execução usa o JDK Temurin
+  provisionado pelo Gradle; o `javac` escolhido pelo ambiente padrão do Maven
+  não aceitava `--release 25`.
+- Após o ajuste do limite de caracteres das fontes Notion, a suíte focada
+  `mvn -q -Dtest=GeminiFlashcardGeneratorTest,NotionApiClientTest,NotionServiceTest
+  test` passou com 24 testes e 0 falhas/erros.
+- `./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest
+  :app:assembleDebug :app:lintDebug`: BUILD SUCCESSFUL; 11 testes unitários,
+  APK debug montado e lint com 0 erros, 107 avisos e 3 dicas.
+- `git diff --check` nos arquivos de implementação e documentação T30 passou.
+- A suíte usa servidor HTTP falso para o Notion e o Gemini; não prova acesso a
+  um workspace real nem geração com páginas reais.
+
+**Estado histórico: implementação interna validada localmente, depois substituída
+pela decisão OAuth registrada na T31.** Não configurar `NOTION_API_TOKEN` nem
+`NOTION_ALLOWED_EMAIL` para o modelo de produto atual. Consulte a T31 e o
+documento de handoff antes de continuar a integração.
+
+## T31 — OAuth do Notion com várias contas por usuário
+
+Em 2026-12-19, o usuário esclareceu que cada pessoa do Study App deve poder
+autorizar a própria conta Notion e, depois, informou que quer conectar várias
+contas/workspaces Notion e escolher qual utilizar a cada geração de flashcards.
+Essa decisão substitui o token interno único e a variável de e-mail permitido
+da T30.
+
+- Foi criado `docs/AI_HANDOFF_NOTION_MULTI_ACCOUNT.md` com o contexto funcional,
+  decisões, arquitetura recomendada, configuração externa, estado do workspace e
+  roteiro de testes para continuação em outro chat.
+- A primeira tentativa, com uma conexão por usuário, foi reescrita. A migração V7
+  ainda não tinha sido publicada e agora cria `notion_connections`, com ID próprio
+  e várias linhas por usuário, e `notion_oauth_states`.
+
+### Implementação
+
+- Backend: conexões listadas, usadas e removidas sempre por usuário autenticado e
+  ID da conexão; limite de dez por conta; `state` de uso único com dez minutos;
+  tokens cifrados; no máximo uma renovação por pedido, com bloqueio da linha;
+  revogação no Notion somente quando nenhuma outra conta usa a autorização.
+- A resposta é 404 para conexão inexistente ou alheia, 409 quando é preciso
+  reconectar e 503 quando o Notion ou a configuração está indisponível.
+- Android: `NotionSourceSection` lista, conecta pelo navegador, acompanha o
+  resultado por consulta autenticada, escolhe a conexão, busca, mostra a prévia e
+  desconecta com confirmação. Trocar a conexão limpa as páginas escolhidas.
+- `StudyHttpClient` passou a aceitar pedidos sem corpo. Gerações com páginas do
+  Notion usam 120 segundos de espera.
+- Removidos `NotionAccessDeniedException` e `NotionServiceTest`, específicos do
+  token único da T30.
+
+### Validação em 2026-12-19
+
+- `mvn -o clean test` com Temurin 25 e H2: 67 testes, 0 falhas. Inclui 12 casos em
+  `NotionOAuthIntegrationTest`: isolamento, cancelamento, expiração, repetição,
+  renovação simultânea, desconexão, limite e exclusão da conta.
+- `test-postgres-summary.sh` com PostgreSQL 18: 27 testes, 0 falhas, em
+  `NotionOAuthIntegrationTest`, `MigrationPostgresIT`, `AccountDeletionPostgresIT`
+  e `FlashcardPostgresIT`.
+- `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+  :app:lintDebug`: BUILD SUCCESSFUL; 11 testes unitários; lint com 0 erros,
+  108 avisos e 2 dicas.
+- Testes instrumentados executados em emulador temporário com Android 37, rede
+  desativada e dados limpos por classe: 70 de 71 passaram, incluindo os três de
+  `NotionConnectionsUiTest`.
+- A falha era de `GeneratedFlashcardCollectionUiTest`, que esperava **Gerar cartões
+  de exemplo** habilitado sem estudos registrados. O teste agora registra um estudo
+  e escolhe o assunto. Ele passou em nova execução isolada no emulador; as outras
+  classes, exceto `NotionConnectionsUiTest`, não foram repetidas depois disso.
+- `git diff --check` só aponta os finais de linha de `gradlew.bat`, alterado antes
+  da T31.
+
+### Pendências e limitações
+
+- Nenhum workspace real foi conectado. É preciso criar a integração pública,
+  cadastrar os segredos e publicar; veja `backend/README.md`.
+- O link OAuth vincula o Notion à conta Study App que o criou, mesmo se outra
+  pessoa o aprovar. Excluir a conta não revoga o acesso no Notion.
+- O handoff informa deploy automático após push, mas `render.yaml` define
+  `autoDeployTrigger: "off"`. Confirmar no painel antes de publicar.
+
+**Estado: implementada e validada localmente; validação com OAuth real pendente.**

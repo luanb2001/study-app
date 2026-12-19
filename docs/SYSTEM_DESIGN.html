@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study App — Funcionamento, arquitetura e hospedagem</title>
+<style>
+:root { color-scheme: light; --ink: #19293a; --muted: #47596b; --line: #d6e0e9; --tint: #f1f6fa; --link: #185585; }
+* { box-sizing: border-box; }
+html { scroll-padding-top: 1rem; }
+body { margin: 0; color: var(--ink); background: #fff; font: 1rem/1.65 system-ui, sans-serif; }
+main { max-width: 68rem; margin: auto; padding: 3.5rem 1.5rem 4rem; }
+header { border-top: 5px solid var(--link); padding-top: 1.5rem; margin-bottom: 1.75rem; }
+header p { margin: .75rem 0 0; color: var(--muted); }
+h1, h2, h3 { line-height: 1.2; }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); max-width: 24ch; margin: 0; }
+h2 { font-size: clamp(1.4rem, 3vw, 2rem); border-top: 1px solid var(--line); padding-top: 1.6rem; margin: 2.6rem 0 1rem; }
+h3 { margin: 1.7rem 0 .6rem; }
+p { max-width: 78ch; }
+a { color: var(--link); text-underline-offset: .2em; }
+a:focus-visible, .table-scroll:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.toc { border: 1px solid var(--line); background: var(--tint); padding: 1rem 1.25rem; }
+.toc ol { columns: 2; margin: .5rem 0 0; }
+.toc li { break-inside: avoid; }
+li + li { margin-top: .3rem; }
+code { font-family: ui-monospace, monospace; font-size: .87em; overflow-wrap: anywhere; }
+pre { background: var(--tint); overflow: auto; padding: 1rem; line-height: 1.5; }
+pre code { overflow-wrap: normal; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { padding: .7rem .8rem; text-align: left; vertical-align: top; border: 1px solid var(--line); }
+th { background: var(--tint); }
+blockquote { margin: 1rem 0; padding: .2rem 1.2rem; border-left: 4px solid var(--link); background: var(--tint); }
+small { color: var(--muted); }
+@media (max-width: 40rem) {
+  main { padding: 2rem 1rem 3rem; }
+  .toc ol { columns: 1; }
+  th, td { padding: .5rem; }
+}
+@media print {
+  @page { margin: 15mm; }
+  main { max-width: none; padding: 0; }
+  body { font-size: 10pt; }
+  h2, h3 { break-after: avoid; }
+  thead { display: table-header-group; }
+  tr, pre { break-inside: avoid; }
+  pre { padding: .5rem; white-space: pre-wrap; }
+  .table-scroll { overflow: visible; }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Study App — Funcionamento, arquitetura e hospedagem</h1>
+<p>Base técnica em 3 de dezembro de 2026, revisão <code>60fbe9a</code>.</p>
+</header>
+<nav class="toc" aria-label="Sumário">
+<strong>Sumário</strong>
+<ol>
+<li><a href="#secao-1">Objetivo e cenário de uso</a></li>
+<li><a href="#secao-2">Funcionalidades e dependência de rede</a></li>
+<li><a href="#secao-3">Arquitetura do sistema</a></li>
+<li><a href="#secao-4">Dados, trial e sincronização</a></li>
+<li><a href="#secao-5">Contratos HTTP e segurança</a></li>
+<li><a href="#secao-6">Integrações externas</a></li>
+<li><a href="#secao-7">Implantação ensaiada e estado da versão</a></li>
+<li><a href="#secao-8">Requisitos para outro ambiente gratuito</a></li>
+<li><a href="#secao-9">Roteiro mínimo de aceite da hospedagem</a></li>
+<li><a href="#secao-10">Pedido de avaliação para terceiros</a></li>
+<li><a href="#secao-11">Referências no repositório</a></li>
+</ol>
+</nav>
+<section aria-labelledby="secao-1"><h2 id="secao-1">1. Objetivo e cenário de uso</h2>
+<p>O Study App é um aplicativo Android em português para planejar estudos, cronometrar sessões Pomodoro, registrar o que foi estudado, revisar assuntos e criar flashcards. A primeira implantação atende <strong>uma pessoa</strong>, que instala um APK assinado no próprio aparelho. Uma mesma conta pode ser usada em várias instalações. O servidor suporta contas separadas, cada uma com seus próprios dados.</p>
+<p>O objetivo da hospedagem é colocar <strong>API Java, PostgreSQL persistente, e-mail transacional e geração real de flashcards</strong> ao alcance do APK por HTTPS, com o computador pessoal desligado. O orçamento mensal máximo é <strong>R$ 0</strong>, inclusive para IA, e-mail, armazenamento e tráfego. O cenário exclui habilitar faturamento, recarga automática, excedente pago e depender de créditos promocionais que expiram.</p>
+<p>Para esta avaliação, <strong>funcionar 100%</strong> significa cobrir todos os fluxos do produto, incluindo cadastro com e-mail real, recuperação de senha, sincronização, exclusão de conta e geração real, dentro das cotas disponíveis. Disponibilidade e tempo de resposta são critérios próprios. A proposta precisa dizer o que acontece depois de um período ocioso, qual atraso o usuário pode perceber e como a aplicação se comporta quando algum limite é atingido. O app já foi usado ponta a ponta em planos gratuitos. A latência observada na retomada da API pública pode fazer a primeira chamada do APK expirar.</p>
+</section>
+<section aria-labelledby="secao-2"><h2 id="secao-2">2. Funcionalidades e dependência de rede</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de referência"><table>
+<thead><tr><th scope="col">Área</th><th scope="col">Comportamento</th><th scope="col">Dependência de rede</th></tr></thead><tbody>
+<tr><td>Primeiro uso</td><td>Onboarding com opção de pular. Período de 30 dias sem conta, contado desde o primeiro uso.</td><td>Durante o trial, registros e fila ficam no aparelho.</td></tr>
+<tr><td>Início</td><td>Plano de estudo com sessão em andamento, revisões vencidas e agendamentos. Indicadores de sequência de dias, horas estudadas no mês e assuntos distintos.</td><td>Calculados com os dados locais.</td></tr>
+<tr><td>Registro de estudo</td><td>Registra assunto, data, número de sessões, duração e resumo opcional. O histórico agrupa dados por dia, semana ou mês. O detalhe do assunto mostra registros e permite excluí-los.</td><td>Gravação e leitura locais. Alterações são sincronizadas quando há conta e rede.</td></tr>
+<tr><td>Planejamento e calendário</td><td>Agenda estudos com data e configuração de sessões. O calendário mensal mostra estudos, agendamentos e revisões, com ações de cancelamento e reagendamento.</td><td>Operações locais, com sincronização posterior.</td></tr>
+<tr><td>Pomodoro</td><td>Configuração inicial de 25 minutos de estudo, 5 de intervalo e 4 sessões. Tem pausa, retomada, notificação contínua e janela picture-in-picture, conforme suporte do Android. Ao finalizar, registra o estudo e atualiza a revisão.</td><td>O cronômetro e a sessão ativa pertencem ao aparelho. O estudo finalizado é sincronizável.</td></tr>
+<tr><td>Revisão espaçada</td><td>Um calendário de revisão por assunto. Intervalos de 1, 7, 21 e 60 dias. O fluxo por Pomodoro avança a etapa. O registro manual inicia ou reinicia a sequência em 1 dia.</td><td>Cálculo e reagendamento locais, com sincronização posterior.</td></tr>
+<tr><td>Lembretes</td><td>O Android agenda um lembrete diário para as 7h com revisões e agendamentos que merecem atenção. A entrega depende da permissão de notificação e das políticas de energia do aparelho.</td><td>Alarme local do Android.</td></tr>
+<tr><td>Perfil</td><td>Calendário anual de atividade por número de sessões, configurações e ações de conta.</td><td>Indicadores locais. Ações de conta que consultam o servidor exigem rede.</td></tr>
+<tr><td>Coleção de flashcards</td><td>Criação, consulta, edição e exclusão de cartões. Há também geração de exemplos no aparelho e uma demonstração de revisão com <strong>Errei</strong>, <strong>Difícil</strong> e <strong>Fácil</strong> que mantém o calendário da conta intacto.</td><td>Coleção e exemplos disponíveis offline. A coleção é sincronizável.</td></tr>
+<tr><td>Geração real de flashcards</td><td>Uma conta autenticada solicita sugestões a partir de um assunto e, opcionalmente, de texto. O usuário revisa, edita, remove ou desmarca cartões e salva os selecionados.</td><td>A geração exige API e provedor de IA. Cartões já salvos podem ser usados offline.</td></tr>
+<tr><td>Conta</td><td>Cadastro, verificação de e-mail, login, reenvio de código, redefinição de senha, logout e exclusão definitiva.</td><td>Cadastro, verificação, login, recuperação e exclusão exigem API. O envio de códigos depende do provedor de e-mail. A revogação pendente de um logout local pode ser enviada quando a rede voltar.</td></tr>
+</tbody></table></div>
+<p>Assuntos são identificados por nome dentro da conta. Comparações tratam diferenças de maiúsculas e minúsculas, e o histórico é derivado dos registros de estudo. O assunto aceita até 120 caracteres. O registro manual aceita resumo de até 2.000 caracteres e de 1 a 1.440 minutos. Gravações de estudo e revisões confirmadas ficam visíveis na interface mesmo sem internet.</p>
+</section>
+<section aria-labelledby="secao-3"><h2 id="secao-3">3. Arquitetura do sistema</h2>
+<p>O monorepo contém um <strong>cliente Android nativo</strong> e um <strong>backend Spring Boot implantado como uma única aplicação HTTP</strong>. O SQLite é a fonte imediata da interface. Depois que o aparelho é vinculado a uma conta, o PostgreSQL passa a manter a cópia remota compartilhada entre as instalações autenticadas. E-mail e IA são integrações chamadas pelo backend.</p>
+<pre><code>Android A (Compose, SQLite, fila, WorkManager) --+
+                                                 +-- HTTPS/JSON -- Spring Boot
+Android B (Compose, SQLite, fila, WorkManager) --+                      |
+                                                  +--------------------+-----------------+
+                                                  |                    |                 |
+                                           PostgreSQL via JDBC   E-mail HTTPS/SMTP   Gemini HTTPS</code></pre>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de referência"><table>
+<thead><tr><th scope="col">Componente</th><th scope="col">Tecnologia e responsabilidade</th></tr></thead><tbody>
+<tr><td>Android</td><td>Kotlin, Jetpack Compose, Material 3 e Navigation Compose. Android mínimo API 26, SDK alvo e de compilação 37. Build pelo Gradle com JDK 25. Banco local com <code>SQLiteOpenHelper</code>.</td></tr>
+<tr><td>Trabalho em segundo plano</td><td>WorkManager para sincronização, revogação pendente de sessão e verificação de fim do trial. Serviço em primeiro plano para o Pomodoro e alarmes Android para lembretes.</td></tr>
+<tr><td>API</td><td>Java 25, Spring Boot 3.5.6, Spring MVC, Spring Security e Bean Validation. JSON sobre HTTPS. Maven gera o JAR executável.</td></tr>
+<tr><td>Persistência remota</td><td>PostgreSQL com JDBC/<code>JdbcTemplate</code>, pool HikariCP e migrações Flyway. PostgreSQL 17 foi usado no ensaio remoto e PostgreSQL 18.6 nos testes locais mais recentes. H2 é usado em parte dos testes.</td></tr>
+<tr><td>Distribuição</td><td>O APK <strong>Study App</strong> é instalado diretamente e tem o identificador <code>com.example.myapplication.personal</code>. A API está configurada no build de release.</td></tr>
+<tr><td>Hospedagem</td><td>O backend pode rodar como JAR ou contêiner. A implantação ensaiada usa imagem Docker em duas etapas, JRE 25 e usuário sem privilégios. A persistência fica no PostgreSQL externo.</td></tr>
+</tbody></table></div>
+<h3>Organização do código</h3>
+<p>No Android, a organização é por funcionalidade. <code>ui</code> contém telas Compose. <code>domain</code> define modelos e contratos. <code>data/local</code> atende persistência e repositórios, <code>data/remote</code> contém clientes HTTP e <code>data/sync</code> contém o worker e o protocolo. <code>StudyRepository</code> é o contrato usado pelas telas de estudo. <code>AccountDataLink</code> reúne o vínculo dos dados e da sessão Pomodoro. <code>FlashcardApiClient</code> e o cliente de conta usam o transporte HTTP compartilhado.</p>
+<p>No backend, controllers traduzem HTTP, services coordenam regras e transações, e repositories executam SQL parametrizado e mapeiam resultados. <code>SyncService</code> coordena sincronização, <code>AuthenticationService</code> cuida de conta e sessões, <code>FlashcardService</code> coordena cartões e geração, e <code>AccountEmailSender</code> abstrai a entrega de e-mail. PostgreSQL é a dependência persistente. O desenho atual usa a fila do Android e o log no banco, dispensando broker de mensagens, Redis, armazenamento de arquivos e frontend web para o uso pessoal.</p>
+</section>
+<section aria-labelledby="secao-4"><h2 id="secao-4">4. Dados, trial e sincronização</h2>
+<h3>Partições e ciclo de vida</h3>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de referência"><table>
+<thead><tr><th scope="col">Local</th><th scope="col">Dados</th></tr></thead><tbody>
+<tr><td>SQLite do Android</td><td>Estudos, agendamentos, revisões, flashcards, fila de mutações, cursor, versões, conflitos e alterações rejeitadas. A instalação também importa dados do formato JSON legado quando aplicável.</td></tr>
+<tr><td>Preferências locais</td><td>Estado do trial, preferências do app, sessão Pomodoro por partição e estado de autenticação cifrado pelo Keystore. A sessão Pomodoro em andamento fica neste aparelho.</td></tr>
+<tr><td>PostgreSQL</td><td>Contas, metadados de verificação e recuperação, refresh tokens em hash, estudos, agendamentos, revisões, flashcards, versões, alterações aplicadas e histórico incremental. A V6 acrescenta recibos de exclusão em hash.</td></tr>
+</tbody></table></div>
+<ol>
+<li><strong>Sem conta:</strong> o app cria uma partição local usando o Android ID escopado ou um UUID de contingência. A identidade da instalação fica no aparelho. A interface grava em SQLite, e os registros do trial permanecem locais.</li>
+<li><strong>Fim dos 30 dias:</strong> o app preserva registros e fila, pausa o Pomodoro com seu progresso salvo e abre a tela de conta para continuar. A regra é baseada no relógio e no armazenamento local, que podem ser afetados pela reinstalação ou mudança de horário.</li>
+<li><strong>Primeiro vínculo:</strong> após autenticar, o app move a partição da instalação para a conta em uma transação SQLite e reconstrói a fila a partir do estado atual. O cronômetro acompanha a partição local da conta. Outras instalações passam a recuperar os registros conforme chegam ao servidor.</li>
+<li><strong>Uso autenticado:</strong> a interface continua lendo e gravando no SQLite. Um estudo novo, sua revisão e os respectivos itens da fila podem ser confirmados juntos. A finalização de um Pomodoro agendado só remove o agendamento quando o registro e a atualização da revisão são confirmados.</li>
+</ol>
+<h3>Protocolo de sincronização</h3>
+<ul>
+<li>O WorkManager agenda trabalhos com restrição de rede por conta. O app agenda sincronização em situações como abertura ou vínculo e após alterações locais. O worker usa <code>POST /api/sync</code> para enviar até <strong>100</strong> operações e receber até <strong>500</strong> eventos por página.</li>
+<li>Cada alteração identifica a entidade, a operação (<code>UPSERT</code> ou <code>DELETE</code>), a versão base e um identificador de envio. IDs de entidades são estáveis. Novas revisões usam um ID derivado da conta e da chave do assunto. O identificador de envio permite confirmar uma repetição idêntica sem duplicar a escrita.</li>
+<li>A API usa a identidade autenticada para buscar e alterar dados. Escritas da mesma conta são serializadas no PostgreSQL para manter coerentes a versão da entidade e a ordem de confirmação dos eventos. Mutações via REST e via sincronização publicam eventos no mesmo histórico. Versões, mudanças e confirmações são gravadas na transação correspondente.</li>
+<li>A resposta informa as operações aceitas, eventos desde o cursor anterior, o próximo cursor e se ainda há páginas. O Android aplica a página e os metadados localmente. Exclusões propagam marcadores chamados <em>tombstones</em>, que carregam a versão da exclusão para os outros aparelhos.</li>
+<li>Uma divergência de versão retorna HTTP 409. O app pode aplicar a versão do servidor ou reenviar a alteração local com a versão base atualizada. A fila aguarda a decisão. Uma alteração inválida fica identificada para correção ou descarte explícito. Erros de rede preservam a fila e permitem nova tentativa.</li>
+</ul>
+<p>O resultado é consistência eventual entre aparelhos. Uma alteração local fica disponível no momento da gravação. A outra instalação a vê depois do envio e do próximo download incremental. Preservar dados em uma mudança de hospedagem inclui preservar <strong>IDs, contas, versões, cursores e histórico de sync</strong>, além das tabelas de negócio.</p>
+</section>
+<section aria-labelledby="secao-5"><h2 id="secao-5">5. Contratos HTTP e segurança</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de referência"><table>
+<thead><tr><th scope="col">Grupo</th><th scope="col">Rotas principais e comportamento</th></tr></thead><tbody>
+<tr><td>Disponibilidade</td><td><code>GET /health</code> é público, responde com corpo vazio e indica prontidão do Spring. Uma leitura autenticada separada verifica o acesso ao banco.</td></tr>
+<tr><td>Autenticação</td><td><code>POST /api/auth/register</code>, <code>/login</code>, <code>/verify-email</code>, <code>/resend-verification</code>, <code>/password/forgot</code>, <code>/password/reset</code>, <code>/refresh</code> e <code>/logout</code>. Os sufixos usam o prefixo <code>/api/auth</code>.</td></tr>
+<tr><td>Estudos e revisão</td><td><code>/api/studies</code>, <code>/api/studies/scheduled</code>, <code>/api/studies/summary</code>, <code>/api/subjects/{subject}/studies</code> e <code>/api/reviews</code>.</td></tr>
+<tr><td>Cartões</td><td>CRUD em <code>/api/flashcards</code> e geração em <code>POST /api/flashcards/generate</code>. A geração devolve sugestões com pergunta e resposta. O salvamento parte de uma ação própria no app.</td></tr>
+<tr><td>Sincronização</td><td><code>POST /api/sync</code> recebe cursor e alterações pendentes e devolve confirmações e eventos incrementais.</td></tr>
+<tr><td>Exclusão</td><td><code>DELETE /api/account</code> exige sessão e senha atual. No código com V6, <code>POST /api/account/deletion-status</code> verifica o recibo aleatório, com limite de frequência por origem, inclusive depois da revogação da sessão.</td></tr>
+</tbody></table></div>
+<p>O access token é um JWT de <strong>15 minutos</strong>. O refresh token opaco dura <strong>30 dias</strong>, é armazenado no servidor como hash e gira a cada renovação. No Android, a sessão é cifrada com AES-GCM e chave do Android Keystore. O backend usa BCrypt para senhas e códigos de ação. Os códigos de e-mail têm seis dígitos, expiram em <strong>15 minutos</strong> e têm limites de tentativas e reenvios. Controles por conta e origem reduzem abuso da autenticação. O proxy da hospedagem precisa fornecer um IP confiável se ele for usado para esses controles.</p>
+<p>A identidade do proprietário vem da autenticação do servidor. Contas distintas têm dados privados. Ao excluir uma conta, a transação apaga seus dados, sessões e histórico de sincronização. Na versão com V6, o Android guarda um UUID antes de fazer o pedido. O servidor grava apenas seu hash na transação de exclusão. Se a resposta se perder, o app recupera a confirmação usando esse UUID e então conclui a limpeza local. Uma instalação que ainda carrega a sessão antiga perde acesso ao voltar à rede.</p>
+</section>
+<section aria-labelledby="secao-6"><h2 id="secao-6">6. Integrações externas</h2>
+<h3>E-mail transacional</h3>
+<p>O e-mail entrega os códigos de cadastro, verificação e recuperação. O ensaio usou <strong>Resend Free por HTTPS</strong>, com o remetente de teste do provedor. Essa configuração entrega para <strong>um único endereço autorizado</strong>, associado à conta Resend. Isso cobre o piloto individual. Para convidar outros usuários, a proposta precisa prever um domínio verificado ou outro serviço que entregue aos destinatários pretendidos, dentro do orçamento. O backend também oferece transporte SMTP selecionável. Nesse caso, a hospedagem precisa liberar as portas e o provedor escolhido precisa aceitar o remetente.</p>
+<h3>Flashcards com IA</h3>
+<p>A configuração ensaiada usa <strong>Gemini Free</strong>, modelo <code>gemini-3.1-flash-lite</code>, com chave no backend e prompt versionado. No app, o usuário informa um assunto de até 120 caracteres e pode incluir texto de até 2.000. O backend envia ao provedor o assunto, o texto recebido e as instruções do prompt. O histórico completo da conta fica fora do pedido. O backend valida o JSON e aceita <strong>um a três cartões</strong>. O usuário escolhe o que entra na coleção.</p>
+<p>O backend aplica intervalo de 60 segundos por conta e até 10 tentativas por instância em 24 horas, além da cota do Google. Cota esgotada produz HTTP 429, com indicação de espera no <code>Retry-After</code>. A geração no backend tem prazo de 20 segundos. O cliente Android aguarda até 30 segundos nessa rota. A chave fica no serviço, e a geração usa apenas o provedor configurado. Os contadores locais de e-mail, IA e limitação de autenticação ficam na memória do processo. Reinícios e réplicas afetam esses contadores. As cotas externas continuam sendo aplicadas pelos fornecedores.</p>
+<p>No piloto, a geração real foi validada com conteúdo sintético. A proposta de hospedagem deve verificar os termos aplicáveis à região e ao público, quais dados o provedor gratuito pode reutilizar, a disponibilidade do modelo e as cotas do projeto. O APK informa ao usuário que o conteúdo enviado ao Gemini Free pode ser usado para melhorar produtos do Google.</p>
+</section>
+<section aria-labelledby="secao-7"><h2 id="secao-7">7. Implantação ensaiada e estado da versão</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de referência"><table>
+<thead><tr><th scope="col">Item</th><th scope="col">Evidência registrada</th></tr></thead><tbody>
+<tr><td>Composição</td><td>Render Free para a API Docker, Neon Free para PostgreSQL 17, Resend Free para e-mail e Gemini Free para geração real.</td></tr>
+<tr><td>API e banco</td><td>TLS público, leitura autenticada, reinício, novo deploy e persistência verificados. Um dump cifrado por <code>pg_dump</code> foi restaurado em uma base isolada, com conferência de dados e cursor.</td></tr>
+<tr><td>Uso sem o computador</td><td>Uma leitura autenticada foi concluída pelo Android físico em dados móveis com o computador desligado.</td></tr>
+<tr><td>Aceite do APK</td><td>Versão 1.0, código 1, assinada e instalada em um telefone e dois emuladores. O aceite remoto em 03/12 usou os dois emuladores, com trial, vínculo, estudos offline, sync em ambos os sentidos, flashcards reais e exclusão. A confirmação do e-mail reenviado foi feita pela API HTTPS. Cadastro e login foram exercitados pela interface do APK.</td></tr>
+<tr><td>Retomada após inatividade</td><td>Após 16 minutos sem tráfego, a primeira sonda HTTP após inatividade respondeu em <strong>83,7 s</strong>, e a segunda em <strong>0,6 s</strong> no mesmo ensaio. Em outra retomada, a sonda levou <strong>61,5 s</strong>. O cliente comum tem timeout de conexão de <strong>10 s</strong> e de leitura de <strong>20 s</strong>.</td></tr>
+<tr><td>Recursos observados</td><td>Na amostragem do ensaio, o processo atingiu <strong>183,5 MB</strong> em uma instância de <strong>512 MB</strong>. A imagem limita o heap a <strong>240 MiB</strong> e usa GC serial. O perfil Render usa até <strong>24 threads</strong> de requisição e pool máximo de <strong>4 conexões</strong> PostgreSQL. São dados do ensaio, sem extrapolação para múltiplos usuários.</td></tr>
+<tr><td>Revisão posterior</td><td>A revisão do código acrescentou a V6 e a recuperação da exclusão quando a resposta se perde. Passaram <strong>67 testes de backend</strong> no conjunto executado com PostgreSQL real e <strong>6 testes instrumentados Android</strong>, além de <strong>11 testes unitários Android</strong>. O registro de progresso indica que a API publicada e o APK assinado do aceite ainda correspondem à versão anterior a essas correções.</td></tr>
+</tbody></table></div>
+<p>O perfil <code>render</code> está configurado para o ingresso desse serviço. O processo escuta em <code>0.0.0.0</code> na porta <code>PORT</code>, com fallback 10000. O perfil usa o cabeçalho <code>CF-Connecting-IP</code> pelo mecanismo de proxy do Tomcat. Em outro host, configure a porta, a cadeia de proxies confiáveis e o JDBC de acordo com a topologia escolhida. A conexão PostgreSQL do ensaio usa endpoint direto e TLS com <code>sslmode=verify-full</code>.</p>
+</section>
+<section aria-labelledby="secao-8"><h2 id="secao-8">8. Requisitos para outro ambiente gratuito</h2>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de referência"><table>
+<thead><tr><th scope="col">Requisito</th><th scope="col">Condição a conferir</th></tr></thead><tbody>
+<tr><td>Runtime Java</td><td>Executar o contêiner existente ou JAR em Java 25. Aceitar porta configurável e manter memória suficiente para JVM, threads, pool e build.</td></tr>
+<tr><td>Entrada HTTPS</td><td>URL pública estável, certificado válido e encaminhamento compatível com os métodos da API, incluindo <code>DELETE</code> com corpo. O release aceita outra URL HTTPS via <code>-PstudyAppApiBaseUrl=...</code>.</td></tr>
+<tr><td>PostgreSQL persistente</td><td>Sobreviver a reinício e troca da imagem. Deve permitir JDBC com TLS, execução do Flyway e restauração de backup. Avaliar armazenamento, conexões e tráfego.</td></tr>
+<tr><td>Integrações de saída</td><td>Acesso ao provedor de IA e ao serviço de e-mail escolhido por HTTPS ou, no caso de SMTP, pelas portas exigidas.</td></tr>
+<tr><td>Segredos</td><td>Variáveis no ambiente de execução, com <code>JWT_SECRET</code> estável entre deploys, credenciais do banco e chaves dos fornecedores. Chave de assinatura do APK conservada separadamente.</td></tr>
+<tr><td>Continuidade</td><td>Limites claros de CPU, memória, suspensão, tráfego, armazenamento, builds e retenção. Indicar tempo de retomada e compatibilidade com os timeouts do APK.</td></tr>
+<tr><td>Custo</td><td>R$ 0 recorrente para todos os componentes. Confirmar disponibilidade no Brasil quando aplicável, exigência de cartão, necessidade de domínio, comportamento no fim da cota e ausência de cobrança ou fallback pago.</td></tr>
+<tr><td>Operação</td><td>Logs sem credenciais, sonda pública, teste autenticado, backup cifrado e restauração isolada. O ambiente inteiro deve funcionar com o computador pessoal desligado.</td></tr>
+</tbody></table></div>
+<p>O Spring Boot aplica o esquema com Flyway no startup. A sequência V1–V6 cobre esquema inicial, limpeza autorizada dos órfãos legados e normalização, integridade por conta, inclusão de flashcards, publicação dos cartões no histórico de sincronização e recibos de exclusão. Para migrar um banco existente, restaure primeiro uma cópia isolada, valide o esquema e os fluxos de conta e sync, e preserve o backup original para retorno. A V2 remove registros legados sem proprietário. A restauração de um snapshot anterior também deve considerar escritas e revogações de sessão que ocorreram depois do dump.</p>
+<p>Variáveis úteis para reproduzir a implantação, sem valores secretos:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Tabela de referência"><table>
+<thead><tr><th scope="col">Componente</th><th scope="col">Configuração</th></tr></thead><tbody>
+<tr><td>API</td><td><code>JWT_SECRET</code>. O perfil base lê <code>DATABASE_URL</code>, <code>DATABASE_USERNAME</code> e <code>DATABASE_PASSWORD</code>. O perfil <code>render</code> monta a URL a partir de <code>DATABASE_HOST</code> e <code>DATABASE_NAME</code>, além do usuário e da senha.</td></tr>
+<tr><td>Resend</td><td><code>RESEND_FREE_ENABLED</code>, <code>RESEND_API_KEY</code> e <code>RESEND_TEST_RECIPIENT</code>.</td></tr>
+<tr><td>SMTP</td><td><code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USERNAME</code>, <code>SMTP_PASSWORD</code>, <code>SMTP_FROM</code>, <code>SMTP_AUTH</code> e <code>SMTP_STARTTLS</code>.</td></tr>
+<tr><td>Gemini</td><td><code>GEMINI_FREE_ENABLED</code> e <code>GEMINI_API_KEY</code>.</td></tr>
+<tr><td>Android</td><td><code>-PstudyAppPersonalInstall=true</code> para a instalação pessoal e <code>-PstudyAppApiBaseUrl=...</code> para configurar o destino. Para uma atualização sobre o APK existente, mantenha o pacote e a assinatura e aumente o código da versão.</td></tr>
+</tbody></table></div>
+<h3>Retomada depois de inatividade</h3>
+<p>A retomada após inatividade tem impacto direto no cadastro, no login, na exclusão e na geração de cartões. A fila protege alterações locais e a sincronização pode tentar novamente quando a conexão voltar. Operações interativas exigem que o usuário consiga concluir a ação com retorno compreensível. Uma alternativa deve explicar como mede o tempo até a primeira resposta depois de um intervalo ocioso e quais ajustes seriam necessários no Android ou na API. Para pedidos que mudam estado, preserve o reenvio idempotente onde ele já existe e trate a confirmação de operações cujo resultado ficou incerto.</p>
+<h3>Mudança de hospedagem</h3>
+<p>Para uma instalação nova, prepare o PostgreSQL vazio, injete os segredos, suba a API com HTTPS e deixe o Flyway aplicar o esquema. Para migrar um ambiente em uso, coordene a parada das escritas antes do dump final e valide a restauração antes de aceitar tráfego no destino. Manter a URL pública facilita a continuidade das instalações existentes. Se a URL mudar, publique a API antes de distribuir o APK apontado para o novo destino e defina quando a API anterior deixará de aceitar escritas, para evitar dois históricos divergentes.</p>
+</section>
+<section aria-labelledby="secao-9"><h2 id="secao-9">9. Roteiro mínimo de aceite da hospedagem</h2>
+<ol>
+<li>Com o computador desligado, abrir o APK em dados móveis. Verificar disponibilidade por HTTPS a partir de um serviço em repouso e medir a primeira e a segunda chamadas. Exercitar login e uma leitura autenticada.</li>
+<li>Cadastrar uma conta descartável no endereço autorizado. Receber e usar códigos reais de verificação, reenvio e recuperação. Confirmar que é possível voltar a entrar depois de redefinir a senha.</li>
+<li>Salvar um estudo no trial offline, fechar e reabrir. Verificar a preservação após o vencimento em um emulador descartável e vincular a instalação à conta. Confirmar no calendário a revisão e no segundo dispositivo o mesmo estudo.</li>
+<li>Adicionar um estudo e editar um cartão sem rede na segunda instalação. Reconectar, sincronizar e verificar em ambas. Repetir o envio para conferir que os registros não duplicaram.</li>
+<li>Gerar cartões reais com um texto sintético, editar e salvar somente os selecionados. Confirmar a sincronização e a leitura offline. Validar a resposta amigável a limite de cota ou indisponibilidade.</li>
+<li>Reiniciar e republicar a API. Confirmar que os dados persistiram e testar a restauração em uma base isolada. Verificar a versão do esquema antes de trazer tráfego para a instância atualizada.</li>
+<li>Excluir apenas a conta descartável com uma fila pendente em outra instalação. Confirmar que a conta e os dados não voltam após reconectar. Na versão com V6, validar também a interrupção da conexão após o commit remoto e a recuperação da confirmação.</li>
+<li>Conferir as cotas de todos os serviços no painel, o gasto efetivo de R$ 0 e o comportamento ao atingir limites. Registrar a data dos testes e os links oficiais das condições do plano.</li>
+</ol>
+</section>
+<section aria-labelledby="secao-10"><h2 id="secao-10">10. Pedido de avaliação para terceiros</h2>
+<blockquote>
+<p>Com base nesta arquitetura, proponha até três combinações de serviços para hospedar API, PostgreSQL, e-mail e IA a R$ 0 para uma pessoa, com o computador desligado. Priorize uma opção que reutilize Java 25, PostgreSQL, Flyway e o protocolo de sincronização. Compare as alternativas com o arranjo Render Free, Neon Free, Resend Free e Gemini Free que já passou pelo piloto.</p>
+<p>Para cada alternativa, informe os planos e regiões disponíveis, data de consulta e links oficiais. Explique cotas, suspensão após inatividade, latência esperada, memória, política de cobrança, necessidade de cartão ou domínio, persistência, backup e restauração. Confirme como o cadastro e a recuperação entregariam e-mail ao destinatário e como a geração real funcionaria dentro da cota sem fallback pago.</p>
+<p>Indique uma opção para o piloto de uma pessoa e diga o que muda para aceitar outros destinatários. Descreva as mudanças necessárias no código ou na configuração, a ordem de deploy, como migrar preservando o histórico de sync e como validar todos os fluxos no APK. Se algum requisito ficar sem cobertura, identifique qual e em que condição ele falha.</p>
+</blockquote>
+</section>
+<section aria-labelledby="secao-11"><h2 id="secao-11">11. Referências no repositório</h2>
+<p>Este arquivo é autocontido. Para quem tiver acesso ao repositório, os materiais abaixo detalham as regras, as rotas e os ensaios.</p>
+<ul>
+<li>Regras e fluxos do Android <small>(<code>../study-app-ui-android/APP_RULES.md</code>)</small></li>
+<li>ADR sobre dados offline-first e isolamento por conta <small>(<code>architecture/0001-offline-first-and-user-data.md</code>)</small></li>
+<li>Backend, endpoints, integrações e migrações <small>(<code>../backend/README.md</code>)</small></li>
+<li>Dockerfile da API <small>(<code>../backend/Dockerfile</code>)</small> e configuração do Render <small>(<code>../render.yaml</code>)</small></li>
+<li>Roteiro de publicação e restauração <small>(<code>operations/T23.md</code>)</small> e roteiro de release pessoal <small>(<code>operations/T24.md</code>)</small></li>
+<li>Plano de implementação <small>(<code>IMPLEMENTATION_PLAN.md</code>)</small> e registro de execução, testes e pendências <small>(<code>PROGRESS.md</code>)</small></li>
+</ul>
+</section>
+</main>
+</body>
+</html>

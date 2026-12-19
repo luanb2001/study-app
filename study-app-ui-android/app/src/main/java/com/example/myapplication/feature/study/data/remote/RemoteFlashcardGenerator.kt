@@ -10,7 +10,14 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.NotionAuthorization
+import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
+import com.example.myapplication.feature.study.domain.NotionConnection
+import com.example.myapplication.feature.study.domain.NotionPagePreview
+import com.example.myapplication.feature.study.domain.NotionPageReference
+import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -24,7 +31,7 @@ internal class RemoteFlashcardGenerator(
     private val accountSessionStore: AccountSessionStore,
     private val studyApiClient: StudyApiClient = StudyApiClient(),
     private val flashcardApiClient: FlashcardApiClient = FlashcardApiClient()
-) : FlashcardGenerator {
+) : FlashcardGenerator, NotionPageSourceProvider {
     private val generationMutex = Mutex()
     private var retryAtMillis = 0L
 
@@ -33,7 +40,7 @@ internal class RemoteFlashcardGenerator(
             try {
                 Result.success(this@RemoteFlashcardGenerator.requestCards(request))
             } catch (failure: StudyApiException) {
-                Result.failure(this@RemoteFlashcardGenerator.generationFailure(failure))
+                Result.failure(this@RemoteFlashcardGenerator.generationFailure(failure, request))
             } catch (failure: FlashcardGenerationFailure) {
                 Result.failure(failure)
             } catch (_: IOException) {
@@ -44,16 +51,77 @@ internal class RemoteFlashcardGenerator(
         }
     }
 
+    override suspend fun notionConnections(): Result<List<NotionConnection>> =
+        this.notionRequest(this.flashcardApiClient::notionConnections)
+
+    override suspend fun startNotionAuthorization(): Result<NotionAuthorizationRequest> =
+        this.notionRequest(this.flashcardApiClient::startNotionAuthorization)
+
+    override suspend fun notionAuthorization(state: String): Result<NotionAuthorization> =
+        this.notionRequest { accessToken ->
+            this.flashcardApiClient.notionAuthorization(accessToken, state)
+        }
+
+    override suspend fun disconnectNotion(connectionId: String): Result<Unit> =
+        this.notionRequest { accessToken ->
+            try {
+                this.flashcardApiClient.disconnectNotion(accessToken, connectionId)
+            } catch (failure: StudyApiException) {
+
+                // A repeated removal finds nothing left to disconnect.
+                if (failure.statusCode != 404) throw failure
+
+            }
+        }
+
+    override suspend fun searchNotionPages(
+        connectionId: String, query: String
+    ): Result<List<NotionPageReference>> =
+        this.notionRequest { accessToken ->
+            this.flashcardApiClient.searchNotionPages(accessToken, connectionId, query)
+        }
+
+    override suspend fun previewNotionPages(
+        connectionId: String, pageIds: List<String>
+    ): Result<List<NotionPagePreview>> =
+        this.notionRequest { accessToken ->
+            this.flashcardApiClient.previewNotionPages(accessToken, connectionId, pageIds)
+        }
+
     private suspend fun requestCards(request: FlashcardGenerationRequest): List<Flashcard> {
-        val session = this.loadSession()
         val deadline = this.retryAtMillis
 
         if (SystemClock.elapsedRealtime() < deadline) {
             throw FlashcardGenerationFailure(FlashcardGenerationError.QUOTA, deadline)
         }
 
-        val cards = try {
-            this.flashcardApiClient.generateFlashcards(session.accessToken, request)
+        return this.withAuthenticatedSession { accessToken ->
+            this.flashcardApiClient.generateFlashcards(accessToken, request)
+        }
+    }
+
+    private suspend fun <T> notionRequest(request: (String) -> T): Result<T> = withContext(Dispatchers.IO) {
+        try {
+            Result.success(this@RemoteFlashcardGenerator.withAuthenticatedSession(request))
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: StudyApiException) {
+            Result.failure(
+                FlashcardGenerationFailure(this@RemoteFlashcardGenerator.notionReason(failure.statusCode))
+            )
+        } catch (failure: FlashcardGenerationFailure) {
+            Result.failure(failure)
+        } catch (_: IOException) {
+            Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.CONNECTION))
+        } catch (_: JSONException) {
+            Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.REMOTE))
+        }
+    }
+
+    private suspend fun <T> withAuthenticatedSession(request: (String) -> T): T {
+        val session = this.loadSession()
+        val result = try {
+            request(session.accessToken)
         } catch (failure: StudyApiException) {
 
             if (failure.statusCode != 401) throw failure
@@ -62,7 +130,7 @@ internal class RemoteFlashcardGenerator(
             val refreshed = this.refreshSession(session)
             currentCoroutineContext().ensureActive()
             try {
-                this.flashcardApiClient.generateFlashcards(refreshed.accessToken, request)
+                request(refreshed.accessToken)
             } catch (retryFailure: StudyApiException) {
 
                 if (retryFailure.statusCode == 401) this.accountSessionStore.requireNewLogin(refreshed)
@@ -70,8 +138,9 @@ internal class RemoteFlashcardGenerator(
                 throw retryFailure
             }
         }
+
         this.loadSession()
-        return cards
+        return result
     }
 
     private fun loadSession(): AccountSession =
@@ -95,7 +164,16 @@ internal class RemoteFlashcardGenerator(
             ?: throw FlashcardGenerationFailure(FlashcardGenerationError.SESSION)
     }
 
-    private fun generationFailure(failure: StudyApiException): FlashcardGenerationFailure {
+    private fun notionReason(statusCode: Int): FlashcardGenerationError = when (statusCode) {
+        401 -> FlashcardGenerationError.SESSION
+        404 -> FlashcardGenerationError.NOTION_MISSING
+        409 -> FlashcardGenerationError.NOTION_RECONNECT
+        else -> FlashcardGenerationError.REMOTE
+    }
+
+    private fun generationFailure(
+        failure: StudyApiException, request: FlashcardGenerationRequest
+    ): FlashcardGenerationFailure {
 
         if (failure.statusCode == 429) {
             val seconds = failure.retryAfter?.toIntOrNull()?.takeIf { it >= 0 } ?: 60
@@ -103,7 +181,11 @@ internal class RemoteFlashcardGenerator(
             return FlashcardGenerationFailure(FlashcardGenerationError.QUOTA, this.retryAtMillis)
         }
 
-        val reason = if (failure.statusCode == 401) FlashcardGenerationError.SESSION else FlashcardGenerationError.REMOTE
+        val reason = when {
+            request.notionPageIds.isNotEmpty() -> this.notionReason(failure.statusCode)
+            failure.statusCode == 401 -> FlashcardGenerationError.SESSION
+            else -> FlashcardGenerationError.REMOTE
+        }
         return FlashcardGenerationFailure(reason)
     }
 }

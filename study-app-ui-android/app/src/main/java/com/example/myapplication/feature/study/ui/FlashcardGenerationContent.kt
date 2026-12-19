@@ -78,6 +78,8 @@ internal fun FlashcardGenerationContent(
             FlashcardGenerationError.CONNECTION -> R.string.flashcards_generation_connection
             FlashcardGenerationError.QUOTA -> R.string.flashcards_generation_quota
             FlashcardGenerationError.SESSION -> R.string.flashcards_generation_session
+            FlashcardGenerationError.NOTION_RECONNECT -> R.string.flashcards_notion_reconnect
+            FlashcardGenerationError.NOTION_MISSING -> R.string.flashcards_notion_missing
             else -> when {
                 result.isFailure -> R.string.flashcards_generation_error
                 result.getOrNull().isNullOrEmpty() -> R.string.flashcards_generation_empty

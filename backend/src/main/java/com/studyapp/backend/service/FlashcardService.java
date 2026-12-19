@@ -2,6 +2,8 @@ package com.studyapp.backend.service;
 
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
+import com.studyapp.backend.api.ApiModels.NotionSource;
 import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
 import com.studyapp.backend.domain.StoredFlashcard;
 import com.studyapp.backend.repository.FlashcardRepository;
@@ -28,6 +30,15 @@ public class FlashcardService {
 
     public List<Flashcard> generate(String userId, FlashcardGenerationRequest request) {
         return this.geminiFlashcardGenerator.generate(userId, request);
+    }
+
+    public List<Flashcard> generateFromStudies(String userId, FlashcardStudiesGenerationRequest request) {
+        return this.geminiFlashcardGenerator.generate(userId, request, List.of());
+    }
+
+    public List<Flashcard> generateFromStudies(String userId, FlashcardStudiesGenerationRequest request,
+            List<NotionSource> notionSources) {
+        return this.geminiFlashcardGenerator.generate(userId, request, notionSources);
     }
 
     @Transactional

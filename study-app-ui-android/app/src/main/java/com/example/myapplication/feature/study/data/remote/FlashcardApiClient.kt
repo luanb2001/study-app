@@ -3,20 +3,65 @@ package com.example.myapplication.feature.study.data.remote
 import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.study.domain.Flashcard
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.NotionAuthorization
+import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
+import com.example.myapplication.feature.study.domain.NotionAuthorizationStatus
+import com.example.myapplication.feature.study.domain.NotionConnection
+import com.example.myapplication.feature.study.domain.NotionPagePreview
+import com.example.myapplication.feature.study.domain.NotionPageReference
 import java.net.HttpURLConnection
+import java.net.URLEncoder
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient = StudyHttpClient()) {
     fun generateFlashcards(accessToken: String, request: FlashcardGenerationRequest): List<Flashcard> {
-        val payload = JSONObject().put("subject", request.subject)
-            .put("studySummaries", JSONArray(request.studySummaries))
+        val studyMetadata = JSONArray().apply {
+
+            request.studies.forEach { study ->
+                put(
+                    JSONObject()
+                        .put("date", study.date.toString())
+                        .put("description", study.description)
+                        .put("durationMinutes", study.durationMinutes)
+                        .put("sessionCount", study.sessionCount)
+                )
+            }
+
+        }
+        val usesSavedStudies = request.studies.isNotEmpty()
+        val payload = if (usesSavedStudies) {
+            JSONObject()
+                .put("subject", request.subject)
+                .put("studies", studyMetadata)
+                .put("notionPageIds", JSONArray(request.notionPageIds))
+                .apply {
+
+                    if (request.notionPageIds.isNotEmpty()) {
+                        put("notionConnectionId", request.notionConnectionId)
+                    }
+
+                }
+        } else {
+            JSONObject()
+                .put("subject", request.subject)
+                .put("studySummaries", JSONArray(request.studySummaries))
+        }
+        val path = if (usesSavedStudies) {
+            "/api/flashcards/generate-from-studies"
+        } else {
+            "/api/flashcards/generate"
+        }
         val response = JSONArray(
             this.studyHttpClient.request(
-                "POST", "/api/flashcards/generate", payload, accessToken,
+                "POST", path, payload, accessToken,
                 expectedStatus = HttpURLConnection.HTTP_OK,
-                readTimeoutMillis = GENERATION_TIMEOUT_MILLIS
+                readTimeoutMillis = if (request.notionPageIds.isEmpty()) {
+                    GENERATION_TIMEOUT_MILLIS
+                } else {
+                    NOTION_GENERATION_TIMEOUT_MILLIS
+                }
             )
         )
 
@@ -37,7 +82,114 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
         }
     }
 
+    fun notionConnections(accessToken: String): List<NotionConnection> {
+        val response = JSONArray(
+            this.studyHttpClient.request(
+                "GET", "/api/notion/connections", null, accessToken,
+                expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+
+        return (0 until response.length()).map { index ->
+            val connection = response.getJSONObject(index)
+            NotionConnection(
+                id = connection.getString("id"),
+                workspaceName = connection.getString("workspaceName"),
+                ownerName = connection.getString("ownerName"),
+                ownerEmail = connection.getString("ownerEmail")
+            )
+        }
+    }
+
+    fun startNotionAuthorization(accessToken: String): NotionAuthorizationRequest {
+        val response = JSONObject(
+            this.studyHttpClient.request(
+                "POST", "/api/notion/oauth/authorize", JSONObject(), accessToken,
+                expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+        val url = response.getString("authorizationUrl")
+
+        if (!url.startsWith(NOTION_AUTHORIZATION_URL)) throw JSONException("Unexpected authorization URL.")
+
+        return NotionAuthorizationRequest(url, response.getString("state"))
+    }
+
+    fun notionAuthorization(accessToken: String, state: String): NotionAuthorization {
+        val response = JSONObject(
+            this.studyHttpClient.request(
+                "GET", "/api/notion/oauth/status?state=${URLEncoder.encode(state, "UTF-8")}", null, accessToken,
+                expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+        val status = when (response.getString("status")) {
+            "PENDING", "PROCESSING" -> NotionAuthorizationStatus.PENDING
+            "CONNECTED" -> NotionAuthorizationStatus.CONNECTED
+            "CANCELLED" -> NotionAuthorizationStatus.CANCELLED
+            "EXPIRED" -> NotionAuthorizationStatus.EXPIRED
+            else -> NotionAuthorizationStatus.FAILED
+        }
+        val connectionId = if (response.isNull("connectionId")) null else response.getString("connectionId")
+        return NotionAuthorization(status, connectionId)
+    }
+
+    fun disconnectNotion(accessToken: String, connectionId: String) {
+        this.studyHttpClient.request(
+            "DELETE", "/api/notion/connections/${URLEncoder.encode(connectionId, "UTF-8")}", null, accessToken,
+            expectedStatus = HttpURLConnection.HTTP_NO_CONTENT
+        )
+    }
+
+    fun searchNotionPages(accessToken: String, connectionId: String, query: String): List<NotionPageReference> {
+        val response = JSONArray(
+            this.studyHttpClient.request(
+                "POST", "/api/notion/pages/search",
+                JSONObject().put("connectionId", connectionId).put("query", query), accessToken,
+                expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+
+        return (0 until response.length()).map { index ->
+            val page = response.getJSONObject(index)
+            NotionPageReference(
+                id = page.getString("pageId"),
+                title = page.getString("title"),
+                url = page.getString("url"),
+                lastEditedTime = page.getString("lastEditedTime")
+            )
+        }
+    }
+
+    fun previewNotionPages(
+        accessToken: String, connectionId: String, pageIds: List<String>
+    ): List<NotionPagePreview> {
+        val response = JSONArray(
+            this.studyHttpClient.request(
+                "POST",
+                "/api/notion/pages/preview",
+                JSONObject().put("connectionId", connectionId).put("pageIds", JSONArray(pageIds)),
+                accessToken,
+                expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+
+        return (0 until response.length()).map { index ->
+            val page = response.getJSONObject(index)
+            NotionPagePreview(
+                id = page.getString("pageId"),
+                title = page.getString("title"),
+                url = page.getString("url"),
+                content = page.getString("content"),
+                truncated = page.getBoolean("truncated")
+            )
+        }
+    }
+
     private companion object {
         const val GENERATION_TIMEOUT_MILLIS = 30_000
+
+        // The backend reads the chosen pages again before calling Gemini.
+        const val NOTION_GENERATION_TIMEOUT_MILLIS = 120_000
+        const val NOTION_AUTHORIZATION_URL = "https://api.notion.com/v1/oauth/authorize?"
     }
 }

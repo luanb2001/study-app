@@ -5,6 +5,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.StudyEntry
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,7 +18,10 @@ class GeneratedFlashcardCollectionUiTest : OfflineStudyUiTest() {
         this.assertOfflineAndSignedOut()
         val owner = DeviceIdentityStore(this.context).installationId()
         val original = StoredFlashcard("Kotlin", "Pergunta já salva", "Resposta já salva")
+        val study = StudyEntry(LocalDate.now(), "Biologia", "As células são a unidade da vida.", 25)
         val originalQueue = StudyDatabase(this.context).use { database ->
+            // Examples are offered only for subjects with a recorded study.
+            database.replaceStudies(owner, listOf(study))
             database.saveFlashcard(owner, original, creating = true)
             database.pendingChanges(owner, 10).map { it.changeId }
         }
@@ -25,6 +30,7 @@ class GeneratedFlashcardCollectionUiTest : OfflineStudyUiTest() {
             this.click(this.context.getString(R.string.onboarding_skip))
             this.openCollection()
             this.click(this.context.getString(R.string.flashcards_generate_examples))
+            this.click(study.subject)
             this.awaitVisible(this.context.getString(R.string.flashcards_save_selected, 3))
             this.click(this.context.getString(R.string.flashcard_edit), scroll = true)
             this.setText(this.context.getString(R.string.flashcard_answer_label), "Rascunho que será cancelado")

@@ -3,6 +3,7 @@ package com.example.myapplication.feature.study.data.mock
 import com.example.myapplication.feature.study.domain.Flashcard
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENGTH
 
 object MockFlashcardGenerator : FlashcardGenerator {
     override suspend fun generate(
@@ -12,7 +13,8 @@ object MockFlashcardGenerator : FlashcardGenerator {
             .filter { it.isNotBlank() }
             .distinct()
             .joinToString(separator = "\n\n")
-            .ifBlank { "Em Kotlin, val impede reatribuir uma variável e var permite reatribuí-la." }
+            .take(MAX_DESCRIPTION_LENGTH)
+            .ifBlank { "Use suas anotações sobre ${request.subject} para responder." }
 
         return Result.success(
             listOf(

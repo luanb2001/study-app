@@ -2,8 +2,12 @@ package com.studyapp.backend.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardStudyMetadata;
+import com.studyapp.backend.api.ApiModels.NotionSource;
 import com.sun.net.httpserver.HttpExchange;
 import com.studyapp.backend.service.FlashcardGenerationException.Reason;
 import com.sun.net.httpserver.HttpHandler;
@@ -23,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -42,7 +47,7 @@ class GeminiFlashcardGeneratorTest {
     private static final String CARDS = """
             [{"question":" Quantas luas tem Lumera? ","answer":"Sete."}]
             """;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
     private final Clock clock = mock(Clock.class);
     private final Instant start = Instant.parse("2026-12-01T12:00:00Z");
     private final AtomicInteger calls = new AtomicInteger();
@@ -106,6 +111,28 @@ class GeminiFlashcardGeneratorTest {
         assertThat(body.toString()).doesNotContain("conta-A", "chave-sintetica");
         assertThat(this.receivedKey.get()).isEqualTo("chave-sintetica");
         assertThat(this.calls.get()).isOne();
+    }
+
+    @Test
+    void sendsNotionPageTextToGeminiWithoutNotionPageIds() throws Exception {
+        this.listen(exchange -> this.reply(exchange, 200, this.envelope(CARDS, "STOP")), Duration.ofSeconds(5));
+        String notionPageId = "1bd20df2-cc28-4bee-aef6-5dd9a9f62bb1";
+        var request = new FlashcardStudiesGenerationRequest(
+                "Álgebra",
+                List.of(new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), "Igualdade entre expressões.", 30, 2)),
+                "4b6f3a0e-7a39-4c55-9d0b-5f6f0c1d2e3f",
+                List.of(notionPageId));
+
+        this.geminiFlashcardGenerator.generate("conta-A", request,
+                List.of(new NotionSource("Equações", "Uma equação preserva a igualdade.")));
+
+        JsonNode body = this.received.get();
+        JsonNode material = this.objectMapper.readTree(body.at("/contents/0/parts/0/text").textValue());
+        assertThat(material.path("notionSources").get(0).path("title").asText()).isEqualTo("Equações");
+        assertThat(material.path("notionSources").get(0).path("content").asText())
+                .isEqualTo("Uma equação preserva a igualdade.");
+        assertThat(body.toString()).contains("Uma equação preserva a igualdade.").doesNotContain(notionPageId)
+                .doesNotContain("4b6f3a0e-7a39-4c55-9d0b-5f6f0c1d2e3f");
     }
 
     @Test

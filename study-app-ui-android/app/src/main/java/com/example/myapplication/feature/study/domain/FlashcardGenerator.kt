@@ -1,8 +1,25 @@
 package com.example.myapplication.feature.study.domain
 
+import java.time.LocalDate
+
+const val MAX_FLASHCARD_STUDIES = 100
+const val MAX_FLASHCARD_SOURCE_CHARACTERS = 8_000
+const val MAX_NOTION_FLASHCARD_PAGES = 5
+const val MAX_NOTION_CONNECTIONS = 10
+
 data class FlashcardGenerationRequest(
     val subject: String,
-    val studySummaries: List<String>
+    val studySummaries: List<String>,
+    val studies: List<FlashcardStudyMetadata> = emptyList(),
+    val notionConnectionId: String? = null,
+    val notionPageIds: List<String> = emptyList()
+)
+
+data class FlashcardStudyMetadata(
+    val date: LocalDate,
+    val description: String,
+    val durationMinutes: Int,
+    val sessionCount: Int
 )
 
 data class Flashcard(
@@ -10,12 +27,56 @@ data class Flashcard(
     val answer: String
 )
 
+data class NotionConnection(
+    val id: String,
+    val workspaceName: String,
+    val ownerName: String,
+    val ownerEmail: String
+)
+
+data class NotionAuthorizationRequest(val url: String, val state: String)
+
+enum class NotionAuthorizationStatus {
+    PENDING, CONNECTED, CANCELLED, EXPIRED, FAILED
+}
+
+data class NotionAuthorization(val status: NotionAuthorizationStatus, val connectionId: String?)
+
+data class NotionPageReference(
+    val id: String,
+    val title: String,
+    val url: String,
+    val lastEditedTime: String
+)
+
+data class NotionPagePreview(
+    val id: String,
+    val title: String,
+    val url: String,
+    val content: String,
+    val truncated: Boolean
+)
+
+interface NotionPageSourceProvider {
+    suspend fun notionConnections(): Result<List<NotionConnection>>
+
+    suspend fun startNotionAuthorization(): Result<NotionAuthorizationRequest>
+
+    suspend fun notionAuthorization(state: String): Result<NotionAuthorization>
+
+    suspend fun disconnectNotion(connectionId: String): Result<Unit>
+
+    suspend fun searchNotionPages(connectionId: String, query: String): Result<List<NotionPageReference>>
+
+    suspend fun previewNotionPages(connectionId: String, pageIds: List<String>): Result<List<NotionPagePreview>>
+}
+
 interface FlashcardGenerator {
     suspend fun generate(request: FlashcardGenerationRequest): Result<List<Flashcard>>
 }
 
 internal enum class FlashcardGenerationError {
-    CONNECTION, QUOTA, SESSION, REMOTE
+    CONNECTION, QUOTA, SESSION, REMOTE, NOTION_RECONNECT, NOTION_MISSING
 }
 
 internal class FlashcardGenerationFailure(

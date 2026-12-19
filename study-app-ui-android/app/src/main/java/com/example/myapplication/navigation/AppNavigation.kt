@@ -34,6 +34,8 @@ import com.example.myapplication.feature.study.ui.RegisterStudiedStudyScreen
 import com.example.myapplication.feature.study.ui.ReviewModeScreen
 import com.example.myapplication.feature.study.ui.ScheduleStudyScreen
 import com.example.myapplication.feature.study.ui.StartStudyScreen
+import com.example.myapplication.feature.study.ui.StudyMetadataFlashcardGenerationScreen
+import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.subjects.ui.SubjectDetailScreen
 import com.example.myapplication.feature.study.ui.StoredFlashcardsScreen
 import com.example.myapplication.feature.subjects.ui.SubjectsScreen
@@ -57,10 +59,15 @@ object Routes {
     const val SUBJECT_DETAIL_PREFIX = "subject/"
     const val REVIEW_MODE_PREFIX = "review_mode/"
     const val POMODORO_PREFIX = "pomodoro/"
+    const val FLASHCARDS_DEMO_PREFIX = "flashcards-demo"
+    const val GENERATED_FLASHCARDS_PREFIX = "generated_flashcards"
+    const val FLASHCARD_STUDY_GENERATION_PREFIX = "flashcard_study_generation"
     const val SUBJECT_DETAIL = "$SUBJECT_DETAIL_PREFIX{$SUBJECT_ARGUMENT}"
     const val REVIEW_MODE = "$REVIEW_MODE_PREFIX{$SUBJECT_ARGUMENT}"
-    const val FLASHCARDS_DEMO = "flashcards-demo"
-    const val GENERATED_FLASHCARDS = "generated_flashcards"
+    const val FLASHCARDS_DEMO = "$FLASHCARDS_DEMO_PREFIX?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
+    const val GENERATED_FLASHCARDS = "$GENERATED_FLASHCARDS_PREFIX?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
+    const val FLASHCARD_STUDY_GENERATION =
+        "$FLASHCARD_STUDY_GENERATION_PREFIX?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
     const val FLASHCARD_GENERATION = "flashcard_generation"
     const val REGISTER_STUDY_WITH_SUBJECT = "$REGISTER_STUDY?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
     const val SCHEDULE_STUDY_WITH_SUBJECT = "$SCHEDULE_STUDY?$SUBJECT_ARGUMENT={$SUBJECT_ARGUMENT}"
@@ -86,6 +93,15 @@ object Routes {
 
     fun startStudy(subject: String): String =
         "$START_STUDY?$SUBJECT_ARGUMENT=${Uri.encode(subject)}"
+
+    fun flashcardsDemo(subject: String): String =
+        "$FLASHCARDS_DEMO_PREFIX?$SUBJECT_ARGUMENT=${Uri.encode(subject)}"
+
+    fun generatedFlashcards(subject: String): String =
+        "$GENERATED_FLASHCARDS_PREFIX?$SUBJECT_ARGUMENT=${Uri.encode(subject)}"
+
+    fun flashcardStudyGeneration(subject: String): String =
+        "$FLASHCARD_STUDY_GENERATION_PREFIX?$SUBJECT_ARGUMENT=${Uri.encode(subject)}"
 }
 
 @Composable
@@ -232,7 +248,7 @@ fun AppNavigation(
                 subject = subject,
                 onBack = { navController.popBackStack() },
                 onStartFlashcards = {
-                    navController.navigate(Routes.FLASHCARDS_DEMO)
+                    navController.navigate(Routes.flashcardsDemo(subject))
                 },
                 onStartPomodoro = {
                     navigateToPomodoro(
@@ -249,10 +265,18 @@ fun AppNavigation(
             )
         }
 
-        composable(Routes.FLASHCARDS_DEMO) {
+        composable(
+            route = Routes.FLASHCARDS_DEMO,
+            arguments = listOf(navArgument(Routes.SUBJECT_ARGUMENT) {
+                type = NavType.StringType
+            })
+        ) { backStackEntry ->
+            val subject = backStackEntry.arguments
+                ?.getString(Routes.SUBJECT_ARGUMENT)
+                .orEmpty()
             FlashcardsScreen(
-                subject = stringResource(R.string.flashcards_demo_subject),
-                studies = emptyList(),
+                subject = subject,
+                studies = studyRepository.forSubject(subject),
                 flashcardGenerator = demoFlashcardGenerator,
                 onBack = { navController.popBackStack() },
                 onComplete = null,
@@ -282,14 +306,40 @@ fun AppNavigation(
             StoredFlashcardsScreen(
                 studyRepository,
                 onBack = { navController.popBackStack() },
-                onGenerateExamples = { navController.navigate(Routes.GENERATED_FLASHCARDS) },
+                onGenerateExamples = { subject ->
+                    navController.navigate(Routes.generatedFlashcards(subject))
+                },
                 onGenerate = remoteFlashcardGenerator?.let {
                     { navController.navigate(Routes.FLASHCARD_GENERATION) }
+                },
+                onGenerateFromStudies = remoteFlashcardGenerator?.let {
+                    { subject ->
+                        navController.navigate(Routes.flashcardStudyGeneration(subject))
+                    }
                 }
             )
         }
 
         if (remoteFlashcardGenerator != null) {
+            composable(
+                route = Routes.FLASHCARD_STUDY_GENERATION,
+                arguments = listOf(navArgument(Routes.SUBJECT_ARGUMENT) {
+                    type = NavType.StringType
+                })
+            ) { backStackEntry ->
+                val subject = backStackEntry.arguments
+                    ?.getString(Routes.SUBJECT_ARGUMENT)
+                    .orEmpty()
+                StudyMetadataFlashcardGenerationScreen(
+                    subject = subject,
+                    studies = studyRepository.forSubject(subject),
+                    flashcardGenerator = remoteFlashcardGenerator,
+                    notionPageSourceProvider = remoteFlashcardGenerator as? NotionPageSourceProvider,
+                    onSave = studyRepository::saveGeneratedFlashcards,
+                    onClose = { navController.popBackStack() }
+                )
+            }
+
             composable(Routes.FLASHCARD_GENERATION) {
                 FlashcardGenerationScreen(
                     flashcardGenerator = remoteFlashcardGenerator,
@@ -299,9 +349,22 @@ fun AppNavigation(
             }
         }
 
-        composable(Routes.GENERATED_FLASHCARDS) {
+        composable(
+            route = Routes.GENERATED_FLASHCARDS,
+            arguments = listOf(navArgument(Routes.SUBJECT_ARGUMENT) {
+                type = NavType.StringType
+            })
+        ) { backStackEntry ->
+            val subject = backStackEntry.arguments
+                ?.getString(Routes.SUBJECT_ARGUMENT)
+                .orEmpty()
+            val studySummaries = studyRepository.forSubject(subject)
+                .sortedByDescending { it.date }
+                .map { it.description.trim() }
+                .filter { it.isNotEmpty() }
+                .distinct()
             GeneratedFlashcardsScreen(
-                request = FlashcardGenerationRequest(stringResource(R.string.flashcards_demo_subject), emptyList()),
+                request = FlashcardGenerationRequest(subject, studySummaries),
                 flashcardGenerator = demoFlashcardGenerator,
                 onSave = studyRepository::saveGeneratedFlashcards,
                 onClose = { navController.popBackStack() }

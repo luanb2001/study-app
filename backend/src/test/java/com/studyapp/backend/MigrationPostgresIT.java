@@ -35,7 +35,7 @@ class MigrationPostgresIT {
     @Test
     void installsAllVersionsOnEmptyDatabase() {
         var fresh = new PostgresMigrationDatabase(this.flyway);
-        assertThat(fresh.flyway.migrate().migrationsExecuted).isEqualTo(6);
+        assertThat(fresh.flyway.migrate().migrationsExecuted).isEqualTo(7);
         fresh.populate("owned_rows.sql");
         this.assertIntegrity(fresh.jdbcTemplate);
         this.assertUpToDate(fresh);
@@ -55,7 +55,7 @@ class MigrationPostgresIT {
                 .hasMessageContaining("non-empty");
         var firstUpgrade = Flyway.configure().configuration(copy.flyway.getConfiguration())
                 .baselineOnMigrate(true).load();
-        assertThat(firstUpgrade.migrate().migrationsExecuted).isEqualTo(6);
+        assertThat(firstUpgrade.migrate().migrationsExecuted).isEqualTo(7);
         assertThat(this.snapshot(copy.jdbcTemplate, false)).isEqualTo(expected);
         this.assertUpToDate(copy);
         this.assertIntegrity(copy.jdbcTemplate);
@@ -94,7 +94,7 @@ class MigrationPostgresIT {
         var original = this.snapshot(jdbc, false);
 
         legacy.flyway.baseline();
-        assertThat(legacy.flyway.migrate().migrationsExecuted).isEqualTo(6);
+        assertThat(legacy.flyway.migrate().migrationsExecuted).isEqualTo(7);
         assertThat(this.snapshot(jdbc, false)).isEqualTo(original);
         this.assertUpToDate(legacy);
     }
@@ -113,7 +113,7 @@ class MigrationPostgresIT {
         assertThat(legacy.flyway.info().current().getVersion().toString()).isEqualTo("0");
 
         jdbc.update("UPDATE scheduled_studies SET user_id='b' WHERE id='scheduled-b'");
-        assertThat(legacy.flyway.migrate().migrationsExecuted).isEqualTo(6);
+        assertThat(legacy.flyway.migrate().migrationsExecuted).isEqualTo(7);
         this.assertUpToDate(legacy);
     }
 
@@ -125,7 +125,7 @@ class MigrationPostgresIT {
         database.populate("owned_rows.sql");
         var before = this.snapshot(database.jdbcTemplate, false);
 
-        assertThat(database.flyway.migrate().migrationsExecuted).isEqualTo(3);
+        assertThat(database.flyway.migrate().migrationsExecuted).isEqualTo(4);
         assertThat(this.snapshot(database.jdbcTemplate, false)).isEqualTo(before);
         assertThat(database.jdbcTemplate.queryForList("SELECT id FROM flashcards")).isEmpty();
         this.assertUpToDate(database);
@@ -167,7 +167,7 @@ class MigrationPostgresIT {
 
     private void assertUpToDate(PostgresMigrationDatabase database) {
         database.flyway.validate();
-        assertThat(database.flyway.info().current().getVersion().toString()).isEqualTo("6");
+        assertThat(database.flyway.info().current().getVersion().toString()).isEqualTo("7");
         assertThat(database.flyway.migrate().migrationsExecuted).isZero();
     }
 

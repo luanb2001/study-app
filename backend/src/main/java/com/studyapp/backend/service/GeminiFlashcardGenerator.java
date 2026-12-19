@@ -3,6 +3,8 @@ package com.studyapp.backend.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
+import com.studyapp.backend.api.ApiModels.NotionSource;
 import jakarta.annotation.PreDestroy;
 import jakarta.validation.Validator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,15 +70,42 @@ public class GeminiFlashcardGenerator {
 
         int length = request.studySummaries().stream().mapToInt(String::length).sum();
 
-        if (length > 8_000) {
-            throw new IllegalArgumentException("Os resumos podem somar até 8.000 caracteres.");
+        return this.generate(accountId, request.subject(), request, length, 8_000);
+    }
+
+    public List<Flashcard> generate(String accountId, FlashcardStudiesGenerationRequest request) {
+        return this.generate(accountId, request, List.of());
+    }
+
+    public List<Flashcard> generate(String accountId, FlashcardStudiesGenerationRequest request,
+            List<NotionSource> notionSources) {
+
+        int length = request.studies().stream()
+                .mapToInt(study -> study.description().length())
+                .sum() + notionSources.stream()
+                        .mapToInt(source -> source.title().length() + source.content().length())
+                        .sum();
+
+        Map<String, Object> studyMaterial = Map.of(
+                "subject", request.subject(),
+                "studies", request.studies(),
+                "notionSources", notionSources);
+
+        return this.generate(accountId, request.subject(), studyMaterial, length, 20_000);
+    }
+
+    private List<Flashcard> generate(String accountId, String subject, Object studyMaterial, int length,
+            int maximumLength) {
+
+        if (length > maximumLength) {
+            throw new IllegalArgumentException("O conteúdo selecionado para geração excede o limite permitido.");
         }
 
         if (this.apiKey.isBlank()) {
             throw new FlashcardGenerationException(Reason.UNAVAILABLE, "Geração pelo Gemini Free desativada.");
         }
 
-        HttpRequest httpRequest = this.request(request);
+        HttpRequest httpRequest = this.request(studyMaterial);
         this.flashcardGenerationQuota.reserve(accountId);
         HttpResponse<byte[]> response = this.send(httpRequest);
 
@@ -88,15 +117,15 @@ public class GeminiFlashcardGenerator {
             throw new FlashcardGenerationException(Reason.PROVIDER_FAILURE, "Gemini Free indisponível para geração.");
         }
 
-        return this.geminiFlashcardResponse.parse(response.body(), request.subject());
+        return this.geminiFlashcardResponse.parse(response.body(), subject);
     }
 
-    private HttpRequest request(FlashcardGenerationRequest request) {
+    private HttpRequest request(Object studyMaterial) {
         try {
             var body = Map.of(
                     "systemInstruction", Map.of("parts", List.of(Map.of("text", this.prompt))),
                     "contents", List.of(Map.of("role", "user", "parts", List.of(
-                            Map.of("text", this.objectMapper.writeValueAsString(request))))),
+                            Map.of("text", this.objectMapper.writeValueAsString(studyMaterial))))),
                     "generationConfig", Map.of("responseMimeType", "application/json", "responseJsonSchema", SCHEMA,
                             "maxOutputTokens", 2048));
             return HttpRequest.newBuilder(this.endpoint)

@@ -2,10 +2,12 @@ package com.studyapp.backend.api;
 
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
 import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
 import com.studyapp.backend.domain.StoredFlashcard;
 import com.studyapp.backend.security.AccountPrincipal;
 import com.studyapp.backend.service.FlashcardService;
+import com.studyapp.backend.service.NotionService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -24,9 +26,11 @@ import static com.studyapp.backend.api.ApiModels.MAX_SUBJECT_LENGTH;
 @RequestMapping("/api/flashcards")
 public class FlashcardController {
     private final FlashcardService flashcardService;
+    private final NotionService notionService;
 
-    public FlashcardController(FlashcardService flashcardService) {
+    public FlashcardController(FlashcardService flashcardService, NotionService notionService) {
         this.flashcardService = flashcardService;
+        this.notionService = notionService;
     }
 
     @PostMapping
@@ -63,5 +67,13 @@ public class FlashcardController {
     public List<Flashcard> generate(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardGenerationRequest request) {
         return this.flashcardService.generate(principal.id(), request);
+    }
+
+    @PostMapping("/generate-from-studies")
+    public List<Flashcard> generateFromStudies(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody FlashcardStudiesGenerationRequest request) {
+        var notionSources = this.notionService.loadSources(
+                principal.id(), request.notionConnectionId(), request.notionPageIds());
+        return this.flashcardService.generateFromStudies(principal.id(), request, notionSources);
     }
 }

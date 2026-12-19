@@ -60,6 +60,23 @@ class StudyApiIntegrationTest {
     }
 
     @Test
+    void notionRoutesRequireAuthenticationAndConnectingStaysDisabledWithoutServerSecrets() throws Exception {
+        this.mockMvc.perform(post("/api/notion/pages/search")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"query\":\"Biologia\"}"))
+                .andExpect(status().isUnauthorized());
+
+        String token = this.registerAccount();
+        this.mockMvc.perform(get("/api/notion/connections").header("Authorization", bearer(token)))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        this.mockMvc.perform(post("/api/notion/oauth/authorize").header("Authorization", bearer(token)))
+                .andExpect(status().isServiceUnavailable());
+        this.mockMvc.perform(post("/api/notion/pages/search")
+                        .header("Authorization", bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"query\":\"Biologia\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void recordsStudyCreatesFirstReviewAndUpdatesSummary() throws Exception {
         String token = registerAccount();
         String payload = studyPayload(LocalDate.now().minusDays(1), "Java " + UUID.randomUUID());

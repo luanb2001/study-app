@@ -119,6 +119,14 @@ execute em `backend/` com os pré-requisitos da T05.
 | `PUT` | `/api/flashcards/{id}` | Substitui assunto, pergunta e resposta do cartão |
 | `DELETE` | `/api/flashcards/{id}` | Exclui o cartão e retorna HTTP 204 |
 | `POST` | `/api/flashcards/generate` | Gera cartões com base nos resumos fornecidos |
+| `POST` | `/api/flashcards/generate-from-studies` | Gera cartões com metadados estruturados de estudos da conta |
+| `GET` | `/api/notion/connections` | Lista as conexões Notion da conta, sem tokens |
+| `DELETE` | `/api/notion/connections/{connectionId}` | Desconecta uma conexão própria e retorna HTTP 204 |
+| `POST` | `/api/notion/oauth/authorize` | Inicia o OAuth e retorna `authorizationUrl` e `state` |
+| `GET` | `/api/notion/oauth/callback` | Retorno público do Notion, protegido por `state` de uso único |
+| `GET` | `/api/notion/oauth/status?state=...` | Resultado da autorização iniciada pela própria conta |
+| `POST` | `/api/notion/pages/search` | Busca páginas na conexão escolhida (`connectionId`, `query`) |
+| `POST` | `/api/notion/pages/preview` | Prévia de até cinco páginas da conexão (`connectionId`, `pageIds`) |
 | `POST` | `/api/reviews/{reviewId}/flashcards/complete` | Atualiza revisão com dificuldade `AGAIN`, `HARD` ou `EASY` |
 | `POST` | `/api/auth/register` | Cria conta pendente e envia código de verificação |
 | `POST` | `/api/auth/login` | Autentica e retorna token de acesso |
@@ -133,6 +141,74 @@ execute em `backend/` com os pré-requisitos da T05.
 `POST /api/flashcards/generate` recebe `{"subject":"Java","studySummaries":["Resumo"]}`.
 Uma lista vazia permite gerar pelo assunto. A resposta é uma lista de sugestões
 com `question` e `answer`. Veja a configuração e os limites da T20 abaixo.
+
+`POST /api/flashcards/generate-from-studies` recebe o assunto e até 100 registros
+com `date`, `description`, `durationMinutes` e `sessionCount`. As descrições
+podem somar até 8.000 caracteres. O ID local do estudo não é aceito nem enviado
+ao provedor. A data orienta a prioridade de conteúdo recente; duração e sessões
+ajudam a calibrar abrangência e detalhe. A resposta usa o mesmo formato de
+sugestões para o editor do Android.
+
+Para usar páginas do Notion, o pedido inclui também `notionConnectionId` e
+`notionPageIds`. Páginas sem conexão resultam em HTTP 400.
+
+### Integração opcional com Notion para flashcards
+
+Cada conta do Study App pode autorizar até dez contas ou workspaces do Notion
+por OAuth e escolhe uma conexão em cada geração. O servidor localiza a conexão
+pelo usuário autenticado e pelo ID; uma conexão de outra conta responde HTTP 404.
+
+| Variável | Uso |
+| --- | --- |
+| `NOTION_OAUTH_CLIENT_ID` | Client ID da integração OAuth pública. |
+| `NOTION_OAUTH_CLIENT_SECRET` | Client secret. Nunca coloque no Android, Git ou logs. |
+| `NOTION_OAUTH_REDIRECT_URI` | URL HTTPS do callback, idêntica à cadastrada no Notion. |
+| `NOTION_TOKEN_ENCRYPTION_KEY` | 32 bytes aleatórios em Base64, por exemplo de `openssl rand -base64 32`. |
+| `NOTION_API_VERSION` | Cabeçalho `Notion-Version`; padrão `2026-12-01`. |
+
+Para habilitar:
+
+1. No portal de desenvolvedores do Notion, crie uma integração OAuth **pública**,
+   instalável em qualquer workspace e somente com leitura de conteúdo e as
+   informações de usuário necessárias para identificar a conexão.
+2. Cadastre como redirect URI o endereço da API usado pelo aplicativo seguido de
+   `/api/notion/oauth/callback`. O build atual usa
+   `https://study-app-api-4rkr.onrender.com/api/notion/oauth/callback`.
+3. Cadastre as variáveis no ambiente do serviço de hospedagem.
+
+Guarde a chave de criptografia como segredo estável. Trocá-la impede a leitura
+dos tokens salvos e exige que os usuários conectem novamente. Sem essa
+configuração, iniciar a autorização responde HTTP 503 e a geração com os estudos
+continua disponível. `NOTION_API_TOKEN` e `NOTION_ALLOWED_EMAIL` não são usados.
+
+O `state` expira em dez minutos, é de uso único e só seu hash é armazenado. O
+aplicativo consulta o resultado em `/oauth/status`; código e tokens não passam
+pelo Android. Access e refresh tokens ficam cifrados com AES-GCM. Um HTTP 401 do
+Notion provoca no máximo uma renovação, protegida contra uso simultâneo. Quando
+a renovação é recusada, a API responde HTTP 409 e o usuário precisa reconectar.
+Autorizar de novo o mesmo acesso atualiza a conexão existente.
+
+Desconectar remove os tokens locais e tenta revogá-los no Notion, exceto quando
+outra conta do Study App usa a mesma autorização. Excluir a conta do Study App
+apaga suas conexões, mas não revoga o acesso no Notion; isso pode ser feito nas
+configurações do próprio Notion. Estudos e flashcards salvos não são afetados
+por uma desconexão.
+
+Limitação: o link de autorização vincula o Notion à conta do Study App que o
+criou. Quem abrir e aprovar um link recebido de outra pessoa concede a ela acesso
+às páginas escolhidas. Autorize somente links abertos pelo próprio aplicativo.
+
+Na geração Android, pesquise títulos (a busca vazia lista páginas acessíveis),
+selecione até cinco páginas e confira a prévia antes de autorizar a geração.
+O backend volta a buscar o conteúdo no momento da geração, extrai blocos de
+texto recursivamente e limita cada página a 500 blocos, 30 chamadas de filhos,
+quatro níveis e 5.000 caracteres, com 12.000 caracteres somados por pedido.
+Páginas podem ser truncadas; arquivos anexos, transcrição de imagens e
+comentários não são importados. A pesquisa retorna até 50 páginas por chamada.
+
+Ao Gemini são enviados os títulos e textos, além dos metadados dos estudos que o
+usuário já autorizou. Títulos servem para contexto, não como fonte de fatos.
+Tokens, URLs e IDs de conexões e páginas não são enviados.
 
 Os vencimentos são 1, 7, 21 e 60 dias. Para flashcards, `AGAIN` reinicia em 1 dia,
 `HARD` mantém o intervalo e `EASY` avança de etapa; a conclusão não cria registro de
@@ -312,8 +388,8 @@ operação `DELETE`, inclusive se tentar reutilizar a versão da exclusão.
 ### Geração com Gemini Free (T20)
 
 A rota autenticada usa o modelo estável `gemini-3.1-flash-lite` por HTTPS.
-Encaminha o assunto e os resumos presentes no pedido, junto com as instruções
-de `src/main/resources/prompts/flashcards-v1.txt`. A conta do JWT serve para
+Encaminha o assunto e os resumos ou metadados estruturados presentes no pedido,
+junto com as instruções de `src/main/resources/prompts/flashcards-v1.txt`. A conta do JWT serve para
 o controle local de frequência. Nenhum histórico é consultado e as sugestões
 só são persistidas se o cliente usar o CRUD.
 

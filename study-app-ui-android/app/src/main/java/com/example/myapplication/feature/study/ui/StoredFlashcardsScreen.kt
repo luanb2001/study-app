@@ -10,11 +10,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,19 +31,29 @@ import com.example.myapplication.ui.components.ConfirmActionDialog
 import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.theme.spacing
+import java.util.Locale
 import java.util.UUID
 
 @Composable
 internal fun StoredFlashcardsScreen(
     studyRepository: StudyRepository,
     onBack: () -> Unit,
-    onGenerateExamples: () -> Unit,
-    onGenerate: (() -> Unit)? = null
+    onGenerateExamples: (String) -> Unit,
+    onGenerate: (() -> Unit)? = null,
+    onGenerateFromStudies: ((String) -> Unit)? = null
 ) {
     val cards = studyRepository.flashcards()
+    val exampleSubjects = studyRepository.all()
+        .sortedByDescending { it.date }
+        .map { it.subject.trim() }
+        .filter { it.isNotEmpty() }
+        .distinctBy { it.lowercase(Locale.ROOT) }
+        .sortedBy { it.lowercase(Locale.ROOT) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    var exampleSubjectMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var studyMetadataMenuExpanded by rememberSaveable { mutableStateOf(false) }
 
     editing?.let { id ->
         FlashcardForm(id, cards.firstOrNull { it.id == id }, creating,
@@ -72,8 +84,56 @@ internal fun StoredFlashcardsScreen(
                 Text(stringResource(R.string.flashcards_generate_sign_in))
             }
 
-            OutlinedButton(onClick = onGenerateExamples) {
+            if (onGenerateFromStudies != null) {
+                OutlinedButton(
+                    onClick = { studyMetadataMenuExpanded = true },
+                    enabled = exampleSubjects.isNotEmpty()
+                ) {
+                    Text(stringResource(R.string.flashcards_study_generation_action))
+                }
+                DropdownMenu(
+                    expanded = studyMetadataMenuExpanded,
+                    onDismissRequest = { studyMetadataMenuExpanded = false }
+                ) {
+
+                    exampleSubjects.forEach { subject ->
+                        DropdownMenuItem(
+                            text = { Text(subject) },
+                            onClick = {
+                                studyMetadataMenuExpanded = false
+                                onGenerateFromStudies(subject)
+                            }
+                        )
+                    }
+
+                }
+            }
+
+            OutlinedButton(
+                onClick = { exampleSubjectMenuExpanded = true },
+                enabled = exampleSubjects.isNotEmpty()
+            ) {
                 Text(stringResource(R.string.flashcards_generate_examples))
+            }
+            DropdownMenu(
+                expanded = exampleSubjectMenuExpanded,
+                onDismissRequest = { exampleSubjectMenuExpanded = false }
+            ) {
+
+                exampleSubjects.forEach { subject ->
+                    DropdownMenuItem(
+                        text = { Text(subject) },
+                        onClick = {
+                            exampleSubjectMenuExpanded = false
+                            onGenerateExamples(subject)
+                        }
+                    )
+                }
+
+            }
+
+            if (exampleSubjects.isEmpty()) {
+                Text(stringResource(R.string.flashcards_examples_no_studies))
             }
         }
 

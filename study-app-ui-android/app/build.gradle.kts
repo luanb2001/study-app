@@ -36,7 +36,7 @@ android {
         debug {
             buildConfigField(
                 "String", "API_BASE_URL",
-                "\"${providers.gradleProperty("studyAppApiBaseUrl").orNull ?: "http://10.0.2.2:8080"}\""
+                "\"${providers.gradleProperty("studyAppApiBaseUrl").orNull ?: "https://study-app-api-4rkr.onrender.com"}\""
             )
         }
         release {
@@ -54,7 +54,7 @@ android {
 
 androidComponents.onVariants(androidComponents.selector().withBuildType("release")) { variant ->
     val apiBaseUrl = providers.gradleProperty("studyAppApiBaseUrl")
-        .orElse("https://study-app-api-t23.onrender.com")
+        .orElse("https://study-app-api-4rkr.onrender.com")
     checkNotNull(variant.buildConfigFields).put("API_BASE_URL", apiBaseUrl.map { value ->
         val uri = URI(value)
         require(uri.scheme == "https" && uri.host != null && uri.rawUserInfo == null &&
