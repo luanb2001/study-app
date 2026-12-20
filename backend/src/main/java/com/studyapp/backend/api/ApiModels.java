@@ -20,6 +20,9 @@ import java.util.List;
 
 public final class ApiModels {
 
+    public static final int MAX_GENERATED_FLASHCARDS = 20;
+    // Installed apps that do not send a count reject more than three cards.
+    public static final int DEFAULT_GENERATED_FLASHCARDS = 3;
     public static final int MAX_SUBJECT_LENGTH = 120;
     public static final int MAX_DESCRIPTION_LENGTH = 2_000;
     public static final int MAX_STUDY_MINUTES = 1_440;
@@ -67,8 +70,16 @@ public final class ApiModels {
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
             @JsonDeserialize(contentUsing = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotNull @Size(max = 100) List<
-                    @Pattern(regexp = "[^\\x00]*") @NotBlank @Size(max = MAX_DESCRIPTION_LENGTH) String> studySummaries
+                    @Pattern(regexp = "[^\\x00]*") @NotBlank @Size(max = MAX_DESCRIPTION_LENGTH) String> studySummaries,
+            @Min(1) @Max(MAX_GENERATED_FLASHCARDS) Integer cardCount,
+            @Size(max = 40) List<
+                    @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String> previousQuestions
     ) {
+        public FlashcardGenerationRequest {
+            cardCount = cardCount == null ? DEFAULT_GENERATED_FLASHCARDS : cardCount;
+            previousQuestions = previousQuestions == null ? List.of() : previousQuestions;
+        }
+
         public static final class StrictTextDeserializer extends JsonDeserializer<String> {
             @Override
             public String deserialize(JsonParser parser, DeserializationContext context) throws IOException {
@@ -87,9 +98,14 @@ public final class ApiModels {
             @NotEmpty @Size(max = 100) List<@NotNull @Valid FlashcardStudyMetadata> studies,
             @Pattern(regexp = UUID_PATTERN) String notionConnectionId,
             @Size(max = MAX_NOTION_PAGES) List<
-                    @NotBlank @Pattern(regexp = UUID_PATTERN) String> notionPageIds
+                    @NotBlank @Pattern(regexp = UUID_PATTERN) String> notionPageIds,
+            @Min(1) @Max(MAX_GENERATED_FLASHCARDS) Integer cardCount,
+            @Size(max = 40) List<
+                    @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String> previousQuestions
     ) {
         public FlashcardStudiesGenerationRequest {
+            cardCount = cardCount == null ? DEFAULT_GENERATED_FLASHCARDS : cardCount;
+            previousQuestions = previousQuestions == null ? List.of() : previousQuestions;
             notionPageIds = notionPageIds == null ? List.of() : notionPageIds;
         }
     }

@@ -47,8 +47,8 @@ class FlashcardAndroidHttpsIT {
                 INSERT INTO app_users (id, email, password_hash, email_verified) VALUES (?, ?, ?, TRUE)
                 """, ACCOUNT_ID, "t21@example.test", this.passwordEncoder.encode("T21-synthetic-password"));
 
-        var bySubject = new FlashcardGenerationRequest("Órbitas", List.of());
-        var byText = new FlashcardGenerationRequest("Catálogo fictício", List.of("Lumera tem sete luas."));
+        var bySubject = new FlashcardGenerationRequest("Órbitas", List.of(), 10, List.of());
+        var byText = new FlashcardGenerationRequest("Catálogo fictício", List.of("Lumera tem sete luas."), 10, List.of());
         var quota = new FlashcardGenerationException(FlashcardGenerationException.Reason.QUOTA, "Cota sintética.", 3);
         when(this.geminiFlashcardGenerator.generate(ACCOUNT_ID, bySubject)).thenThrow(quota).thenReturn(List.of(
                 new Flashcard("Pergunta por assunto", "Resposta original"), new Flashcard("Descartar por assunto", "B")

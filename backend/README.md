@@ -149,6 +149,12 @@ ao provedor. A data orienta a prioridade de conteúdo recente; duração e sess�
 ajudam a calibrar abrangência e detalhe. A resposta usa o mesmo formato de
 sugestões para o editor do Android.
 
+As duas rotas de geração aceitam `cardCount`, de 1 a 20, e `previousQuestions`,
+com até 40 perguntas de até 500 caracteres que não devem ser repetidas. O
+aplicativo pede dez cartões por padrão. Sem `cardCount`, o servidor gera até três,
+porque versões antigas do aplicativo rejeitam listas maiores. O resultado pode ter
+menos cartões quando o material é curto.
+
 Para usar páginas do Notion, o pedido inclui também `notionConnectionId` e
 `notionPageIds`. Páginas sem conexão resultam em HTTP 400.
 
@@ -422,10 +428,10 @@ chave ou fallback. [Faturamento](https://ai.google.dev/gemini-api/docs/billing) 
 
 **Contrato e limites locais.** O assunto aceita até 120 unidades UTF-16 e a
 lista, até 100 resumos de 2.000 unidades cada, totalizando até 8.000 nos resumos.
-A resposta deve conter de um a três cartões com perguntas distintas. O backend
+A resposta deve conter de um cartão até `cardCount`. Perguntas repetidas são descartadas. O backend
 exige JSON no esquema solicitado, valida os campos pelos mesmos critérios do
 CRUD e rejeita a resposta inteira se estiver inválida, truncada ou bloqueada.
-A requisição limita a saída a 2.048 tokens e aceita até 64 KiB de resposta.
+A requisição limita a saída a 8.192 tokens e aceita até 64 KiB de resposta.
 
 | Situação | Resposta da API |
 | --- | --- |
@@ -433,7 +439,7 @@ A requisição limita a saída a 2.048 tokens e aceita até 64 KiB de resposta.
 | Geração desativada ou chave ausente | 503 |
 | Repetição em menos de 60 segundos pela mesma conta ou 10 tentativas por instância nas últimas 24 horas | 429 com `Retry-After` |
 | Cota esgotada no Gemini | 429 com mensagem e `Retry-After`. O bloqueio vale para toda a instância pelo prazo do provedor ou por 60 segundos se ele não indicar um prazo válido. |
-| Prazo de 20 segundos excedido, inclusive durante a leitura do corpo | 504 |
+| Prazo de 45 segundos excedido, inclusive durante a leitura do corpo | 504 |
 | Falha de comunicação, outro erro do provedor ou resposta inválida | 502 |
 
 Cada tentativa admitida consome o limite local, inclusive em caso de timeout.

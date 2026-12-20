@@ -187,6 +187,12 @@ class StudyApiIntegrationTest {
                     .andExpect(status().isBadRequest());
         }
 
+        for (String invalid : List.of("\"cardCount\":0", "\"cardCount\":21", "\"previousQuestions\":[\" \"]")) {
+            this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"subject\":\"A\",\"studySummaries\":[]," + invalid + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+
         this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"subject\":123,\"studySummaries\":[]}"))
                 .andExpect(status().isBadRequest());

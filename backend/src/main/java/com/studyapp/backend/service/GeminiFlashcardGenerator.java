@@ -32,10 +32,9 @@ import java.util.concurrent.TimeoutException;
 public class GeminiFlashcardGenerator {
     private static final URI ENDPOINT = URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
             + "gemini-3.1-flash-lite:generateContent");
-    private static final Map<String, Object> SCHEMA = Map.of("type", "array", "minItems", 1, "maxItems", 3,
-            "items", Map.of("type", "object", "properties", Map.of(
-                    "question", Map.of("type", "string"), "answer", Map.of("type", "string")),
-                    "required", List.of("question", "answer"), "additionalProperties", false));
+    private static final Map<String, Object> CARD_SCHEMA = Map.of("type", "object", "properties", Map.of(
+            "question", Map.of("type", "string"), "answer", Map.of("type", "string")),
+            "required", List.of("question", "answer"), "additionalProperties", false);
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -50,7 +49,7 @@ public class GeminiFlashcardGenerator {
     public GeminiFlashcardGenerator(ObjectMapper objectMapper, Validator validator,
             @Value("${studyapp.gemini.free-enabled}") boolean freeEnabled,
             @Value("${studyapp.gemini.api-key}") String apiKey) throws IOException {
-        this(objectMapper, validator, freeEnabled ? apiKey : "", ENDPOINT, Duration.ofSeconds(20), Clock.systemUTC());
+        this(objectMapper, validator, freeEnabled ? apiKey : "", ENDPOINT, Duration.ofSeconds(45), Clock.systemUTC());
     }
 
     GeminiFlashcardGenerator(ObjectMapper objectMapper, Validator validator, String apiKey, URI endpoint,
@@ -70,7 +69,8 @@ public class GeminiFlashcardGenerator {
 
         int length = request.studySummaries().stream().mapToInt(String::length).sum();
 
-        return this.generate(accountId, request.subject(), request, length, 8_000);
+        return this.generate(accountId, request.subject(), request, length, 8_000,
+                request.cardCount(), request.previousQuestions());
     }
 
     public List<Flashcard> generate(String accountId, FlashcardStudiesGenerationRequest request) {
@@ -89,13 +89,16 @@ public class GeminiFlashcardGenerator {
         Map<String, Object> studyMaterial = Map.of(
                 "subject", request.subject(),
                 "studies", request.studies(),
-                "notionSources", notionSources);
+                "notionSources", notionSources,
+                "cardCount", request.cardCount(),
+                "previousQuestions", request.previousQuestions());
 
-        return this.generate(accountId, request.subject(), studyMaterial, length, 20_000);
+        return this.generate(accountId, request.subject(), studyMaterial, length, 20_000,
+                request.cardCount(), request.previousQuestions());
     }
 
     private List<Flashcard> generate(String accountId, String subject, Object studyMaterial, int length,
-            int maximumLength) {
+            int maximumLength, int cardCount, List<String> previousQuestions) {
 
         if (length > maximumLength) {
             throw new IllegalArgumentException("O conteúdo selecionado para geração excede o limite permitido.");
@@ -105,7 +108,7 @@ public class GeminiFlashcardGenerator {
             throw new FlashcardGenerationException(Reason.UNAVAILABLE, "Geração pelo Gemini Free desativada.");
         }
 
-        HttpRequest httpRequest = this.request(studyMaterial);
+        HttpRequest httpRequest = this.request(studyMaterial, cardCount);
         this.flashcardGenerationQuota.reserve(accountId);
         HttpResponse<byte[]> response = this.send(httpRequest);
 
@@ -117,17 +120,18 @@ public class GeminiFlashcardGenerator {
             throw new FlashcardGenerationException(Reason.PROVIDER_FAILURE, "Gemini Free indisponível para geração.");
         }
 
-        return this.geminiFlashcardResponse.parse(response.body(), subject);
+        return this.geminiFlashcardResponse.parse(response.body(), subject, cardCount, previousQuestions);
     }
 
-    private HttpRequest request(Object studyMaterial) {
+    private HttpRequest request(Object studyMaterial, int cardCount) {
         try {
             var body = Map.of(
                     "systemInstruction", Map.of("parts", List.of(Map.of("text", this.prompt))),
                     "contents", List.of(Map.of("role", "user", "parts", List.of(
                             Map.of("text", this.objectMapper.writeValueAsString(studyMaterial))))),
-                    "generationConfig", Map.of("responseMimeType", "application/json", "responseJsonSchema", SCHEMA,
-                            "maxOutputTokens", 2048));
+                    "generationConfig", Map.of("responseMimeType", "application/json", "responseJsonSchema",
+                            Map.of("type", "array", "minItems", 1, "maxItems", cardCount, "items", CARD_SCHEMA),
+                            "maxOutputTokens", 8192));
             return HttpRequest.newBuilder(this.endpoint)
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", this.apiKey)

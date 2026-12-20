@@ -27,7 +27,7 @@ final class GeminiFlashcardResponse {
         this.validator = validator;
     }
 
-    List<Flashcard> parse(byte[] body, String subject) {
+    List<Flashcard> parse(byte[] body, String subject, int cardCount, List<String> previousQuestions) {
         try {
             JsonNode envelope = this.jsonReader.readTree(body);
             JsonNode candidates = envelope.path("candidates");
@@ -42,7 +42,8 @@ final class GeminiFlashcardResponse {
                 throw this.invalid();
             }
 
-            return this.cards(this.answerText(candidate.path("content").path("parts")), subject);
+            return this.cards(this.answerText(candidate.path("content").path("parts")), subject, cardCount,
+                    previousQuestions);
         } catch (IOException exception) {
             throw this.invalid();
         }
@@ -72,30 +73,46 @@ final class GeminiFlashcardResponse {
         return text.toString();
     }
 
-    private List<Flashcard> cards(String text, String subject) throws JsonProcessingException {
+    private List<Flashcard> cards(String text, String subject, int cardCount, List<String> previousQuestions)
+            throws JsonProcessingException {
         JsonNode array = this.jsonReader.readTree(text);
 
-        if (!array.isArray() || array.isEmpty() || array.size() > 3) {
+        if (!array.isArray() || array.isEmpty() || array.size() > cardCount) {
             throw this.invalid();
         }
 
         List<Flashcard> cards = new ArrayList<>();
         Set<String> questions = new HashSet<>();
 
+        for (String previous : previousQuestions) {
+            questions.add(this.questionKey(previous));
+        }
+
         for (JsonNode item : array) {
             String question = item.path("question").textValue();
             String answer = item.path("answer").textValue();
 
             if (!item.isObject() || item.size() != 2
-                    || !this.validator.validate(new SaveFlashcardRequest(subject, question, answer)).isEmpty()
-                    || !questions.add(question.strip().toLowerCase(Locale.ROOT))) {
+                    || !this.validator.validate(new SaveFlashcardRequest(subject, question, answer)).isEmpty()) {
                 throw this.invalid();
             }
 
-            cards.add(new Flashcard(question.strip(), answer.strip()));
+            // One repeated question does not justify discarding the batch and spending more quota.
+            if (questions.add(this.questionKey(question))) {
+                cards.add(new Flashcard(question.strip(), answer.strip()));
+            }
+
+        }
+
+        if (cards.isEmpty()) {
+            throw this.invalid();
         }
 
         return List.copyOf(cards);
+    }
+
+    private String questionKey(String question) {
+        return question.strip().toLowerCase(Locale.ROOT);
     }
 
     private FlashcardGenerationException invalid() {

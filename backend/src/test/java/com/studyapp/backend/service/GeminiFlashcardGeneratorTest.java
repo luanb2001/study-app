@@ -35,6 +35,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -43,7 +44,7 @@ import static org.mockito.Mockito.when;
 
 class GeminiFlashcardGeneratorTest {
     private static final FlashcardGenerationRequest INPUT = new FlashcardGenerationRequest("Astro de teste",
-            List.of("No catálogo fictício, Lumera tem sete luas."));
+            List.of("No catálogo fictício, Lumera tem sete luas."), null, null);
     private static final String CARDS = """
             [{"question":" Quantas luas tem Lumera? ","answer":"Sete."}]
             """;
@@ -121,7 +122,7 @@ class GeminiFlashcardGeneratorTest {
                 "Álgebra",
                 List.of(new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), "Igualdade entre expressões.", 30, 2)),
                 "4b6f3a0e-7a39-4c55-9d0b-5f6f0c1d2e3f",
-                List.of(notionPageId));
+                List.of(notionPageId), 10, List.of("O que é uma igualdade?"));
 
         this.geminiFlashcardGenerator.generate("conta-A", request,
                 List.of(new NotionSource("Equações", "Uma equação preserva a igualdade.")));
@@ -131,8 +132,27 @@ class GeminiFlashcardGeneratorTest {
         assertThat(material.path("notionSources").get(0).path("title").asText()).isEqualTo("Equações");
         assertThat(material.path("notionSources").get(0).path("content").asText())
                 .isEqualTo("Uma equação preserva a igualdade.");
+        assertThat(material.path("cardCount").asInt()).isEqualTo(10);
+        assertThat(material.path("previousQuestions").get(0).asText()).isEqualTo("O que é uma igualdade?");
+        assertThat(body.at("/generationConfig/responseJsonSchema/maxItems").asInt()).isEqualTo(10);
         assertThat(body.toString()).contains("Uma equação preserva a igualdade.").doesNotContain(notionPageId)
                 .doesNotContain("4b6f3a0e-7a39-4c55-9d0b-5f6f0c1d2e3f");
+    }
+
+    @Test
+    void generatesTheRequestedCountAndDropsRepeatedQuestions() throws Exception {
+        var cards = IntStream.rangeClosed(1, 20).mapToObj(i -> new Flashcard("Pergunta " + i, "R")).toList();
+        var repeated = List.of(new Flashcard(" já usada ", "R"), new Flashcard("Nova", "R"), new Flashcard("NOVA", "R"));
+        var bodies = List.of(this.envelope(this.objectMapper.writeValueAsString(cards), "STOP"),
+                this.envelope(this.objectMapper.writeValueAsString(repeated), "STOP"),
+                this.envelope(this.objectMapper.writeValueAsString(repeated.subList(0, 1)), "STOP"));
+        this.listen(exchange -> this.reply(exchange, 200, bodies.get(this.calls.get() - 1)), Duration.ofSeconds(5));
+        var request = new FlashcardGenerationRequest("Astro", List.of(), 20, List.of("Já usada"));
+
+        assertThat(this.geminiFlashcardGenerator.generate("a", request)).isEqualTo(cards);
+        assertThat(this.geminiFlashcardGenerator.generate("b", request)).containsExactly(new Flashcard("Nova", "R"));
+        assertThat(catchThrowableOfType(FlashcardGenerationException.class,
+                () -> this.geminiFlashcardGenerator.generate("c", request)).reason()).isEqualTo(Reason.PROVIDER_FAILURE);
     }
 
     @Test
@@ -219,7 +239,6 @@ class GeminiFlashcardGeneratorTest {
             "[{\"question\":\"q\",\"answer\":\" \"}]",
             "[{\"question\":\"q\",\"question\":\"p\",\"answer\":\"a\"}]",
             "[{\"question\":\"q\",\"answer\":\"a\",\"extra\":0}]",
-            "[{\"question\":\"q\",\"answer\":\"a\"},{\"question\":\" Q \",\"answer\":\"b\"}]",
             "[{\"question\":\"q\",\"answer\":\"a\"}] {}"})
     void rejectsInvalidGeneratedJsonWithoutPartialResults(String cards) throws Exception {
         byte[] body = this.envelope(cards, "STOP");
