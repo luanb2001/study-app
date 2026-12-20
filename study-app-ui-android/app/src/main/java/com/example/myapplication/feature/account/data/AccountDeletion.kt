@@ -8,6 +8,7 @@ import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.data.service.PomodoroNotificationService
+import com.example.myapplication.feature.study.data.local.FlashcardConsentStore
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.reminder.ReviewReminderReceiver
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
@@ -147,6 +148,7 @@ internal class AccountDeletion(
             StudySyncWorker.cancel(context, accountId).await()
             StudyDatabase(context).use { it.deleteAccountData(accountId) }
             PomodoroSessionStore.deleteAccountSession(context, accountId)
+            check(FlashcardConsentStore(context, accountId).clear())
             val syncStatus = context.getSharedPreferences(StudySyncWorker.SYNC_STATUS_PREFERENCES, Context.MODE_PRIVATE)
             check(syncStatus.edit().remove("${StudySyncWorker.ERROR_KEY}.$accountId").commit())
             this@AccountDeletion.accountSessionStore.finishDeletion(accountId)

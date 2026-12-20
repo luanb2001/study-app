@@ -74,17 +74,10 @@ internal fun FlashcardGenerationContent(
         this.ensureActive()
         val failure = result.exceptionOrNull() as? FlashcardGenerationFailure
         retryAtMillis = failure?.retryAtMillis ?: 0L
-        lastMessage = when (failure?.reason) {
-            FlashcardGenerationError.CONNECTION -> R.string.flashcards_generation_connection
-            FlashcardGenerationError.QUOTA -> R.string.flashcards_generation_quota
-            FlashcardGenerationError.SESSION -> R.string.flashcards_generation_session
-            FlashcardGenerationError.NOTION_RECONNECT -> R.string.flashcards_notion_reconnect
-            FlashcardGenerationError.NOTION_MISSING -> R.string.flashcards_notion_missing
-            else -> when {
-                result.isFailure -> R.string.flashcards_generation_error
-                result.getOrNull().isNullOrEmpty() -> R.string.flashcards_generation_empty
-                else -> 0
-            }
+        lastMessage = when {
+            result.isFailure -> flashcardGenerationMessage(failure)
+            result.getOrNull().isNullOrEmpty() -> R.string.flashcards_generation_empty
+            else -> 0
         }
         generation = result
     }
@@ -132,3 +125,13 @@ internal fun FlashcardGenerationContent(
     }
 
 }
+
+internal fun flashcardGenerationMessage(failure: Throwable?): Int =
+    when ((failure as? FlashcardGenerationFailure)?.reason) {
+        FlashcardGenerationError.CONNECTION -> R.string.flashcards_generation_connection
+        FlashcardGenerationError.QUOTA -> R.string.flashcards_generation_quota
+        FlashcardGenerationError.SESSION -> R.string.flashcards_generation_session
+        FlashcardGenerationError.NOTION_RECONNECT -> R.string.flashcards_notion_reconnect
+        FlashcardGenerationError.NOTION_MISSING -> R.string.flashcards_notion_missing
+        else -> R.string.flashcards_generation_error
+    }

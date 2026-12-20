@@ -4,6 +4,8 @@ import java.time.LocalDate
 
 const val MAX_FLASHCARD_STUDIES = 100
 const val MAX_FLASHCARD_SOURCE_CHARACTERS = 8_000
+const val DEFAULT_FLASHCARD_COUNT = 10
+const val MAX_FLASHCARD_COUNT = 20
 const val MAX_NOTION_FLASHCARD_PAGES = 5
 const val MAX_NOTION_CONNECTIONS = 10
 
@@ -12,7 +14,9 @@ data class FlashcardGenerationRequest(
     val studySummaries: List<String>,
     val studies: List<FlashcardStudyMetadata> = emptyList(),
     val notionConnectionId: String? = null,
-    val notionPageIds: List<String> = emptyList()
+    val notionPageIds: List<String> = emptyList(),
+    val cardCount: Int = DEFAULT_FLASHCARD_COUNT,
+    val previousQuestions: List<String> = emptyList()
 )
 
 data class FlashcardStudyMetadata(

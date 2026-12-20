@@ -3,6 +3,7 @@ package com.example.myapplication.feature.study.data.remote
 import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.study.domain.Flashcard
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_COUNT
 import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionAuthorizationStatus
@@ -48,6 +49,7 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
                 .put("subject", request.subject)
                 .put("studySummaries", JSONArray(request.studySummaries))
         }
+        payload.put("cardCount", request.cardCount).put("previousQuestions", JSONArray(request.previousQuestions))
         val path = if (usesSavedStudies) {
             "/api/flashcards/generate-from-studies"
         } else {
@@ -56,16 +58,11 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
         val response = JSONArray(
             this.studyHttpClient.request(
                 "POST", path, payload, accessToken,
-                expectedStatus = HttpURLConnection.HTTP_OK,
-                readTimeoutMillis = if (request.notionPageIds.isEmpty()) {
-                    GENERATION_TIMEOUT_MILLIS
-                } else {
-                    NOTION_GENERATION_TIMEOUT_MILLIS
-                }
+                expectedStatus = HttpURLConnection.HTTP_OK
             )
         )
 
-        if (response.length() > 3) throw JSONException("Too many flashcards.")
+        if (response.length() > MAX_FLASHCARD_COUNT) throw JSONException("Too many flashcards.")
 
         return (0 until response.length()).map { index ->
             val card = response.getJSONObject(index)
@@ -186,10 +183,6 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
     }
 
     private companion object {
-        const val GENERATION_TIMEOUT_MILLIS = 30_000
-
-        // The backend reads the chosen pages again before calling Gemini.
-        const val NOTION_GENERATION_TIMEOUT_MILLIS = 120_000
         const val NOTION_AUTHORIZATION_URL = "https://api.notion.com/v1/oauth/authorize?"
     }
 }

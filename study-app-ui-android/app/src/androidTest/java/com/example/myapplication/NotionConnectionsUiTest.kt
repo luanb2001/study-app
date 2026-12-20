@@ -69,6 +69,7 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
             this.awaitVisible("Pergunta")
 
             assertEquals("c1", this.notion.generated.single().notionConnectionId)
+            assertEquals("c1" to listOf("page-c1"), this.notion.reviewSource)
             assertEquals(listOf("page-c1"), this.notion.generated.single().notionPageIds)
         }
     }
@@ -118,6 +119,10 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
                                 flashcardGenerator = this.notion,
                                 notionPageSourceProvider = this.notion,
                                 onSave = { true },
+                                onNotionSourceChosen = { connectionId, pageIds ->
+                                    this.notion.reviewSource = connectionId to pageIds
+                                    true
+                                },
                                 onClose = {}
                             )
                         }
@@ -137,6 +142,7 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
         @Volatile var next = NotionAuthorizationStatus.CONNECTED
         @Volatile var searchFailure: FlashcardGenerationError? = null
         private val connections = CopyOnWriteArrayList<NotionConnection>()
+        @Volatile var reviewSource: Pair<String?, List<String>>? = null
         private var created = 0
 
         fun connect(): String {

@@ -107,9 +107,11 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 | T26 | Implementada — validação pendente | A API tolera o cold start observado, os formulários consideram o teclado, o título longo é truncado e a navegação evita duplicar o Pomodoro ativo. Build e validação visual não executados. |
 | T27 | Implementada — validação pendente | A demonstração recebe o assunto de revisão ou o assunto escolhido na coleção, junto dos resumos locais; não depende mais de Kotlin fixo. Revisão estática; build e testes não executados. |
 | T28 | Implementada — validação local aprovada; publicação pendente | 52 testes backend e 11 testes unitários Android aprovados; APK debug compilado; lint com 0 erros, 106 avisos e 2 dicas. A API publicada ainda não recebeu o endpoint. |
-| T29 | Implementada — validação aprovada | Gradle fixa Eclipse Temurin JDK 25 e provisiona uma distribuição completa; testes unitários, APK debug e lint passam sem configurar `JAVA_HOME` manualmente. |
+| T29 | Implementada — validação aprovada | Gradle fixa JDK 25 (Amazon Corretto desde 2026-12-19) e provisiona uma distribuição completa; testes unitários, APK debug e lint passam sem configurar `JAVA_HOME` manualmente. |
 | T30 | Implementada — validação local aprovada; modelo substituído pela T31 | A versão com conexão interna passou 57 testes backend e validação Android; não validava workspace real. O usuário escolheu OAuth individual e múltiplas conexões; as alterações atuais não foram validadas. |
-| T31 | Implementada — validação local aprovada; OAuth real pendente | Backend e Android suportam até dez conexões Notion por conta, com escolha por geração. Testes usam um Notion falso. Faltam criar a integração pública, cadastrar segredos, publicar e validar com um workspace real. |
+| T31 | Concluída | Até dez conexões Notion por conta, com escolha por geração. Testes locais com Notion falso; em 2026-12-19 o usuário publicou e confirmou o funcionamento com uma conta real. |
+| T32 | Implementada — validação local aprovada | A revisão usa cartões salvos e gera os que faltam, com quantidade adaptada. Falta publicar o backend e confirmar com o Gemini real. |
+| T33 | Implementada — validação local aprovada | A revisão começa pelos cartões salvos, confirma a saída, fixa as ações, pede permissão de envio e pode ser aberta pela coleção. Faltam conferir com o Gemini real e com o TalkBack. |
 
 ## E01 — preservação do trial
 
@@ -2898,6 +2900,18 @@ runtime da extensão Java do VS Code, que não contém `jlink`.
 **Estado: implementada e validada.** Android Studio deve sincronizar o projeto
 e baixar o JDK completo na primeira execução, com acesso à rede.
 
+### Correção em 2026-12-19
+
+O erro `jlink ... does not exist` voltou no Android Studio. O Java embutido na
+extensão Red Hat do VS Code também é Eclipse Adoptium 25 e tem `javac`, mas não
+`jlink`. Ele atendia ao critério `ADOPTIUM`, e o Android Studio reaproveitava o
+daemon iniciado com ele. O critério passou a `AMAZON` (Corretto), gerado por
+`updateDaemonJvm` e provisionado pelo Gradle.
+
+Iniciar o Gradle com o Java da extensão reproduziu a falha. Depois da troca,
+`:app:assembleDebug --rerun-tasks` passou nas mesmas condições, com o daemon
+antigo ainda ativo. O build pela interface do Android Studio não foi executado.
+
 ## T30 — integração Notion para embasar flashcards
 
 Em 2026-12-17, o usuário autorizou integrar anotações do Notion à geração
@@ -2998,4 +3012,78 @@ da T30.
 - O handoff informa deploy automático após push, mas `render.yaml` define
   `autoDeployTrigger: "off"`. Confirmar no painel antes de publicar.
 
-**Estado: implementada e validada localmente; validação com OAuth real pendente.**
+**Estado: concluída.** O usuário publicou e confirmou a integração com uma conta
+real em 2026-12-19. Múltiplas contas reais não foram verificadas.
+
+## T32 — revisão com cartões reais e quantidade adaptada
+
+Em 2026-12-19, o usuário relatou que a revisão abria apenas a demonstração e que
+três perguntas eram poucas. Pediu geração automática ao abrir a revisão, dez
+perguntas por padrão, cartões diferentes a cada revisão e quantidade ajustada à
+facilidade de lembrar. As regras estão em `APP_RULES.md`.
+
+- Backend: `cardCount` e `previousQuestions` nas rotas de geração; limite de 20
+  cartões; prazo do Gemini de 45 segundos; perguntas repetidas são descartadas sem
+  perder o lote. Pedidos sem `cardCount` continuam limitados a três.
+- Android: `FlashcardReviewPlanner`, `FlashcardReviewLoader` e
+  `FlashcardReviewScreen`; SQLite na versão 6, com avaliações e preferências por
+  assunto, incluídas no vínculo e na exclusão da conta.
+- Removido o teste que exigia a demonstração para contas autenticadas. A
+  demonstração sem conta é coberta por `FlashcardReviewUiTest`.
+
+### Validação em 2026-12-19
+
+- `mvn -o clean test` com H2: 67 testes, 0 falhas.
+- PostgreSQL 18, `FlashcardPostgresIT` e `MigrationPostgresIT`: 9 testes, 0 falhas.
+- `:app:testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: aprovados; lint com 0 erros, 108 avisos e 2 dicas.
+- 14 testes unitários do Android, com 0 falhas.
+- Suíte instrumentada em emulador temporário com Android 37, sem rede e com dados
+  limpos por classe. Na primeira execução, só `upgradingV4PreservesTheExistingQueueAndCursor`
+  falhou: ele simulava o banco antigo sem remover as tabelas novas. Corrigido, passou
+  ao repetir `FlashcardSyncTest`. Os testes que exigem um backend isolado são
+  ignorados nessa execução.
+
+### Limitações
+
+- Nenhuma geração com o Gemini real foi executada nesta tarefa. A quantidade e a
+  qualidade das perguntas dependem do tamanho do material.
+- O servidor permite dez gerações por dia no total e uma por minuto por conta.
+- Avaliações, quantidade e páginas do Notion lembradas não são sincronizadas.
+- `FlashcardAndroidHttpsIT` foi atualizado e compilado, mas não executado.
+
+## T33 — experiência da revisão com flashcards
+
+Em 2026-12-19, após uma análise de design da versão com a T32, o usuário aprovou
+as oito melhorias propostas. As regras estão em `APP_RULES.md`.
+
+- `FlashcardReviewLoader` entrega os cartões salvos antes de gerar os demais;
+  `FlashcardReviewScreen` acrescenta os novos sem mudar a ordem dos já exibidos.
+  Antes, sem rede, a tela esperou cerca de dois minutos com cinco cartões salvos.
+- `FlashcardSimilarity` descarta perguntas com as mesmas palavras e separa as
+  relacionadas. É uma comparação por palavras: não reconhece sinônimos.
+- `FlashcardReviewEntry` e `FlashcardConsentStore` pedem permissão na primeira
+  geração em uma revisão, por conta e aparelho. Excluir a conta apaga a permissão.
+- Confirmação ao sair, barra inferior oculta na revisão, ações fixas, progresso,
+  exclusão do cartão atual e anúncios para leitor de tela.
+- **Revisar este assunto** na coleção. Decisão: antes da data prevista, a conclusão
+  mantém o calendário, para revisões repetidas não pularem intervalos.
+
+### Validação em 2026-12-19
+
+- `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+  :app:lintDebug`: BUILD SUCCESSFUL; 15 testes unitários, 0 falhas; lint com 0
+  erros, 110 avisos e 2 dicas.
+- Suíte instrumentada completa em emulador descartável com Android 37, sem rede e
+  com dados limpos por classe. Só `reviewingBeforeTheDueDateKeepsTheCalendar`, novo,
+  falhou, por erro na preparação do próprio teste. Corrigido, os 9 testes de
+  `FlashcardReviewUiTest` passaram; as outras classes não foram repetidas.
+- Conferência visual no emulador: temas claro e escuro, fonte a 200% e paisagem.
+
+### Limitações
+
+- Nenhuma geração com o Gemini real foi executada.
+- Os anúncios do TalkBack não foram ouvidos com o leitor ativo.
+- Não há opção na interface para retirar a permissão de envio já concedida.
+
+**Estado: implementada e validada localmente.**

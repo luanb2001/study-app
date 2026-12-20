@@ -8,6 +8,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
+import com.example.myapplication.feature.study.domain.FlashcardReviewResult
+import com.example.myapplication.feature.study.domain.FlashcardReviewState
 import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import com.example.myapplication.feature.study.domain.StudyProgressCalculator
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
@@ -49,6 +51,28 @@ class LocalStudyRepository(
 
     override suspend fun deleteFlashcard(id: String) = this.saveLocalChange {
         this.studyDataStore.deleteFlashcard(id)
+    }
+
+    override suspend fun flashcardReviewState(subject: String): FlashcardReviewState = withContext(Dispatchers.IO) {
+        this@LocalStudyRepository.studyDataStore.flashcardReviewState(subject)
+    }
+
+    override suspend fun saveFlashcardNotionSource(
+        subject: String, connectionId: String?, pageIds: List<String>
+    ): Boolean = this.saveLocalChange {
+        this.studyDataStore.saveFlashcardNotionSource(subject, connectionId, pageIds)
+        false
+    }
+
+    override suspend fun completeFlashcardReview(
+        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>
+    ): FlashcardReviewResult? {
+        var result: FlashcardReviewResult? = null
+        val saved = this.saveLocalChange {
+            result = this.studyDataStore.completeFlashcardReview(sessionId, subject, ratings)
+            true
+        }
+        return result.takeIf { saved }
     }
 
     private val studyEntries = mutableStateListOf(*this@LocalStudyRepository.studyDataStore.loadStudies().toTypedArray())

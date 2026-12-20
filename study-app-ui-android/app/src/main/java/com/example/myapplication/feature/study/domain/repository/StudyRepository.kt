@@ -1,5 +1,7 @@
 package com.example.myapplication.feature.study.domain.repository
 
+import com.example.myapplication.feature.study.domain.FlashcardReviewResult
+import com.example.myapplication.feature.study.domain.FlashcardReviewState
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
@@ -23,6 +25,16 @@ interface StudyRepository {
     suspend fun saveGeneratedFlashcards(cards: List<StoredFlashcard>): Boolean
 
     suspend fun deleteFlashcard(id: String): Boolean
+
+    suspend fun flashcardReviewState(subject: String): FlashcardReviewState
+
+    /** Remembers the pages the user approved, so later reviews of the subject can use them. */
+    suspend fun saveFlashcardNotionSource(subject: String, connectionId: String?, pageIds: List<String>): Boolean
+
+    /** Applies the session at most once. Returns null when the local write needs a retry. */
+    suspend fun completeFlashcardReview(
+        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>
+    ): FlashcardReviewResult?
 
     // Backend: GET /api/studies
     fun all(): List<StudyEntry>

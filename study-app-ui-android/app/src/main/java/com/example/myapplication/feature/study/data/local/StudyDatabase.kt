@@ -11,6 +11,13 @@ import com.example.myapplication.feature.study.data.sync.DownloadedSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
 import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
+import com.example.myapplication.feature.study.domain.FlashcardRating
+import com.example.myapplication.feature.study.domain.FlashcardReviewPlanner
+import com.example.myapplication.feature.study.domain.FlashcardReviewResult
+import com.example.myapplication.feature.study.domain.FlashcardReviewSettings
+import com.example.myapplication.feature.study.domain.FlashcardReviewState
+import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
+import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
@@ -118,6 +125,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         """.trimIndent())
         this.createSyncRejections(db)
         this.createFlashcards(db)
+        this.createFlashcardReviews(db)
         db.execSQL("CREATE INDEX idx_study_account_date ON study_entries(account_id, study_date)")
         db.execSQL("CREATE INDEX idx_scheduled_account_date ON scheduled_studies(account_id, study_date)")
         db.execSQL("CREATE INDEX idx_pending_account_created ON pending_changes(account_id, created_at)")
@@ -180,6 +188,10 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             this.createFlashcards(db)
         }
 
+        if (oldVersion < 6) {
+            this.createFlashcardReviews(db)
+        }
+
     }
 
     private fun createFlashcards(db: SQLiteDatabase) {
@@ -189,6 +201,137 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
                 question TEXT NOT NULL, answer TEXT NOT NULL, PRIMARY KEY (account_id, id)
             )
         """.trimIndent())
+    }
+
+    private fun createFlashcardReviews(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE flashcard_ratings (
+                account_id TEXT NOT NULL, card_id TEXT NOT NULL, difficulty TEXT NOT NULL,
+                reviewed_at INTEGER NOT NULL, PRIMARY KEY (account_id, card_id)
+            )
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TABLE flashcard_review_settings (
+                account_id TEXT NOT NULL, subject_key TEXT NOT NULL, card_count INTEGER NOT NULL,
+                notion_connection_id TEXT, notion_page_ids TEXT NOT NULL, last_session_id TEXT,
+                PRIMARY KEY (account_id, subject_key)
+            )
+        """.trimIndent())
+    }
+
+    fun loadFlashcardReviewState(accountId: String, subject: String): FlashcardReviewState = this.inTransaction {
+        val subjectKey = studySubjectKey(subject)
+        FlashcardReviewState(
+            cards = this.loadFlashcards(accountId).filter { studySubjectKey(it.subject) == subjectKey },
+            ratings = this.loadFlashcardRatings(accountId),
+            settings = this.loadFlashcardReviewSettings(accountId, subjectKey).first
+        )
+    }
+
+    private fun loadFlashcardRatings(accountId: String): Map<String, FlashcardRating> =
+        super.readableDatabase.rawQuery(
+            "SELECT card_id, difficulty, reviewed_at FROM flashcard_ratings WHERE account_id = ?", arrayOf(accountId)
+        ).use { cursor ->
+            buildMap {
+
+                while (cursor.moveToNext()) {
+                    put(
+                        cursor.getString(0),
+                        FlashcardRating(ReviewDifficulty.valueOf(cursor.getString(1)), cursor.getLong(2))
+                    )
+                }
+
+            }
+        }
+
+    /** Returns the settings and the ID of the last completed session. */
+    private fun loadFlashcardReviewSettings(
+        accountId: String, subjectKey: String
+    ): Pair<FlashcardReviewSettings, String?> = super.readableDatabase.rawQuery(
+        """
+            SELECT card_count, notion_connection_id, notion_page_ids, last_session_id
+            FROM flashcard_review_settings WHERE account_id = ? AND subject_key = ?
+        """.trimIndent(),
+        arrayOf(accountId, subjectKey)
+    ).use { cursor ->
+        if (cursor.moveToFirst()) {
+            val pageIds = JSONArray(cursor.getString(2))
+            FlashcardReviewSettings(
+                cursor.getInt(0), cursor.getString(1), (0 until pageIds.length()).map(pageIds::getString)
+            ) to cursor.getString(3)
+        } else {
+            FlashcardReviewSettings() to null
+        }
+    }
+
+    private fun saveFlashcardReviewSettings(
+        accountId: String, subjectKey: String, settings: FlashcardReviewSettings, lastSessionId: String?
+    ) {
+        val values = ContentValues().apply {
+            put("account_id", accountId)
+            put("subject_key", subjectKey)
+            put("card_count", settings.cardCount)
+            put("notion_connection_id", settings.notionConnectionId)
+            put("notion_page_ids", JSONArray(settings.notionPageIds).toString())
+            put("last_session_id", lastSessionId)
+        }
+        super.writableDatabase.replaceOrThrow("flashcard_review_settings", null, values)
+    }
+
+    fun saveFlashcardNotionSource(
+        accountId: String, subject: String, connectionId: String?, pageIds: List<String>
+    ) = this.inTransaction {
+        val subjectKey = studySubjectKey(subject)
+        val (settings, lastSessionId) = this.loadFlashcardReviewSettings(accountId, subjectKey)
+        this.saveFlashcardReviewSettings(
+            accountId, subjectKey,
+            settings.copy(notionConnectionId = connectionId, notionPageIds = pageIds), lastSessionId
+        )
+    }
+
+    /** Applies a review session once. Repeating the same [sessionId] returns the result already saved. */
+    fun completeFlashcardReviewAndEnqueue(
+        accountId: String, sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>
+    ): FlashcardReviewResult = this.inTransaction {
+        val subjectKey = studySubjectKey(subject)
+        val (settings, lastSessionId) = this.loadFlashcardReviewSettings(accountId, subjectKey)
+        val review = this.loadReviews(accountId).firstOrNull { studySubjectKey(it.subject) == subjectKey }
+
+        if (lastSessionId == sessionId && review != null) {
+            return@inTransaction FlashcardReviewResult(review, settings.cardCount)
+        }
+
+        val reviewedAt = System.currentTimeMillis()
+
+        ratings.forEach { (cardId, difficulty) ->
+            val values = ContentValues().apply {
+                put("account_id", accountId)
+                put("card_id", cardId)
+                put("difficulty", difficulty.name)
+                put("reviewed_at", reviewedAt)
+            }
+            super.writableDatabase.replaceOrThrow("flashcard_ratings", null, values)
+        }
+
+        val interval = SpacedRepetitionSchedule.intervalIndexAfterReview(
+            review?.intervalIndex ?: 0, FlashcardReviewPlanner.outcome(ratings.values)
+        )
+        val today = LocalDate.now()
+
+        // Practice before the due date keeps the calendar; otherwise repeated reviews would skip intervals.
+        val isEarly = review != null && review.dueDate.isAfter(today)
+        val next = if (isEarly) checkNotNull(review) else ReviewSchedule(
+            subject = review?.subject ?: subject,
+            dueDate = SpacedRepetitionSchedule.dueDate(today, interval),
+            intervalIndex = interval,
+            id = review?.id ?: stableReviewId(accountId, subject)
+        )
+        val cardCount = FlashcardReviewPlanner.nextCardCount(settings.cardCount, ratings.values)
+
+        if (!isEarly) this.saveReviewAndEnqueue(accountId, next)
+
+        this.saveFlashcardReviewSettings(accountId, subjectKey, settings.copy(cardCount = cardCount), sessionId)
+        FlashcardReviewResult(next, cardCount)
     }
 
     fun loadFlashcards(accountId: String): List<StoredFlashcard> = super.readableDatabase.rawQuery(
@@ -1060,8 +1203,8 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
     internal fun deleteAccountData(accountId: String) = this.inTransaction {
         val db = super.writableDatabase
         val tables = listOf(
-            "study_entries", "scheduled_studies", "review_schedules", "flashcards", "pending_changes",
-            "sync_entity_versions", "sync_state", "sync_conflicts", "sync_rejections"
+            "study_entries", "scheduled_studies", "review_schedules", "flashcards", "flashcard_ratings",
+            "flashcard_review_settings", "pending_changes", "sync_entity_versions", "sync_state", "sync_conflicts", "sync_rejections"
         )
 
         tables.forEach { table -> db.delete(table, "account_id = ?", arrayOf(accountId)) }
@@ -1093,6 +1236,14 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             )
 
             db.execSQL("UPDATE flashcards SET account_id = ? WHERE account_id IN (?, ?)", arrayOf(accountId, *scopes))
+
+            for (table in listOf("flashcard_ratings", "flashcard_review_settings")) {
+                // An account used before on this device keeps its own progress.
+                db.execSQL(
+                    "UPDATE OR IGNORE $table SET account_id = ? WHERE account_id IN (?, ?)", arrayOf(accountId, *scopes)
+                )
+                db.delete(table, "account_id IN (?, ?)", scopes)
+            }
 
             cards.forEach { this.enqueueChange(accountId, FLASHCARD, it.id, UPSERT, it.toPayload()) }
 
@@ -1306,7 +1457,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         const val UPSERT = "UPSERT"
         const val DELETE = "DELETE"
         private const val DATABASE_NAME = "study_app.db"
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
         private const val LEGACY_MIGRATION_KEY = "legacy_data_migrated_to_sqlite"
         private const val LEGACY_STUDIES_KEY = "user_study_entries"
         private const val LEGACY_SCHEDULED_KEY = "user_scheduled_studies"

@@ -18,22 +18,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
-import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
-import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
-import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_SOURCE_CHARACTERS
-import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_STUDIES
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.model.StudyEntry
+import com.example.myapplication.feature.study.domain.prepareStudyFlashcardRequest
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.ui.theme.spacing
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun StudyMetadataFlashcardGenerationScreen(
@@ -42,11 +41,13 @@ internal fun StudyMetadataFlashcardGenerationScreen(
     flashcardGenerator: FlashcardGenerator,
     notionPageSourceProvider: NotionPageSourceProvider?,
     onSave: suspend (List<StoredFlashcard>) -> Boolean,
+    onNotionSourceChosen: suspend (String?, List<String>) -> Boolean,
     onClose: () -> Unit
 ) {
     val preparedRequest = remember(subject, studies) {
         prepareStudyFlashcardRequest(subject, studies)
     }
+    val coroutineScope = rememberCoroutineScope()
     var confirmed by rememberSaveable(subject) { mutableStateOf(false) }
     var notionConnectionId by rememberSaveable(subject) { mutableStateOf<String?>(null) }
     var notionPageIds by rememberSaveable(subject) { mutableStateOf(emptyList<String>()) }
@@ -166,7 +167,12 @@ internal fun StudyMetadataFlashcardGenerationScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Button(
-            onClick = { confirmed = true },
+            onClick = {
+                confirmed = true
+                coroutineScope.launch {
+                    onNotionSourceChosen(notionConnectionId.takeIf { notionPageIds.isNotEmpty() }, notionPageIds)
+                }
+            },
             enabled = preparedRequest.request.studies.isNotEmpty() &&
                 (notionPageIds.isEmpty() || notionPreviewed),
             modifier = Modifier.fillMaxWidth()
@@ -177,51 +183,4 @@ internal fun StudyMetadataFlashcardGenerationScreen(
             Text(stringResource(R.string.cancel))
         }
     }
-}
-
-private data class PreparedStudyFlashcardRequest(
-    val request: FlashcardGenerationRequest,
-    val omittedForLimits: Int,
-    val withoutDescription: Int
-)
-
-private fun prepareStudyFlashcardRequest(
-    subject: String,
-    studies: List<StudyEntry>
-): PreparedStudyFlashcardRequest {
-    val describedStudies = studies
-        .filter { it.description.isNotBlank() }
-        .sortedByDescending { it.date }
-    val selectedStudies = mutableListOf<FlashcardStudyMetadata>()
-    var totalDescriptionLength = 0
-
-    for (study in describedStudies) {
-        val description = study.description.trim()
-
-        if (selectedStudies.size >= MAX_FLASHCARD_STUDIES) {
-            break
-        }
-
-        if (totalDescriptionLength + description.length > MAX_FLASHCARD_SOURCE_CHARACTERS) {
-            continue
-        }
-
-        selectedStudies += FlashcardStudyMetadata(
-            date = study.date,
-            description = description,
-            durationMinutes = study.durationMinutes,
-            sessionCount = study.sessionCount
-        )
-        totalDescriptionLength += description.length
-    }
-
-    return PreparedStudyFlashcardRequest(
-        request = FlashcardGenerationRequest(
-            subject = subject,
-            studySummaries = emptyList(),
-            studies = selectedStudies
-        ),
-        omittedForLimits = describedStudies.size - selectedStudies.size,
-        withoutDescription = studies.size - describedStudies.size
-    )
 }

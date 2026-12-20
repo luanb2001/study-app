@@ -751,6 +751,9 @@ fun BottomNavigation(navController: NavHostController) {
         else -> selectedRootRoute
     }
 
+    // Leaving a review goes through its own confirmation.
+    if (currentRoute == Routes.FLASHCARD_REVIEW) return
+
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp

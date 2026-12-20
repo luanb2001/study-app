@@ -8,21 +8,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,7 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.Flashcard
@@ -73,37 +84,18 @@ fun FlashcardsScreen(
     val dateFormatter = remember {
         DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
     }
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(MaterialTheme.spacing.large),
-        verticalArrangement = Arrangement.Top
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
-            Text(
-                text = stringResource(
-                    if (onComplete == null) R.string.flashcards_option_title else R.string.flashcards_title
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-        }
-        Text(
-            text = subject,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.primary
+    Column(modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large)) {
+        FlashcardReviewHeader(
+            subject = subject,
+            label = stringResource(if (onComplete == null) R.string.flashcards_demo_title else R.string.flashcards_title),
+            onBack = onBack
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
         if (isCompleted) {
-            CompletedReviewContent(completedSchedule, dateFormatter, onFinish)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                CompletedReviewContent(completedSchedule, dateFormatter, onFinish)
+            }
         } else {
             FlashcardGenerationContent(request, flashcardGenerator) { cards ->
                 val selectedCardIndex = currentCardIndex.coerceAtMost(cards.lastIndex)
@@ -124,7 +116,8 @@ fun FlashcardsScreen(
                             isAnswerRevealed = false
                         }
 
-                    }
+                    },
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -133,10 +126,11 @@ fun FlashcardsScreen(
 }
 
 @Composable
-private fun CompletedReviewContent(
+internal fun CompletedReviewContent(
     schedule: ReviewSchedule?,
     dateFormatter: DateTimeFormatter,
-    onFinish: () -> Unit
+    onFinish: () -> Unit,
+    nextCardCount: Int? = null
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -171,6 +165,14 @@ private fun CompletedReviewContent(
                 )
             }
 
+            if (nextCardCount != null) {
+                Text(
+                    text = stringResource(R.string.flashcards_next_count, nextCardCount),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
             Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (schedule == null) R.string.flashcards_demo_exit else R.string.flashcards_finish))
@@ -180,35 +182,106 @@ private fun CompletedReviewContent(
 }
 
 @Composable
-private fun FlashcardSessionContent(
+internal fun FlashcardReviewHeader(subject: String, label: String, onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(R.string.back)
+            )
+        }
+        Column {
+            Text(
+                text = subject,
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/** Only the card scrolls. The actions stay in the same place for every question. */
+@Composable
+internal fun FlashcardSessionContent(
     cards: List<Flashcard>,
     currentCardIndex: Int,
     isAnswerRevealed: Boolean,
     onRevealAnswer: () -> Unit,
-    onRateCard: (ReviewDifficulty) -> Unit
+    onRateCard: (ReviewDifficulty) -> Unit,
+    modifier: Modifier = Modifier,
+    notice: String? = null,
+    onDeleteCard: (() -> Unit)? = null
 ) {
     val currentCard = cards[currentCardIndex]
-    Text(
-        text = stringResource(
-            R.string.flashcard_progress,
-            currentCardIndex + 1,
-            cards.size
-        ),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-    FlashcardCard(card = currentCard, isAnswerRevealed = isAnswerRevealed)
-    Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
+    val scrollState = key(currentCardIndex, currentCard) { rememberScrollState() }
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(
+                R.string.flashcard_progress,
+                currentCardIndex + 1,
+                cards.size
+            ),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraSmall))
+        LinearProgressIndicator(
+            progress = { currentCardIndex.toFloat() / cards.size },
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { }
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+        Column(modifier = Modifier.weight(1f).verticalScroll(scrollState)) {
 
-    if (isAnswerRevealed) {
-        FlashcardDifficultyOptions(onRateCard)
-    } else {
-        Button(onClick = onRevealAnswer, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.reveal_flashcard_answer))
+            if (notice != null) {
+                Text(
+                    text = notice,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+            }
+
+            FlashcardCard(card = currentCard, isAnswerRevealed = isAnswerRevealed)
+
+            if (isAnswerRevealed) {
+                Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+                Text(
+                    text = stringResource(R.string.flashcard_difficulty_help),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (onDeleteCard != null) {
+                    TextButton(
+                        onClick = onDeleteCard,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text(stringResource(R.string.flashcard_delete))
+                    }
+                }
+            }
+
         }
-    }
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
+        if (isAnswerRevealed) {
+            FlashcardDifficultyOptions(onRateCard)
+        } else {
+            Button(onClick = onRevealAnswer, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.reveal_flashcard_answer))
+            }
+        }
+
+    }
 }
 
 @Composable
@@ -232,6 +305,10 @@ private fun FlashcardCard(card: Flashcard, isAnswerRevealed: Boolean) {
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
             Text(
                 text = card.question,
+                modifier = Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                },
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -246,6 +323,7 @@ private fun FlashcardCard(card: Flashcard, isAnswerRevealed: Boolean) {
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
                 Text(
                     text = card.answer,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -293,9 +371,13 @@ private fun DifficultyButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    OutlinedButton(
+    FilledTonalButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 48.dp),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp)
     ) {
         Text(label, style = MaterialTheme.typography.labelLarge)

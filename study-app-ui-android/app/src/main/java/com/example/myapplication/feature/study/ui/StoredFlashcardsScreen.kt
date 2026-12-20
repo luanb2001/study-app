@@ -24,8 +24,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.ui.components.ConfirmActionDialog
 import com.example.myapplication.ui.components.LocalSaveFeedback
@@ -38,11 +42,13 @@ import java.util.UUID
 internal fun StoredFlashcardsScreen(
     studyRepository: StudyRepository,
     onBack: () -> Unit,
+    onReviewSubject: (String) -> Unit,
     onGenerateExamples: (String) -> Unit,
     onGenerate: (() -> Unit)? = null,
     onGenerateFromStudies: ((String) -> Unit)? = null
 ) {
     val cards = studyRepository.flashcards()
+    val cardsBySubject = cards.groupBy { studySubjectKey(it.subject) }
     val exampleSubjects = studyRepository.all()
         .sortedByDescending { it.date }
         .map { it.subject.trim() }
@@ -137,21 +143,48 @@ internal fun StoredFlashcardsScreen(
             }
         }
 
-        items(cards, key = { it.id }) { card ->
-            Column(modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.spacing.small)) {
-                Text(card.subject, style = MaterialTheme.typography.labelLarge)
-                Text(card.question, style = MaterialTheme.typography.titleMedium)
-                Text(card.answer)
-                Row {
-                    TextButton(onClick = {
-                        creating = false
-                        editing = card.id
-                    }) {
-                        Text(stringResource(R.string.flashcard_edit))
+        cardsBySubject.forEach { (subjectKey, subjectCards) ->
+            val subject = subjectCards.first().subject
+
+            item(key = "subject-$subjectKey") {
+                SubjectReviewHeader(subject, onReview = { onReviewSubject(subject) })
+            }
+
+            items(subjectCards, key = { it.id }) { card ->
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.spacing.small)) {
+                    Text(card.question, style = MaterialTheme.typography.titleMedium)
+                    Text(card.answer)
+                    Row {
+                        TextButton(onClick = {
+                            creating = false
+                            editing = card.id
+                        }) {
+                            Text(stringResource(R.string.flashcard_edit))
+                        }
+                        TextButton(onClick = { deleting = card.id }) { Text(stringResource(R.string.delete)) }
                     }
-                    TextButton(onClick = { deleting = card.id }) { Text(stringResource(R.string.delete)) }
                 }
             }
+        }
+
+    }
+}
+
+@Composable
+private fun SubjectReviewHeader(subject: String, onReview: () -> Unit) {
+    val reviewDescription = stringResource(R.string.flashcards_review_subject_accessibility, subject)
+    Column(modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.large)) {
+        Text(
+            text = subject,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Button(
+            onClick = onReview,
+            modifier = Modifier.semantics { contentDescription = reviewDescription }
+        ) {
+            Text(stringResource(R.string.flashcards_review_subject))
         }
     }
 }

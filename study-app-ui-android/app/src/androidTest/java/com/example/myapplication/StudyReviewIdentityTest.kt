@@ -4,14 +4,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
-import android.os.Build
-import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
-import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
-import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.example.myapplication.core.data.APP_PREFERENCES_NAME
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
@@ -130,44 +125,6 @@ class StudyReviewIdentityTest {
     }
 
     @Test
-    fun completingTheFlashcardDemoKeepsTheAuthenticatedReviewUnchanged() {
-        val session = this.apiClient().authenticate("t04-other@example.test", this.testPassword())
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val sessionStore = AccountSessionStore(context)
-        val study = StudyEntry(LocalDate.now().minusDays(1), "Spring Transactions", "Resumo privado", 25)
-        val review = ReviewSchedule(study.subject, LocalDate.now(), intervalIndex = 0)
-        sessionStore.save(session)
-
-        try {
-            assertTrue(context.getSharedPreferences(APP_PREFERENCES_NAME, Context.MODE_PRIVATE)
-                .edit().putBoolean("has_completed_onboarding", true).commit())
-            StudyDatabase(context).use { database ->
-                database.replaceStudies(session.accountId, listOf(study))
-                database.replaceReviews(session.accountId, listOf(review))
-
-                ActivityScenario.launch(MainActivity::class.java).use {
-                    this.tapText(study.subject)
-                    this.tapText(context.getString(R.string.review_with_flashcards))
-
-                    repeat(3) {
-                        this.tapText(context.getString(R.string.reveal_flashcard_answer))
-                        this.tapText(context.getString(R.string.flashcard_easy))
-                    }
-
-                    this.tapText(context.getString(R.string.flashcards_demo_exit))
-                }
-
-                assertEquals(study, database.loadStudies(session.accountId).single { it.subject == study.subject })
-                assertEquals(review, database.loadReviews(session.accountId).single { it.subject == review.subject })
-                assertTrue(database.pendingChanges(session.accountId, 10).isEmpty())
-            }
-        } finally {
-            sessionStore.clear()
-        }
-    }
-
-    @Test
     fun twoAuthenticatedClientsKeepReviewIdentityThroughRealSync() {
         val testPassword = this.testPassword()
         val studyApiClient = this.apiClient()
@@ -242,46 +199,6 @@ class StudyReviewIdentityTest {
         assumeTrue("Run with t04Password against an isolated backend with verified T04 accounts.",
             !password.isNullOrBlank())
         return requireNotNull(password)
-    }
-
-    private fun tapText(label: String) {
-        val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val deadline = SystemClock.elapsedRealtime() + 10_000L
-        val click = AccessibilityAction.ACTION_CLICK
-
-        do {
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                uiAutomation.clearCache()
-            }
-
-            val nodes = uiAutomation.rootInActiveWindow?.let { this.visibleDescendants(it).toList() }.orEmpty()
-            val target = nodes.asSequence()
-                .filter { it.text?.toString() == label }
-                .flatMap { generateSequence(it) { node -> node.parent } }
-                .firstOrNull { it.isEnabled && click in it.actionList }
-
-            if (target != null) {
-                assertTrue(target.performAction(click.id))
-                return
-            }
-
-            val scroll = AccessibilityAction.ACTION_SCROLL_FORWARD
-            nodes.firstOrNull { scroll in it.actionList }?.performAction(scroll.id)
-            SystemClock.sleep(200L)
-        } while (SystemClock.elapsedRealtime() < deadline)
-
-        error("Control '$label' was not available.")
-    }
-
-    private fun visibleDescendants(node: AccessibilityNodeInfo): Sequence<AccessibilityNodeInfo> = sequence {
-
-        if (node.isVisibleToUser) yield(node)
-
-        for (index in 0 until node.childCount) {
-            node.getChild(index)?.let { yieldAll(this@StudyReviewIdentityTest.visibleDescendants(it)) }
-        }
-
     }
 
     private fun assertEmpty(studyRepository: LocalStudyRepository) {

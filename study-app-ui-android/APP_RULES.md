@@ -201,9 +201,32 @@ selecionados** adiciona os cartões escolhidos e suas alterações pendentes
 em uma única transação SQLite. Cancelar descarta o rascunho e preserva a
 coleção.
 
-Ao abrir uma revisão pelo **Início**, o usuário pode revisar o assunto com Pomodoro (25/5 minutos, quatro sessões) ou experimentar a demonstração de flashcards. A demonstração usa o assunto selecionado e os resumos locais dos estudos correspondentes pelo contrato assíncrono `FlashcardGenerator`. Ela permanece isolada e não atualiza o calendário nem o histórico. As telas de geração distinguem carregamento, lista vazia e falha e permitem nova tentativa após um resultado vazio ou falha.
+Ao abrir uma revisão pelo **Início**, o usuário escolhe entre Pomodoro (25/5 minutos, quatro sessões) e flashcards.
 
-Cada cartão mostra primeiro a pergunta; depois de revelar a resposta, o usuário avalia com **Errei**, **Difícil** ou **Fácil**. As avaliações da demonstração servem apenas para avançar nos cartões. O calendário e o histórico da conta permanecem iguais após a demonstração.
+A revisão com flashcards monta os cartões ao abrir, sem passar pelo editor:
+
+1. Cartões avaliados por último como **Errei** ou **Difícil** voltam primeiro, em até metade da revisão.
+2. Em seguida entram os cartões salvos do assunto que ainda não foram revisados.
+3. O que faltar é gerado pelo Gemini Free com as descrições dos estudos, evitando as perguntas já salvas. Os cartões novos entram na coleção.
+4. Se a geração falhar ou vier incompleta, cartões salvos avaliados como **Fácil** completam a revisão, começando pelos menos recentes. Um aviso informa a falha.
+
+A revisão começa pelos cartões dos passos 1 e 2 enquanto as perguntas novas são geradas; elas entram depois deles. Se os cartões disponíveis acabarem antes, é possível esperar ou tocar em **Continuar sem perguntas novas**. As perguntas geradas depois disso ficam na coleção.
+
+Uma pergunta gerada com praticamente as mesmas palavras de outra já salva é descartada. Perguntas relacionadas continuam na revisão, mas o app evita mostrá-las em sequência. A comparação é feita no aparelho, pelas palavras relevantes. Também é possível apagar o cartão atual durante a revisão.
+
+Na primeira vez em que a conta for gerar perguntas em uma revisão neste aparelho, o app explica quais dados são enviados e pede permissão. Sem ela, a revisão usa só os cartões salvos, e o app pergunta de novo na próxima vez. A permissão é apagada com a exclusão da conta.
+
+A primeira revisão de cada assunto tem dez perguntas. Ao terminar, a quantidade da próxima aumenta em duas quando pelo menos um terço foi **Errei** ou metade foi **Errei** ou **Difícil**. Ela diminui em duas quando pelo menos 80% foi **Fácil**. O intervalo é de 5 a 20.
+
+O mesmo critério define o calendário: um terço de **Errei** volta ao primeiro intervalo, metade de **Errei** ou **Difícil** mantém o intervalo e os demais casos avançam. A conclusão é gravada uma única vez, com as avaliações, a quantidade e a revisão na mesma transação. Sair antes do fim pede confirmação quando há respostas, não altera o calendário, e os cartões gerados ficam para a próxima vez. A barra inferior fica oculta durante a revisão.
+
+Em **Assuntos → Flashcards**, **Revisar este assunto** abre a mesma revisão. Antes da data prevista, ela salva as avaliações e a quantidade, mas mantém a data e o intervalo do calendário.
+
+As páginas do Notion autorizadas em **Gerar com estudos salvos** são lembradas por assunto neste aparelho e relidas nas revisões seguintes. Se a conexão não existir mais, a geração usa só os estudos. **Como seus dados são usados**, na tela de escolha, informa quais dados são enviados. Avaliações, quantidade e páginas lembradas ficam no aparelho e não são sincronizadas.
+
+Sem conta, a revisão usa os cartões salvos do assunto. Se não houver nenhum, o app abre uma demonstração com três exemplos locais, que não altera o calendário nem o histórico.
+
+Cada cartão mostra primeiro a pergunta; depois de revelar a resposta, o usuário avalia com **Errei**, **Difícil** ou **Fácil**.
 
 Para criar uma revisão, o app calcula o ID pela conta e pelo assunto, ignorando espaços nas extremidades e diferenças entre maiúsculas e minúsculas. Quando já existe uma revisão para o assunto na conta, o app reaproveita o ID salvo.
 
@@ -368,7 +391,7 @@ Consulte o racional e as consequências no
 
 ## 13. Configuração técnica do aplicativo
 
-- O daemon Gradle usa JDK 25 Eclipse Temurin definido em
+- O daemon Gradle usa JDK 25 Amazon Corretto definido em
   `gradle/gradle-daemon-jvm.properties`. No primeiro build, o Gradle pode baixar
   essa distribuição. Não configure o Gradle para usar um runtime/JRE sem `jlink`;
   isso causa falha ao transformar os módulos do Android SDK.

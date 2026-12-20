@@ -38,6 +38,8 @@ class FlashcardSyncTest {
                 db.enqueueStudyUpsert(owner, study)
                 db.saveSyncCursor(owner, 42)
                 db.writableDatabase.execSQL("DROP TABLE flashcards")
+                db.writableDatabase.execSQL("DROP TABLE flashcard_ratings")
+                db.writableDatabase.execSQL("DROP TABLE flashcard_review_settings")
                 db.writableDatabase.version = 4
                 db.pendingChanges(owner, 10).single().changeId
             }
