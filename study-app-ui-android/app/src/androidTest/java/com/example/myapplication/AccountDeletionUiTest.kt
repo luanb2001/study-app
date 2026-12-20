@@ -188,7 +188,7 @@ class AccountDeletionUiTest : OfflineStudyUiTest() {
                 assertTrue(this.countRows(database, owner).all { it == 0 })
                 assertEquals(other.accountId, this.studyApiClient.refresh(other.refreshToken).accountId)
                 this.click(this.label(R.string.account_delete_done))
-                this.awaitVisible(this.label(R.string.home_greeting))
+                this.awaitVisible(this.label(R.string.schedule_study))
             }
         }
     }

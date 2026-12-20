@@ -260,8 +260,7 @@ private fun SubjectOverview(
             )
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
             Text(
-                text = entries.firstOrNull()?.description
-                    ?.takeIf(String::isNotBlank)
+                text = entries.firstOrNull { it.description.isNotBlank() }?.description
                     ?: stringResource(R.string.subject_no_description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

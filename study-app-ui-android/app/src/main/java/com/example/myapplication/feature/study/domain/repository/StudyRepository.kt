@@ -31,9 +31,9 @@ interface StudyRepository {
     /** Remembers the pages the user approved, so later reviews of the subject can use them. */
     suspend fun saveFlashcardNotionSource(subject: String, connectionId: String?, pageIds: List<String>): Boolean
 
-    /** Applies the session at most once. Returns null when the local write needs a retry. */
+    /** Applies the session and records it as a study at most once. Returns null when the local write needs a retry. */
     suspend fun completeFlashcardReview(
-        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>
+        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int
     ): FlashcardReviewResult?
 
     // Backend: GET /api/studies

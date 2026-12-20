@@ -34,8 +34,11 @@ class LocalStudyDataStore(
     fun saveFlashcardNotionSource(subject: String, connectionId: String?, pageIds: List<String>) =
         this.studyDatabase.saveFlashcardNotionSource(this.accountId, subject, connectionId, pageIds)
 
-    fun completeFlashcardReview(sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>) =
-        this.studyDatabase.completeFlashcardReviewAndEnqueue(this.accountId, sessionId, subject, ratings)
+    fun completeFlashcardReview(
+        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int
+    ) = this.studyDatabase.completeFlashcardReviewAndEnqueue(
+        this.accountId, sessionId, subject, ratings, durationMinutes
+    )
 
     fun recordStudy(entry: StudyEntry, review: ReviewSchedule) =
         this.studyDatabase.recordStudyAndEnqueue(this.accountId, entry, review)

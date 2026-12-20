@@ -91,15 +91,21 @@ interface indica o envio em andamento, as falhas com nova tentativa automática
 e oferece nova tentativa manual quando o envio termina com erro recuperável
 pelo usuário.
 
-### Histórico por assunto
+### Livro abrindo
 
-A tela **Assuntos** mostra ações para iniciar, registrar ou agendar um estudo e apresenta o histórico agrupado por:
+Tocar em um livro pendente no Início, ou em **Revisar**, mostra o livro abrindo por cerca de 0,65 segundo e leva à escolha de como revisar. **Abrir**, em Minha estante, faz o mesmo e leva ao detalhe do assunto. Se o livro não estiver na tela, ela abre direto. Voltar durante a animação cancela a abertura. Com as animações do sistema desligadas, a tela abre direto.
 
-- **Dias**: cada data;
-- **Semanas**: segunda-feira a domingo;
-- **Mês**: mês e ano.
+### Minha estante e histórico por assunto
 
-Os grupos aparecem do mais recente para o mais antigo; os assuntos dentro de cada grupo são ordenados alfabeticamente. A lista carrega mais itens conforme o usuário rola, em lotes de 20. Cada linha soma as sessões e os minutos dos registros daquele assunto no período.
+A tela **Assuntos** mostra **Minha estante**: cada assunto com estudo registrado é um livro em pé, do estudado há mais tempo para o mais novo.
+
+- **Semana**, **Mês**, **3 meses**, **6 meses** e **Ano** mostram só os assuntos estudados nos últimos 7, 30, 90, 180 e 365 dias, contando hoje. **Tudo** mostra todos e é o estado inicial.
+- A largura do livro cresce com os minutos estudados no período, até um limite. A altura varia só pela aparência.
+- As cores seguem a ordem dos assuntos e não têm significado.
+- Os quatro pontos indicam a etapa atual do ciclo: 1, 7, 21 ou 60 dias. Sem revisão marcada, nenhum ponto fica preenchido.
+- O marcador no topo indica revisão para hoje; em vermelho, atrasada.
+- Tocar em um livro mostra nome, tempo de estudo e próxima revisão. **Abrir** leva ao detalhe do assunto.
+- No topo, os ícones abrem a coleção de flashcards, a busca, que lista todos os assuntos em ordem alfabética, e o registro de estudo.
 
 O detalhe do assunto mostra os registros do mais recente para o mais antigo, com data, descrição, sessões e duração. Um registro pode ser apagado após confirmação. A exclusão é permanente no histórico local. Se era o último registro daquele assunto, o calendário de revisão do assunto também é removido; se ainda houver outros registros, a revisão é mantida.
 
@@ -218,9 +224,11 @@ Na primeira vez em que a conta for gerar perguntas em uma revisão neste aparelh
 
 A primeira revisão de cada assunto tem dez perguntas. Ao terminar, a quantidade da próxima aumenta em duas quando pelo menos um terço foi **Errei** ou metade foi **Errei** ou **Difícil**. Ela diminui em duas quando pelo menos 80% foi **Fácil**. O intervalo é de 5 a 20.
 
-O mesmo critério define o calendário: um terço de **Errei** volta ao primeiro intervalo, metade de **Errei** ou **Difícil** mantém o intervalo e os demais casos avançam. A conclusão é gravada uma única vez, com as avaliações, a quantidade e a revisão na mesma transação. Sair antes do fim pede confirmação quando há respostas, não altera o calendário, e os cartões gerados ficam para a próxima vez. A barra inferior fica oculta durante a revisão.
+O mesmo critério define o calendário: um terço de **Errei** volta ao primeiro intervalo, metade de **Errei** ou **Difícil** mantém o intervalo e os demais casos avançam. A conclusão é gravada uma única vez, com as avaliações, a quantidade, a revisão e o registro de estudo na mesma transação. Sair antes do fim pede confirmação quando há respostas, não altera o calendário, e os cartões gerados ficam para a próxima vez. A barra inferior fica oculta durante a revisão.
 
 Em **Assuntos → Flashcards**, **Revisar este assunto** abre a mesma revisão. Antes da data prevista, ela salva as avaliações e a quantidade, mas mantém a data e o intervalo do calendário.
+
+Toda revisão com flashcards concluída entra no histórico como uma sessão, sem resumo, e conta nos dias seguidos e nas horas do mês. O tempo soma a permanência em cada cartão, com limite de três minutos por cartão, arredondada para minutos, com mínimo de um. Por não ter resumo, o registro não é enviado como material ao gerar perguntas.
 
 As páginas do Notion autorizadas em **Gerar com estudos salvos** são lembradas por assunto neste aparelho e relidas nas revisões seguintes. Se a conexão não existir mais, a geração usa só os estudos. **Como seus dados são usados**, na tela de escolha, informa quais dados são enviados. Avaliações, quantidade e páginas lembradas ficam no aparelho e não são sincronizadas.
 
@@ -265,15 +273,15 @@ Quando há vários itens em um dia, a grade do mês mostra marcadores resumidos;
 
 ## 8. Início e indicadores de progresso
 
-O plano da tela **Início** pode combinar sessão Pomodoro ativa, revisões vencidas e agendamentos de hoje ou futuros. A sessão ativa é selecionada prioritariamente. Caso contrário, o usuário seleciona um item do plano para continuar/iniciar; sem itens, o botão fica desativado.
+A tela **Início** mostra as revisões pendentes como livros deitados, com a mais atrasada no topo. Aparecem quatro; **Mostrar mais** exibe as demais. Tocar em um livro, ou no botão principal para o primeiro deles, abre a revisão. Sem revisões pendentes, o botão principal começa um estudo livre.
 
-O resumo apresenta:
+Abaixo ficam a próxima revisão futura, **Estudo livre**, **Agendar estudo** e os estudos agendados para hoje ou depois. Com uma sessão Pomodoro aberta, ela aparece acima dos livros, e as ações para começar outro estudo ficam indisponíveis.
+
+O resumo de progresso fica no **Perfil** e apresenta:
 
 - **Dias seguidos**: sequência de datas com pelo menos um registro, contando a partir de hoje se houve estudo hoje ou, na ausência dele, a partir de ontem. Se nenhuma dessas datas tiver estudo, o valor é zero.
 - **Este mês**: soma dos minutos registrados no mês e ano atuais, convertida para horas inteiras por divisão por 60 (a fração de hora é descartada).
 - **Assuntos**: quantidade de nomes distintos, ignorando diferenças entre maiúsculas e minúsculas.
-
-Se não houver assuntos registrados, o resumo exibe o estado vazio.
 
 ## 9. Perfil e atividade anual
 

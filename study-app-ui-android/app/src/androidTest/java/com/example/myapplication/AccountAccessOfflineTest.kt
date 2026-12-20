@@ -75,7 +75,7 @@ class AccountAccessOfflineTest : OfflineStudyUiTest() {
                 this.awaitVisible(trialStudy.description)
 
                 this.sessionStore.save(second)
-                this.awaitVisible(this.context.getString(R.string.home_greeting))
+                this.awaitVisible(this.context.getString(R.string.schedule_study))
                 this.click(this.context.getString(R.string.nav_subjects))
                 this.awaitVisible(this.context.getString(R.string.open_subject, secondStudy.subject))
                 this.assertNotVisible(this.context.getString(R.string.open_subject, trialStudy.subject))
@@ -97,7 +97,7 @@ class AccountAccessOfflineTest : OfflineStudyUiTest() {
                 scenario.recreate()
                 this.awaitVisible(this.context.getString(R.string.account_sign_out_error))
                 this.click(this.context.getString(R.string.try_again))
-                this.awaitVisible(this.context.getString(R.string.home_greeting))
+                this.awaitVisible(this.context.getString(R.string.schedule_study))
                 this.click(this.context.getString(R.string.nav_profile))
                 this.awaitVisible(this.context.getString(R.string.trial_account_title))
                 scenario.recreate()

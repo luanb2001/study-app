@@ -88,7 +88,7 @@ class PomodoroObservationTest : OfflineStudyUiTest() {
                 this.click(this.context.getString(R.string.resume_study))
                 this.awaitVisible(this.context.getString(R.string.pause))
                 this.click(this.context.getString(R.string.nav_subjects))
-                this.awaitVisible(this.context.getString(R.string.subject_search_hint))
+                this.awaitVisible(this.context.getString(R.string.shelf_title))
                 scenario.onActivity { activity ->
                     assertTrue(activity.enterPictureInPictureMode(PictureInPictureParams.Builder().build()))
                 }

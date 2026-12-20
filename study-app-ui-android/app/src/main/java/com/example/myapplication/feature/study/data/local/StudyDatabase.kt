@@ -291,7 +291,8 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
 
     /** Applies a review session once. Repeating the same [sessionId] returns the result already saved. */
     fun completeFlashcardReviewAndEnqueue(
-        accountId: String, sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>
+        accountId: String, sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>,
+        durationMinutes: Int
     ): FlashcardReviewResult = this.inTransaction {
         val subjectKey = studySubjectKey(subject)
         val (settings, lastSessionId) = this.loadFlashcardReviewSettings(accountId, subjectKey)
@@ -328,7 +329,14 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         )
         val cardCount = FlashcardReviewPlanner.nextCardCount(settings.cardCount, ratings.values)
 
-        if (!isEarly) this.saveReviewAndEnqueue(accountId, next)
+        // Without a description, so the review is not sent as study material when generating questions.
+        val study = StudyEntry(today, next.subject, description = "", durationMinutes = durationMinutes, id = sessionId)
+
+        if (isEarly) {
+            this.writeStudy(accountId, study)
+        } else {
+            this.writeStudyAndReview(accountId, study, next)
+        }
 
         this.saveFlashcardReviewSettings(accountId, subjectKey, settings.copy(cardCount = cardCount), sessionId)
         FlashcardReviewResult(next, cardCount)
@@ -484,11 +492,15 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         }
 
     private fun writeStudyAndReview(accountId: String, study: StudyEntry, review: ReviewSchedule) {
-        val db = super.writableDatabase
-        this.upsertLocalEntity(db, "study_entries", accountId, study.id, this.studyValues(accountId, study))
-        this.upsertLocalEntity(db, "review_schedules", accountId, review.id, this.reviewValues(accountId, review))
+        this.writeStudy(accountId, study)
+        this.saveReviewAndEnqueue(accountId, review)
+    }
+
+    private fun writeStudy(accountId: String, study: StudyEntry) {
+        this.upsertLocalEntity(
+            super.writableDatabase, "study_entries", accountId, study.id, this.studyValues(accountId, study)
+        )
         this.enqueueStudyUpsert(accountId, study)
-        this.enqueueReviewUpsert(accountId, review)
     }
 
     fun saveReviewAndEnqueue(accountId: String, review: ReviewSchedule) {

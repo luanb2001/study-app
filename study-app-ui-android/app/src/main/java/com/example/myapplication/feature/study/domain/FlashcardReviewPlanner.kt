@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.domain
 
+import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
@@ -24,6 +25,14 @@ data class FlashcardReviewResult(val schedule: ReviewSchedule, val nextCardCount
 object FlashcardReviewPlanner {
     private const val MIN_CARDS = 5
     private const val COUNT_STEP = 2
+    private const val MILLIS_PER_MINUTE = 60_000L
+
+    /** A card left open does not count as study beyond this time. */
+    const val MAX_CARD_MILLIS = 3 * MILLIS_PER_MINUTE
+
+    /** Rounded to the nearest minute. A completed review always counts at least one. */
+    fun studyMinutes(activeMillis: Long): Int =
+        ((activeMillis + MILLIS_PER_MINUTE / 2) / MILLIS_PER_MINUTE).coerceIn(1L, MAX_TIMER_MINUTES.toLong()).toInt()
 
     /** Cards never reviewed and difficult ones. Difficult cards take at most half, so every review changes. */
     fun select(state: FlashcardReviewState): List<StoredFlashcard> {

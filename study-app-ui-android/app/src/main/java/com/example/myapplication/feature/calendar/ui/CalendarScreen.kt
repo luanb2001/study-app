@@ -620,7 +620,7 @@ private fun CalendarLegend() {
         verticalAlignment = Alignment.CenterVertically
     ) {
         listOf(
-            R.string.calendar_legend_study to MaterialTheme.colorScheme.primary,
+            R.string.calendar_legend_study to SuccessGreen,
             R.string.calendar_legend_review to AttentionAmber,
             R.string.calendar_legend_scheduled to MaterialTheme.colorScheme.secondary
         ).forEachIndexed { index, (label, color) ->

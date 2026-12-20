@@ -233,13 +233,7 @@ fun PomodoroScreen(
                 }
 
             }
-            IconButton(onClick = onBack, enabled = false) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.surface
-                )
-            }
+            Spacer(Modifier.size(48.dp))
         }
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))

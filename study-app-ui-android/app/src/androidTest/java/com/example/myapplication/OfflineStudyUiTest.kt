@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
 abstract class OfflineStudyUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     protected val context = this.instrumentation.targetContext
-    private val uiAutomation = this.instrumentation.uiAutomation
+    protected val uiAutomation = this.instrumentation.uiAutomation
     protected val locale = Locale.forLanguageTag("pt-BR")
 
     protected fun assertPendingCount(expected: Int = 2) {

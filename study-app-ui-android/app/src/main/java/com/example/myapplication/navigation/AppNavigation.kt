@@ -192,7 +192,7 @@ fun AppNavigation(
 
         }
     ) {
-        composable(Routes.HOME) {
+        composable(Routes.HOME) { backStackEntry ->
             HomeScreen(
                 activePomodoro = activePomodoro,
                 studyRepository = studyRepository,
@@ -203,7 +203,12 @@ fun AppNavigation(
                     navController.navigate(Routes.SCHEDULE_STUDY)
                 },
                 onStartReview = { selectedSubject ->
-                    navController.navigate(Routes.reviewMode(selectedSubject))
+
+                    // The user may have left Home while the book was opening.
+                    if (navController.currentBackStackEntry == backStackEntry) {
+                        navController.navigate(Routes.reviewMode(selectedSubject))
+                    }
+
                 },
                 onStartScheduledStudy = { study ->
                     navigateToPomodoro(
@@ -220,11 +225,6 @@ fun AppNavigation(
                 },
                 onContinuePomodoro = { session ->
                     navigateToPomodoro(navController, session, session.pomodoroRoute())
-                },
-                onSeeProgress = {
-                    navController.navigate(Routes.PROFILE) {
-                        launchSingleTop = true
-                    }
                 }
             )
         }
@@ -414,23 +414,21 @@ fun AppNavigation(
             )
         }
 
-        composable(Routes.SUBJECTS) {
+        composable(Routes.SUBJECTS) { backStackEntry ->
             SubjectsScreen(
-                onOpenFlashcards = { navController.navigate(Routes.FLASHCARDS) },
                 studyRepository = studyRepository,
+                onOpenFlashcards = { navController.navigate(Routes.FLASHCARDS) },
                 onOpenSubject = { subject ->
-                    navController.navigate(Routes.subjectDetail(subject))
-                },
-                onStartStudy = {
-                    navController.navigate(Routes.START_STUDY)
+
+                    // The user may have left the shelf while the book was opening.
+                    if (navController.currentBackStackEntry == backStackEntry) {
+                        navController.navigate(Routes.subjectDetail(subject))
+                    }
+
                 },
                 onRegisterStudy = {
                     navController.navigate(Routes.REGISTER_STUDY)
-                },
-                onScheduleStudy = {
-                    navController.navigate(Routes.SCHEDULE_STUDY)
-                },
-                canStartStudy = activePomodoro == null
+                }
             )
         }
 

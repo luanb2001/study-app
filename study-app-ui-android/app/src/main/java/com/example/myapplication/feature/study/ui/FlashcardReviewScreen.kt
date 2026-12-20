@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -71,6 +73,7 @@ internal fun FlashcardReviewScreen(
     var message by rememberSaveable(subject) { mutableIntStateOf(0) }
     var messagePosition by rememberSaveable(subject) { mutableIntStateOf(0) }
     var deletingId by rememberSaveable(subject) { mutableStateOf<String?>(null) }
+    var activeMillis by rememberSaveable(subject) { mutableLongStateOf(0L) }
     var showExitConfirmation by rememberSaveable(subject) { mutableStateOf(false) }
     var savedState by remember(subject) { mutableStateOf<FlashcardReviewState?>(null) }
     var result by remember(subject) { mutableStateOf<FlashcardReviewResult?>(null) }
@@ -79,6 +82,7 @@ internal fun FlashcardReviewScreen(
     val isCompleted = !preparing && cards.isNotEmpty() && ratings.size == cards.size
     val hasUnsavedAnswers = ratings.isNotEmpty() && result == null && (!isCompleted || saveFailed)
     val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR")) }
+    val cardShownAt = rememberSaveable(subject, cards.getOrNull(ratings.size)?.id) { SystemClock.elapsedRealtime() }
     val requestExit = { if (hasUnsavedAnswers) showExitConfirmation = true else onBack() }
 
     fun continueWithSavedCards(state: FlashcardReviewState) {
@@ -133,7 +137,8 @@ internal fun FlashcardReviewScreen(
 
         saveFailed = false
         result = studyRepository.completeFlashcardReview(
-            sessionId, subject, cards.map { it.id }.zip(ratings).toMap()
+            sessionId, subject, cards.map { it.id }.zip(ratings).toMap(),
+            FlashcardReviewPlanner.studyMinutes(activeMillis)
         )
         saveFailed = result == null
     }
@@ -176,6 +181,8 @@ internal fun FlashcardReviewScreen(
                 isAnswerRevealed = isAnswerRevealed,
                 onRevealAnswer = { isAnswerRevealed = true },
                 onRateCard = { difficulty ->
+                    activeMillis += (SystemClock.elapsedRealtime() - cardShownAt)
+                        .coerceIn(0L, FlashcardReviewPlanner.MAX_CARD_MILLIS)
                     ratings = ratings + difficulty
                     isAnswerRevealed = false
                 },

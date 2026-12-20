@@ -75,7 +75,7 @@ class ManualStudyOfflineE2eTest : OfflineStudyUiTest() {
             }
 
             this.click(this.context.getString(R.string.try_again), scroll = true)
-            this.awaitVisible(this.context.getString(R.string.subject_search_hint))
+            this.awaitVisible(this.context.getString(R.string.shelf_title))
             this.assertPendingCount()
             date
         }
@@ -100,8 +100,10 @@ class ManualStudyOfflineE2eTest : OfflineStudyUiTest() {
 
     private fun assertHistory(studyDate: LocalDate, subject: String, summary: String) {
         this.click(this.context.getString(R.string.nav_subjects))
-        this.setText(this.context.getString(R.string.subject_search_hint), subject)
-        this.click(this.context.getString(R.string.open_subject, subject), scroll = true)
+        this.click(this.context.getString(R.string.shelf_search))
+        // With the whole name, the search field itself would also match the subject clicked below.
+        this.setText(this.context.getString(R.string.subject_search_hint), subject.dropLast(1))
+        this.click(subject, scroll = true)
         this.awaitVisible(this.context.getString(R.string.subject_history_title))
         this.awaitVisible(summary)
         val historyDate = studyDate.format(DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy", this.locale))

@@ -1,10 +1,8 @@
 package com.example.myapplication.feature.home.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,63 +11,69 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
-import com.example.myapplication.feature.pomodoro.ui.rememberRemainingSeconds
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
+import com.example.myapplication.feature.pomodoro.ui.rememberRemainingSeconds
+import com.example.myapplication.feature.study.domain.StudyShelf
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
-import com.example.myapplication.feature.study.domain.model.StudyProgressSummary
+import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
-import com.example.myapplication.ui.theme.AttentionAmber
-import com.example.myapplication.ui.theme.SuccessGreen
+import com.example.myapplication.feature.study.ui.futureDateLabel
+import com.example.myapplication.feature.study.ui.reviewMarker
+import com.example.myapplication.feature.study.ui.reviewStatusLabel
+import com.example.myapplication.ui.components.BookOpener
+import com.example.myapplication.ui.components.BookOpeningHost
+import com.example.myapplication.ui.components.BookcaseEdge
+import com.example.myapplication.ui.components.Bookshelf
+import com.example.myapplication.ui.components.HorizontalBook
+import com.example.myapplication.ui.components.TextLink
+import com.example.myapplication.ui.components.openableBook
 import com.example.myapplication.ui.theme.spacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private data class HomePlanEntry(
-    val key: String,
-    val title: String,
-    val detail: String,
-    val isOverdue: Boolean,
-    val reviewSubject: String? = null,
-    val scheduledStudy: ScheduledStudy? = null,
-    val isInProgress: Boolean = false
-)
+private const val MAX_PILE = 4
+
+/** Uneven edges make the books look like a pile: share of the width, and start offset in dp. */
+private val pileEdges = listOf(0.93f to 0, 0.97f to 4, 0.88f to 10, 0.95f to 2)
 
 @Composable
 fun HomeScreen(
@@ -80,607 +84,357 @@ fun HomeScreen(
     onScheduleStudy: () -> Unit = {},
     onStartReview: (String) -> Unit = {},
     onStartScheduledStudy: (ScheduledStudy) -> Unit = {},
-    onContinuePomodoro: (PomodoroSessionState) -> Unit = {},
-    canStartStudy: Boolean = true,
-    onSeeProgress: () -> Unit = {}
+    onContinuePomodoro: (PomodoroSessionState) -> Unit = {}
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = MaterialTheme.spacing.large),
-        verticalArrangement = Arrangement.Top
-    ) {
-        Column(modifier = Modifier.padding(top = MaterialTheme.spacing.medium)) {
-            Text(
-                text = stringResource(R.string.home_greeting),
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = stringResource(R.string.home_subtitle),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-
-        activePomodoro?.let { session ->
-            ActiveSessionHero(
-                session = session,
-                onContinue = { onContinuePomodoro(session) }
-            )
-        } ?: StartStudyHero(
-            onStartStudy = onStartStudy,
-            canStartStudy = canStartStudy && activePomodoro == null
-        )
-
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-
-        val reviews = studyRepository.dueReviews()
-        val allScheduledStudies = studyRepository.scheduled()
-        val upcomingStudies = upcomingScheduledStudies(allScheduledStudies, activePomodoro)
-        HomePlan(
-            reviews = reviews,
-            scheduledStudies = upcomingStudies,
-            activePomodoro = activePomodoro,
-            onStartReview = onStartReview,
-            onStartScheduledStudy = onStartScheduledStudy,
-            onContinuePomodoro = onContinuePomodoro,
-            canStartStudy = canStartStudy && activePomodoro == null
-        )
-
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraLarge))
-        ProgressSummary(
-            summary = studyRepository.progressSummary(),
-            onSeeProgress = onSeeProgress
-        )
-        androidx.compose.material3.OutlinedButton(
-            onClick = onScheduleStudy,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = MaterialTheme.spacing.medium)
-        ) {
-            Icon(Icons.Default.CalendarMonth, contentDescription = null)
-            Spacer(modifier = Modifier.width(MaterialTheme.spacing.small))
-            Text(stringResource(R.string.schedule_study))
-        }
-
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-    }
-}
-
-private fun upcomingScheduledStudies(
-    scheduledStudies: List<ScheduledStudy>,
-    activePomodoro: PomodoroSessionState?,
-    today: LocalDate = LocalDate.now()
-): List<ScheduledStudy> {
-    val activeScheduledStudyId = activePomodoro
-        ?.takeIf {
-            it.phase != PomodoroPhase.COMPLETED && it.scheduledStudyId.isNotEmpty()
-        }
-        ?.scheduledStudyId
-    val activeScheduledStudyExists =
-        scheduledStudies.any { it.id == activeScheduledStudyId }
-
-    return scheduledStudies
-        .filter { study ->
-            val isActiveStudy = study.id == activeScheduledStudyId
-            val duplicatesUnmatchedActiveSession =
-                activeScheduledStudyId != null &&
-                    !activeScheduledStudyExists &&
-                    study.subject.equals(activePomodoro?.subject, ignoreCase = true)
-            (!study.date.isBefore(today) || isActiveStudy) &&
-                !duplicatesUnmatchedActiveSession
-        }
-        .sortedWith(compareBy<ScheduledStudy> { it.date }.thenBy { it.subject })
-}
-
-@Composable
-private fun StartStudyHero(
-    onStartStudy: () -> Unit,
-    canStartStudy: Boolean
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.82f)
-                    )
-                ),
-                MaterialTheme.shapes.large
-            )
-            .padding(MaterialTheme.spacing.large)
-    ) {
-        Text(
-            text = stringResource(R.string.home_start_prompt),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onPrimary
-        )
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-        Button(
-            onClick = onStartStudy,
-            enabled = canStartStudy,
-            modifier = Modifier.fillMaxWidth(),
-            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.primary
-            )
-        ) {
-            Icon(Icons.Default.PlayArrow, contentDescription = null)
-            Spacer(modifier = Modifier.width(MaterialTheme.spacing.small))
-            Text(stringResource(R.string.start_free_study))
-        }
-    }
-}
-
-@Composable
-private fun buildHomePlanEntries(
-    reviews: List<ReviewSchedule>,
-    scheduledStudies: List<ScheduledStudy>,
-    activePomodoro: PomodoroSessionState?,
-    activeScheduledStudy: ScheduledStudy?,
-    hasActiveStudyInPlan: Boolean,
-    dateFormatter: DateTimeFormatter
-): List<HomePlanEntry> {
-    val activeSession = activePomodoro?.takeIf { it.phase != PomodoroPhase.COMPLETED }
     val today = LocalDate.now()
-    return buildList {
-        activeSession
-            ?.takeIf { !hasActiveStudyInPlan }
-            ?.let { session ->
-                add(
-                    HomePlanEntry(
-                        key = "active:${session.subject}",
-                        title = session.subject,
-                        detail = sessionInProgressLabel(session),
-                        isOverdue = false,
-                        reviewSubject = session.subject,
-                        isInProgress = true
-                    )
-                )
-            }
+    val reviews = studyRepository.dueReviews(today)
+    val positions = StudyShelf.books(studyRepository.all(), reviews, period = null, today)
+        .associate { it.key to it.position }
+    val nextReview = studyRepository.reviewSchedules().firstOrNull { it.dueDate.isAfter(today) }
 
-        reviews.forEach { review ->
-            val reviewSession = activeSession?.takeIf { session ->
-                session.isReview && session.subject.equals(review.subject, ignoreCase = true)
-            }
-            add(
-                HomePlanEntry(
-                    key = "review:${review.subject}",
-                    title = review.subject,
-                    detail = if (reviewSession != null) {
-                        sessionInProgressLabel(reviewSession)
-                    } else {
-                        stringResource(
+    val opener = remember { BookOpener() }
+    val openReview: (String) -> Unit = { subject ->
 
-                            if (review.dueDate.isBefore(today)) {
-                                R.string.overdue
-                            } else {
-                                R.string.review_today
-                            }
-
-                        )
-                    },
-                    isOverdue = reviewSession == null && review.dueDate.isBefore(today),
-                    reviewSubject = review.subject,
-                    isInProgress = reviewSession != null
-                )
-            )
-        }
-
-        scheduledStudies.forEach { study ->
-            val scheduledSession = activeSession?.takeIf {
-                activeScheduledStudy?.id == study.id
-            }
-            add(
-                HomePlanEntry(
-                    key = "scheduled:${study.id}",
-                    title = study.subject,
-                    detail = if (scheduledSession != null) {
-                        sessionInProgressLabel(scheduledSession)
-                    } else {
-                        stringResource(
-                            R.string.scheduled_study_date_subject,
-                            study.date.format(dateFormatter),
-                            pluralStringResource(
-                                R.plurals.scheduled_study_settings,
-                                study.sessionCount,
-                                study.sessionCount,
-                                study.studyMinutes,
-                                study.breakMinutes
-                            )
-                        )
-                    },
-                    isOverdue = false,
-                    scheduledStudy = study,
-                    isInProgress = scheduledSession != null
-                )
-            )
+        if (!opener.open(subject, positions[studySubjectKey(subject)] ?: 0, subject)) {
+            onStartReview(subject)
         }
 
     }
-}
 
-@Composable
-private fun sessionInProgressLabel(session: PomodoroSessionState): String =
-    stringResource(
-        R.string.home_session_in_progress,
-        session.currentSession,
-        session.sessionCount
-    )
-
-@Composable
-private fun ActiveSessionHero(
-    session: PomodoroSessionState,
-    onContinue: () -> Unit
-) {
-    val remainingSeconds = rememberRemainingSeconds(session)
-    val duration = (if (session.phase == PomodoroPhase.BREAK) {
-        session.breakMinutes
-    } else {
-        session.studyMinutes
-    }) * 60
-    val progress = (duration - remainingSeconds).coerceIn(0, duration).toFloat() / duration
-    val trackColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f)
-    val foreground = SuccessGreen
-
-    val label = when (session.phase) {
-        PomodoroPhase.STUDY -> stringResource(R.string.pomodoro_study)
-        PomodoroPhase.BREAK -> stringResource(R.string.pomodoro_break)
-        PomodoroPhase.COMPLETED -> stringResource(R.string.pomodoro_completed)
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.82f)
-                    )
-                ),
-                androidx.compose.foundation.shape.RoundedCornerShape(36.dp)
-            )
-            .clickable(onClick = onContinue)
-            .padding(horizontal = 20.dp, vertical = 20.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.active_session_title),
-            style = MaterialTheme.typography.titleSmall,
-            color = Color.White.copy(alpha = 0.82f)
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+    BookOpeningHost(opener, onOpened = onStartReview, modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = MaterialTheme.spacing.large, vertical = MaterialTheme.spacing.medium)
         ) {
-            Box(
-                modifier = Modifier.size(78.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    drawCircle(color = trackColor, style = Stroke(width = 6.dp.toPx()))
-                    drawArc(
-                        color = foreground,
-                        startAngle = -90f,
-                        sweepAngle = progress * 360f,
-                        useCenter = false,
-                        style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
-                Icon(
-                    imageVector = if (session.phase == PomodoroPhase.COMPLETED) {
-                        Icons.Default.CheckCircle
-                    } else if (session.isRunning) {
-                        Icons.Default.Pause
-                    } else {
-                        Icons.Default.PlayArrow
-                    },
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
+            HomeHeader(reviews.size, today)
+            Spacer(Modifier.height(18.dp))
+
+            if (activePomodoro != null) {
+                ActiveSession(activePomodoro, onContinue = { onContinuePomodoro(activePomodoro) })
+                Spacer(Modifier.height(18.dp))
             }
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = session.subject,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    maxLines = 1
-                )
-                Text(
-                    text = if (session.phase == PomodoroPhase.COMPLETED) {
-                        stringResource(R.string.pomodoro_finish_pending)
-                    } else {
-                        "$label • ${session.currentSession}/${session.sessionCount}"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.78f)
-                )
-            }
-            Text(
-                text = if (session.phase == PomodoroPhase.COMPLETED) {
-                    stringResource(R.string.finish_study)
-                } else {
-                    stringResource(
-                        R.string.pomodoro_time_format,
-                        remainingSeconds / 60,
-                        remainingSeconds % 60
-                    )
-                },
-                style = MaterialTheme.typography.displaySmall,
-                fontWeight = FontWeight.Medium,
-                color = Color.White
+
+            ReviewPile(
+                reviews = reviews,
+                positions = positions,
+                today = today,
+                enabled = activePomodoro == null,
+                opener = opener,
+                onStartReview = openReview
             )
-        }
-    }
-}
 
-@Composable
-private fun HomePlan(
-    reviews: List<ReviewSchedule>,
-    scheduledStudies: List<ScheduledStudy>,
-    activePomodoro: PomodoroSessionState?,
-    onStartReview: (String) -> Unit,
-    onStartScheduledStudy: (ScheduledStudy) -> Unit,
-    onContinuePomodoro: (PomodoroSessionState) -> Unit,
-    canStartStudy: Boolean
-) {
-    val dateFormatter = remember {
-        DateTimeFormatter.ofPattern("dd/MM", Locale.forLanguageTag("pt-BR"))
-    }
-    val activeReviewInPlan = activePomodoro?.takeIf { it.isReview }?.let { session ->
-        reviews.any { it.subject.equals(session.subject, ignoreCase = true) }
-    } == true
-    val activeScheduledStudyId = activePomodoro
-        ?.takeIf {
-            it.phase != PomodoroPhase.COMPLETED && it.scheduledStudyId.isNotEmpty()
-        }
-        ?.scheduledStudyId
-    val activeScheduledStudy = scheduledStudies.firstOrNull {
-        it.id == activeScheduledStudyId
-    }
-    val activeScheduledStudyInPlan = activeScheduledStudy != null
-    val hasActiveStudyInPlan = activeReviewInPlan || activeScheduledStudyInPlan
-    val entries = buildHomePlanEntries(
-        reviews = reviews,
-        scheduledStudies = scheduledStudies,
-        activePomodoro = activePomodoro,
-        activeScheduledStudy = activeScheduledStudy,
-        hasActiveStudyInPlan = hasActiveStudyInPlan,
-        dateFormatter = dateFormatter
-    )
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            if (nextReview != null) {
                 Text(
-                    text = stringResource(R.string.today_reviews),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if (entries.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.plan_empty),
+                    text = stringResource(
+                        R.string.home_next_review, nextReview.subject, futureDateLabel(nextReview.dueDate, today)
+                    ),
+                    modifier = Modifier.padding(top = MaterialTheme.spacing.medium),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            } else {
-
-                entries.forEach { entry ->
-                    val entryCanBeClicked = if (activePomodoro != null) {
-                        entry.isInProgress
-                    } else {
-                        canStartStudy
-                    }
-                    PlanEntryRow(
-                        entry = entry,
-                        enabled = entryCanBeClicked,
-                        onClick = {
-
-                            when {
-                                entry.isInProgress && activePomodoro != null ->
-                                    onContinuePomodoro(activePomodoro)
-                                entry.reviewSubject != null ->
-                                    onStartReview(entry.reviewSubject)
-                                entry.scheduledStudy != null ->
-                                    onStartScheduledStudy(entry.scheduledStudy)
-                            }
-
-                        }
-                    )
-                }
-
             }
+
+            if (activePomodoro == null) {
+                MainAction(reviews.firstOrNull(), openReview, onStartStudy)
+            }
+
+            ScheduledStudies(
+                studies = studyRepository.scheduled(),
+                today = today,
+                enabled = activePomodoro == null,
+                onStart = onStartScheduledStudy,
+                onSchedule = onScheduleStudy
+            )
 
         }
     }
 }
 
 @Composable
-private fun PlanEntryRow(
-    entry: HomePlanEntry,
+private fun HomeHeader(reviewCount: Int, today: LocalDate) {
+    val locale = Locale.forLanguageTag("pt-BR")
+
+    Text(
+        text = today.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", locale))
+            .replaceFirstChar { it.titlecase(locale) },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+    Text(
+        text = if (reviewCount == 0) {
+            stringResource(R.string.home_up_to_date)
+        } else {
+            pluralStringResource(R.plurals.home_reviews_to_do, reviewCount, reviewCount)
+        },
+        modifier = Modifier.semantics { heading() },
+        style = MaterialTheme.typography.headlineMedium,
+        color = MaterialTheme.colorScheme.onBackground
+    )
+}
+
+/** Today's reviews. The next one to do is on top. */
+@Composable
+private fun ReviewPile(
+    reviews: List<ReviewSchedule>,
+    positions: Map<String, Int>,
+    today: LocalDate,
     enabled: Boolean,
-    onClick: () -> Unit
+    opener: BookOpener,
+    onStartReview: (String) -> Unit
 ) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    val hiddenCount = if (showAll) 0 else (reviews.size - MAX_PILE).coerceAtLeast(0)
+
+    BookcaseEdge(top = true)
+    Bookshelf(
+        hasBoardAbove = false,
+        modifier = Modifier
+            .heightIn(min = if (reviews.isEmpty()) 112.dp else 0.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 26.dp)
+    ) {
+
+        if (reviews.isEmpty()) {
+            Text(
+                text = stringResource(R.string.home_no_books),
+                modifier = Modifier.align(Alignment.Center).padding(bottom = 26.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+
+            reviews.take(reviews.size - hiddenCount).forEachIndexed { index, review ->
+                val (width, start) = pileEdges[index % pileEdges.size]
+                HorizontalBook(
+                    position = positions[studySubjectKey(review.subject)] ?: 0,
+                    title = review.subject,
+                    status = reviewStatusLabel(review, today),
+                    stage = StudyShelf.stage(review),
+                    marker = reviewMarker(review, today),
+                    onClickLabel = stringResource(R.string.home_review_subject, review.subject),
+                    enabled = enabled,
+                    onClick = { onStartReview(review.subject) },
+                    modifier = Modifier
+                        .padding(start = start.dp)
+                        .fillMaxWidth(width)
+                        .openableBook(opener, review.subject)
+                )
+            }
+
+        }
+    }
+    BookcaseEdge(top = false)
+
+    if (hiddenCount > 0) {
+        TextLink(stringResource(R.string.home_show_more, hiddenCount), onClick = { showAll = true })
+    }
+
+}
+
+@Composable
+private fun MainAction(review: ReviewSchedule?, onStartReview: (String) -> Unit, onStartStudy: () -> Unit) {
+    Button(
+        onClick = { if (review == null) onStartStudy() else onStartReview(review.subject) },
+        modifier = Modifier.fillMaxWidth().padding(top = 20.dp).heightIn(min = 52.dp)
+    ) {
+        Text(
+            text = if (review == null) {
+                stringResource(R.string.start_free_study)
+            } else {
+                stringResource(R.string.home_review_subject, review.subject)
+            },
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
+    }
+
+    if (review != null) {
+        TextButton(
+            onClick = onStartStudy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        ) {
+            Text(stringResource(R.string.home_free_study))
+        }
+    }
+
+}
+
+@Composable
+private fun ScheduledStudies(
+    studies: List<ScheduledStudy>,
+    today: LocalDate,
+    enabled: Boolean,
+    onStart: (ScheduledStudy) -> Unit,
+    onSchedule: () -> Unit
+) {
+    val upcoming = studies
+        .filter { !it.date.isBefore(today) }
+        .sortedWith(compareBy({ it.date }, { it.subject }))
+
+    Row(
+        modifier = Modifier.padding(top = MaterialTheme.spacing.large),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.home_scheduled_title),
+            modifier = Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        TextLink(
+            label = R.string.schedule_study_short,
+            onClick = onSchedule,
+            description = stringResource(R.string.schedule_study)
+        )
+    }
+    HorizontalDivider()
+
+    if (upcoming.isEmpty()) {
+        Text(
+            text = stringResource(R.string.home_scheduled_empty),
+            modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+
+    upcoming.forEachIndexed { index, study ->
+
+        if (index > 0) {
+            HorizontalDivider()
+        }
+
+        ScheduledStudyRow(study, today, enabled, onStart = { onStart(study) })
+    }
+
+}
+
+@Composable
+private fun ScheduledStudyRow(study: ScheduledStudy, today: LocalDate, enabled: Boolean, onStart: () -> Unit) {
+    val date = if (study.date == today) {
+        stringResource(R.string.calendar_today_status)
+    } else {
+        study.date.format(DateTimeFormatter.ofPattern("dd/MM", Locale.forLanguageTag("pt-BR")))
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
-            .alpha(if (enabled) 1f else 0.48f)
-            .background(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                shape = MaterialTheme.shapes.medium
-            )
-            .clickable(
-                enabled = enabled,
-                interactionSource = remember { MutableInteractionSource() },
-                indication = LocalIndication.current,
-                onClick = onClick
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable(enabled = enabled, onClickLabel = stringResource(R.string.start), onClick = onStart)
+            .padding(vertical = MaterialTheme.spacing.medium),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val statusColor = if (entry.isOverdue) {
-            MaterialTheme.colorScheme.tertiary
-        } else if (entry.isInProgress) {
-            SuccessGreen
-        } else if (entry.scheduledStudy != null) {
-            MaterialTheme.colorScheme.secondary
-        } else if (entry.reviewSubject != null) {
-            AttentionAmber
-        } else {
-            SuccessGreen
-        }
-        Box(
-            modifier = Modifier
-                .size(50.dp)
-                .background(
-                    color = statusColor.copy(alpha = 0.14f),
-                    shape = MaterialTheme.shapes.medium
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = if (entry.isInProgress) {
-                    if (entry.reviewSubject != null) Icons.Default.Pause else Icons.Default.PlayArrow
-                } else if (entry.scheduledStudy != null) {
-                    Icons.Default.CalendarMonth
-                } else {
-                    Icons.Default.Replay
-                },
-                contentDescription = null,
-                tint = statusColor,
-                modifier = Modifier.size(23.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(Modifier.weight(1f)) {
             Text(
-                text = entry.title,
+                text = study.subject,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = entry.detail,
-                style = MaterialTheme.typography.bodySmall,
-                color = when {
-                    entry.isOverdue -> statusColor
-                    entry.isInProgress -> statusColor
-                    entry.reviewSubject != null -> AttentionAmber
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = stringResource(R.string.open_subject, entry.title),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(start = MaterialTheme.spacing.small)
-                .size(24.dp)
-        )
-    }
-}
-
-@Composable
-private fun ProgressSummary(
-    summary: StudyProgressSummary,
-    onSeeProgress: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.home_progress_title),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onBackground
             )
             Text(
-                text = stringResource(R.string.view_details),
-                modifier = Modifier.clickable(onClick = onSeeProgress),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-
-        if (summary.subjectCount == 0) {
-            Text(
-                text = stringResource(R.string.progress_empty),
-                style = MaterialTheme.typography.bodyMedium,
+                text = stringResource(
+                    R.string.home_scheduled_summary, date, study.sessionCount, study.studyMinutes
+                ),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
-            ) {
-                ProgressItem(
-                    value = summary.streakDays.toString(),
-                    label = stringResource(R.string.streak_days),
-                    modifier = Modifier.weight(1f)
-                )
-                ProgressItem(
-                    value = stringResource(R.string.study_hours_value, summary.monthlyStudyHours),
-                    label = stringResource(R.string.this_month),
-                    modifier = Modifier.weight(1f)
-                )
-                ProgressItem(
-                    value = summary.subjectCount.toString(),
-                    label = stringResource(R.string.subject_count),
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        }
+
+        if (enabled) {
+            Spacer(Modifier.width(MaterialTheme.spacing.medium))
+            Icon(Icons.Default.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
     }
 }
 
 @Composable
-private fun ProgressItem(value: String, label: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium)
-            .padding(vertical = 14.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+private fun ActiveSession(session: PomodoroSessionState, onContinue: () -> Unit) {
+    val remainingSeconds = rememberRemainingSeconds(session)
+    val isCompleted = session.phase == PomodoroPhase.COMPLETED
+    val duration = (if (session.phase == PomodoroPhase.BREAK) session.breakMinutes else session.studyMinutes) * 60
+    val progress = (duration - remainingSeconds).coerceIn(0, duration).toFloat() / duration
+    val phase = stringResource(
+        if (session.phase == PomodoroPhase.BREAK) R.string.pomodoro_break else R.string.pomodoro_study
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onContinue)
+            .padding(MaterialTheme.spacing.large),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary
-        )
+        SessionRing(progress, session)
+        Spacer(Modifier.width(MaterialTheme.spacing.medium))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.active_session_title),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = session.subject,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = if (isCompleted) {
+                    stringResource(R.string.pomodoro_finish_pending)
+                } else {
+                    "$phase • ${session.currentSession}/${session.sessionCount}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraSmall))
+        if (!isCompleted) {
+            Text(
+                text = stringResource(R.string.pomodoro_time_format, remainingSeconds / 60, remainingSeconds % 60),
+                modifier = Modifier.padding(start = MaterialTheme.spacing.small),
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
 
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    }
+}
+
+@Composable
+private fun SessionRing(progress: Float, session: PomodoroSessionState) {
+    val color = MaterialTheme.colorScheme.primary
+    val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+    val icon = when {
+        session.phase == PomodoroPhase.COMPLETED -> Icons.Default.CheckCircle
+        session.isRunning -> Icons.Default.Pause
+        else -> Icons.Default.PlayArrow
+    }
+
+    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(2.dp)) {
+            this.drawCircle(color = trackColor, style = Stroke(width = 4.dp.toPx()))
+            this.drawArc(
+                color = color,
+                startAngle = -90f,
+                sweepAngle = progress * 360f,
+                useCenter = false,
+                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
     }
 }

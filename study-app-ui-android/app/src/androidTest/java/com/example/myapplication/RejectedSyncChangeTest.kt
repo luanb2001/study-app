@@ -130,7 +130,7 @@ class RejectedSyncChangeTest {
                     } finally {
                         sqlite.endTransaction()
                     }
-                    this@RejectedSyncChangeTest.awaitAction(currentContext.getString(R.string.home_greeting))
+                    this@RejectedSyncChangeTest.awaitAction(currentContext.getString(R.string.schedule_study))
                 }
 
                 val corrected = database.pendingChanges(owner, 10)[1]
@@ -145,7 +145,7 @@ class RejectedSyncChangeTest {
                     this@RejectedSyncChangeTest.click(R.string.sync_rejected_banner)
                     this@RejectedSyncChangeTest.click(R.string.sync_discard_title)
                     this@RejectedSyncChangeTest.click(R.string.sync_discard_title)
-                    this@RejectedSyncChangeTest.awaitAction(currentContext.getString(R.string.home_greeting))
+                    this@RejectedSyncChangeTest.awaitAction(currentContext.getString(R.string.schedule_study))
                 }
 
                 this@RejectedSyncChangeTest.runWorker(owner, studyApiClient)

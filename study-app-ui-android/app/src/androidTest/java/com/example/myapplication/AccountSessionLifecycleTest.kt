@@ -298,7 +298,7 @@ class AccountSessionLifecycleTest {
                     }
 
                     tap(R.string.account_sign_in)
-                    this.awaitNode(this.context.getString(R.string.home_greeting))
+                    this.awaitNode(this.context.getString(R.string.schedule_study))
                     val accountId = requireNotNull(this.store.load()).accountId
                     assertTrue(database.loadStudies(installationId).isEmpty())
                     assertTrue(database.pendingChanges(installationId, 10).isEmpty())

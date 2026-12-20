@@ -44,6 +44,8 @@ class PomodoroFinalizationTest {
 
             val completed = ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 this.click(this.scheduled.subject)
+                // Home also has a button with the same label as the timer.
+                this.awaitVisible(this.context.getString(R.string.reset))
                 this.click(R.string.start)
                 scenario.onActivity {
                     val started = requireNotNull(PomodoroSessionStore.load(this.context))
@@ -104,7 +106,7 @@ class PomodoroFinalizationTest {
                 this.click(R.string.active_session_title)
                 this.assertRecovered(completed)
                 this.click(R.string.finish_study)
-                this.awaitVisible(this.context.getString(R.string.home_greeting))
+                this.awaitVisible(this.context.getString(R.string.schedule_study))
                 assertNull(PomodoroSessionStore.load(this.context))
             }
 
@@ -132,7 +134,7 @@ class PomodoroFinalizationTest {
                 this.click(R.string.active_session_title)
                 this.assertRecovered(completed)
                 this.click(R.string.finish_study)
-                this.awaitVisible(this.context.getString(R.string.home_greeting))
+                this.awaitVisible(this.context.getString(R.string.schedule_study))
                 assertNull(PomodoroSessionStore.load(this.context))
             }
             assertEquals(listOf(study), studyDatabase.loadStudies(this.ownerId))

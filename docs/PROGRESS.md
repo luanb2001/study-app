@@ -112,6 +112,7 @@ estão no plano. Esta tabela registra execução, não aprovação implícita.
 | T31 | Concluída | Até dez conexões Notion por conta, com escolha por geração. Testes locais com Notion falso; em 2026-12-19 o usuário publicou e confirmou o funcionamento com uma conta real. |
 | T32 | Implementada — validação local aprovada | A revisão usa cartões salvos e gera os que faltam, com quantidade adaptada. Falta publicar o backend e confirmar com o Gemini real. |
 | T33 | Implementada — validação local aprovada | A revisão começa pelos cartões salvos, confirma a saída, fixa as ações, pede permissão de envio e pode ser aberta pela coleção. Faltam conferir com o Gemini real e com o TalkBack. |
+| T34 | Implementada — validação local aprovada | Início e Assuntos viraram a estante de livros, com temas novos, e a revisão com flashcards entra no histórico. Faltam o aceite do usuário no aparelho e a conferência com o TalkBack. |
 
 ## E01 — preservação do trial
 
@@ -3087,3 +3088,99 @@ as oito melhorias propostas. As regras estão em `APP_RULES.md`.
 - Não há opção na interface para retirar a permissão de envio já concedida.
 
 **Estado: implementada e validada localmente.**
+
+## T34 — estante de livros
+
+Em 2026-12-19 o usuário aprovou o desenho "Estante em tecido" e pediu a
+implementação na branch `estante-de-livros`. As regras estão em `APP_RULES.md`.
+
+- `ui/theme`: cores próprias nos dois temas, com todos os papéis de superfície
+  usados pelos componentes (antes, diálogos caíam no roxo padrão do Material), e
+  pesos da fonte Inter, que não eram aplicados.
+- `ui/components`: `ClothBook`, `Bookcase` e `TextLink`. `StudyShelf` reúne as
+  regras de período, etapa e divisão em prateleiras.
+- `HomeScreen`: revisões pendentes como livros deitados e uma ação principal. Os
+  estudos agendados continuam ali, pois é o único lugar de onde são iniciados. O
+  resumo de progresso ficou só no Perfil.
+- `SubjectsScreen`: livros em pé com filtro por período e busca. Saíram o
+  agrupamento por dia, semana e mês e os filtros por situação.
+- A revisão com flashcards grava um `study_entries` com o ID da sessão, na mesma
+  transação da revisão. Sem mudança de esquema nem de backend.
+- Calendário: a legenda de estudo usa a mesma cor dos marcadores. Pomodoro:
+  removido um ícone que servia de espaçador e ficou visível com o tema novo.
+
+Decisões: os pontos mostram a etapa atual do ciclo, e não revisões concluídas,
+porque o intervalo de 60 dias se repete sem contagem. As cores dos livros seguem a
+ordem dos assuntos, para vizinhos não repetirem; apagar um assunto pode mudá-las.
+
+### Validação
+
+- `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+  :app:lintDebug`: aprovados; 20 testes unitários, 0 falhas; lint com 0 erros, 109
+  avisos e 2 dicas.
+- Suíte instrumentada em emulador descartável com Android 37, sem rede e com dados
+  limpos por classe. `AccountAccessOfflineTest` não imprimiu resultado na primeira
+  execução e passou ao repetir. `BookshelfUiTest` (dados do próprio teste) e
+  `PomodoroFinalizationTest` (dois botões "Começar" durante a troca de tela)
+  falharam, foram corrigidos e passaram. Depois das correções só foram repetidos
+  esses dois e `PomodoroObservationTest`.
+- Conferência visual no emulador, com dados fictícios: Início, Assuntos e
+  Calendário nos dois temas; busca no tema escuro; Perfil e Pomodoro no claro;
+  Início e Assuntos com fonte a 200%.
+
+### Limitações
+
+- Os anúncios do TalkBack não foram ouvidos, e a orientação paisagem não foi conferida.
+- Com fonte a 200%, "Calendário" e "Assuntos" quebram em duas linhas na barra inferior.
+- No livro em pé, nomes longos usam duas linhas; os que ainda não couberem são cortados, e o nome completo aparece ao tocar.
+- Calendário, Pomodoro, Perfil e o ícone receberam só as cores novas, ou nenhuma
+  mudança no caso do ícone.
+
+### Ajustes visuais de 2026-12-20
+
+Depois de ver as telas no emulador, o usuário aprovou cinco ajustes:
+
+- Minha estante: cabeçalho em duas linhas. Flashcards, busca e registro viraram
+  ícones com descrição, e **Tudo** entrou entre os períodos no lugar de "Ver todos".
+- Livros maiores, com luz e sombra na lombada, sombra na prateleira e mais variação
+  de altura e espessura. O texto passou de 11–12 para 13–15 sp. O brilho fica abaixo
+  de 7% de branco para manter ao menos 4,5:1 de contraste com o dourado.
+- Com poucos livros, o nome do assunto escolhido fica logo abaixo da estante.
+- Início: a altura da estante acompanha a quantidade de revisões.
+- Início: "Estudo livre" fica abaixo da ação principal, e "Agendar", no título de
+  Estudos agendados. A seção aparece também sem agendamentos e, durante uma sessão,
+  mostra os itens sem permitir iniciar outro.
+
+Validação: `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+:app:lintDebug` aprovados, com 20 testes unitários, 0 falhas, 0 erros e 109 avisos de
+lint. A suíte instrumentada rodou em emulador descartável com Android 37, sem rede.
+Na primeira execução, 12 classes falharam porque o aviso "Process system isn't
+responding", do próprio Android, cobria o app; fechado o aviso, as 12 passaram sem
+mudança de código. Conferência visual com 12 assuntos nos dois temas e com fonte a
+200%, e no tema claro com nenhum e com um assunto. Continuam sem conferência o
+TalkBack e a orientação paisagem.
+
+### Livro abrindo
+
+A pedido do usuário, `BookOpening` anima o livro tocado no Início: ele sai da pilha,
+vira a capa, abre, e a página cresce até a cor da próxima tela. Depois, o mesmo efeito
+entrou no **Abrir** de Minha estante. `BookOpener` guarda a posição dos livros e
+`BookOpeningHost` mostra a animação nas duas telas; `AppNavigation` só navega se a
+tela de origem ainda for a atual. Sem dependência nova.
+
+Validação: 20 testes unitários, 0 falhas; lint com 0 erros e 109 avisos.
+`BookshelfUiTest` (agora com voltar e abrir de novo), `ManualStudyOfflineE2eTest`,
+`PomodoroFinalizationTest` e `PomodoroObservationTest` passaram com as animações do
+sistema ligadas e desligadas. `ManualStudyOfflineE2eTest` falhou uma vez porque o
+campo de busca, com o nome inteiro, também valia como resultado; o teste passou a
+digitar o nome parcial e foi aprovado em três repetições por modo. O restante da
+suíte instrumentada não foi repetido depois da animação. As mesmas quatro classes
+passaram de novo, nos dois modos, após levar o efeito para a estante. Quadros
+conferidos no tema escuro, com a animação desacelerada; a fluidez em aparelho real não
+foi medida.
+
+Conferência com 46 assuntos e 10 revisões pendentes, nos dois temas. Observado e ainda
+não alterado: na pilha do Início, livros vizinhos podem repetir a cor, e "Mostrar mais"
+não tem como recolher e empurra a ação principal para fora da tela.
+
+**Estado: implementada e validada localmente; alterações ainda sem commit.**

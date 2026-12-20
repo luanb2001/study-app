@@ -100,6 +100,9 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         }
 
         assertEquals(1, this.generator.requests.size)
+        assertEquals(
+            listOf("", "Forças e movimento."), this.studyDatabase.loadStudies(this.owner).map { it.description }.sorted()
+        )
         assertEquals(LocalDate.now().plusDays(7), this.studyDatabase.loadReviews(this.owner).single().dueDate)
         assertEquals(10, this.studyDatabase.loadFlashcards(this.owner).size)
 
@@ -125,7 +128,7 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
 
         val cards = this.studyDatabase.loadFlashcards(this.owner)
         this.studyDatabase.completeFlashcardReviewAndEnqueue(
-            this.owner, "sessao", this.subject, cards.associate { it.id to ReviewDifficulty.EASY }
+            this.owner, "sessao", this.subject, cards.associate { it.id to ReviewDifficulty.EASY }, 5
         )
         this.generator.failure = FlashcardGenerationError.QUOTA
         this.launch {
@@ -215,13 +218,14 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         val changes = this.studyDatabase.pendingChangeCount(this.owner)
 
         val result = this.studyDatabase.completeFlashcardReviewAndEnqueue(
-            this.owner, "antecipada", this.subject, mapOf(card.id to ReviewDifficulty.EASY)
+            this.owner, "antecipada", this.subject, mapOf(card.id to ReviewDifficulty.EASY), 5
         )
 
         assertEquals(future.dueDate, result.schedule.dueDate)
         assertEquals(future.dueDate, this.studyDatabase.loadReviews(this.owner).single().dueDate)
         assertEquals(1, this.studyDatabase.loadReviews(this.owner).single().intervalIndex)
-        assertEquals(changes, this.studyDatabase.pendingChangeCount(this.owner))
+        assertEquals(changes + 1, this.studyDatabase.pendingChangeCount(this.owner))
+        assertEquals(5, this.studyDatabase.loadStudies(this.owner).single { it.id == "antecipada" }.durationMinutes)
         assertEquals(1, this.studyDatabase.loadFlashcardReviewState(this.owner, this.subject).ratings.size)
     }
 
@@ -254,10 +258,14 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
             this.studyDatabase.loadFlashcardReviewState(this.owner, this.subject).settings)
 
         val ratings = mapOf(card.id to ReviewDifficulty.AGAIN)
-        val first = this.studyDatabase.completeFlashcardReviewAndEnqueue(this.owner, "s1", this.subject, ratings)
+        val first = this.studyDatabase.completeFlashcardReviewAndEnqueue(this.owner, "s1", this.subject, ratings, 7)
         val changes = this.studyDatabase.pendingChangeCount(this.owner)
-        assertEquals(first, this.studyDatabase.completeFlashcardReviewAndEnqueue(this.owner, "s1", this.subject, ratings))
+        assertEquals(first, this.studyDatabase.completeFlashcardReviewAndEnqueue(this.owner, "s1", this.subject, ratings, 7))
         assertEquals(changes, this.studyDatabase.pendingChangeCount(this.owner))
+        assertEquals(
+            listOf(StudyEntry(LocalDate.now(), this.subject, "", 7, id = "s1")),
+            this.studyDatabase.loadStudies(this.owner).filter { it.id == "s1" }
+        )
         assertEquals(LocalDate.now().plusDays(1), first.schedule.dueDate)
         assertEquals(12, first.nextCardCount)
 
