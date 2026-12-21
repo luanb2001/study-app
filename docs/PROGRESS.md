@@ -3214,3 +3214,60 @@ mês aberto com 13 assuntos e dois anos no tema claro; Tudo, Semana e Mês com f
 200%; estante vazia. Não conferidos: TalkBack, paisagem e fluidez em aparelho real.
 
 **Estado: implementada e validada localmente; commit na branch `estante-de-livros`, sem push.**
+
+## T35 — usabilidade relatada e design system
+
+Em 2026-12-21 o usuário enviou uma lista de melhorias e uma captura do Início, pediu
+um design system e autorizou seguir sem perguntas durante a ausência. Trabalho na
+branch `melhorias-e-design-system`, criada a partir de `estante-de-livros`. Sem
+mudança de banco, de sincronização ou de backend.
+
+| Ponto relatado | Causa | Correção |
+|---|---|---|
+| Login ilegível no tema escuro | A tela de conta fica fora de um `Surface`; texto sem cor saía preto | O tema passa a definir `LocalContentColor = onBackground`; a tela foi refeita com ícone, avisos em cartão e cores explícitas |
+| E-mail visível durante o código | O campo ficava como somente leitura | Nas etapas de código (verificação e nova senha) o campo some; as mensagens de envio, que vinham do servidor em inglês, agora são textos do app em português |
+| Timeout na primeira chamada após inatividade | O plano gratuito adormece a API; a primeira chamada esperava a partida do servidor | `ServerWakeUp`: o app acorda a API ao abrir e, antes de cada chamada a um endereço HTTPS sem resposta nos últimos 8 min, consulta `/health` por até 150 s antes de enviar o pedido. Pedidos que alteram dados nunca são repetidos. A tela de conta avisa após 3 s que o servidor está ligando e mostra falhas de rede em português |
+| Teclado sobre os campos de tempo, intervalo e sessões | O campo pedia para aparecer antes de a tela encolher; o espaço da barra inferior era contado duas vezes | `Modifier.keepVisibleWhileTyping()` rola o campo para cima depois que o teclado abre, com folga para a validação; o `Scaffold` consome a área da barra; o registro manual ganhou `imePadding()` |
+| Cronômetro instável conforme o assunto | Dígitos proporcionais mudavam a largura do tempo a cada segundo e o nome do assunto quebrava de outro jeito | `TextStyle.tabularNumbers` nos cronômetros (tela, Início, janela flutuante); assunto em até duas linhas; anel proporcional à largura (até 260 dp); tempo menor a partir de 100 min; contagem de sessões não se repete no topo |
+| Voltar e trocar de tela | Tocar na aba aberta, estando no Pomodoro ou no detalhe, não voltava à aba; todas as telas sem relação de abas só esmaeciam | Tocar de novo na aba volta à raiz dela; abas usam *fade-through*, telas empilhadas entram e saem pela direita, e a abertura do livro continua só com esmaecimento |
+| Demonstração de flashcards genérica | Três perguntas fixas com todos os resumos como resposta | `StudyNotesFlashcards` monta, no aparelho, cartões de definições, lacunas, estudo por data e progresso (estudos, sessões, minutos, período) a partir dos estudos do assunto |
+| Espaço vazio no Início | Só havia a lista de agendados | **Sua semana** (dias estudados, dias seguidos, tempo e sessões), agendados em cartão com estado vazio e **Próximas revisões** (até três) |
+
+Design system: `study-app-ui-android/DESIGN_SYSTEM.md` documenta princípios, papéis
+de cor, tipografia, espaçamento, formas, movimento, componentes e regras de layout.
+Novos componentes em `ui/components`: `SurfaceCard` (tons `RAISED` e `TONAL`),
+`SectionHeader`, `StatTile` e `EmptyState` com ícone e ação. O Perfil passou a usar
+`SurfaceCard` e `StatTile` nos indicadores.
+
+### Validação
+
+- `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`:
+  33 testes unitários, 0 falhas (5 novos em `StudyNotesFlashcardsTest`); lint com 0 erros
+  e 110 avisos, e depois sem a string `home_next_review`, que ficou sem uso (o lint
+  não foi repetido após essa remoção).
+- Suíte instrumentada em emulador descartável com Android 37, sem rede, dados zerados e
+  permissão de notificação concedida: das 81, 53 passaram na rodada única. Outras 22
+  foram puladas por suposição, por exigirem backend local, contas T04 ou argumentos
+  (`t21Https`, `t04Password`), que não estavam disponíveis. As 6 restantes
+  (`CalendarStudyOfflineE2eTest`, `FlashcardOfflineUiTest`, um caso de
+  `FlashcardReviewUiTest`, `GeneratedFlashcardCollectionUiTest`,
+  `ManualStudyOfflineE2eTest` e `PomodoroFinalizationTest`) falharam por estado
+  deixado por classes anteriores (tutorial já concluído, revisões de outro teste).
+  Executadas uma a uma, cada uma em instalação limpa, as 6 classes (14 testes)
+  passaram.
+- Conferência visual no emulador: Início com a nova parte inferior (tema claro),
+  Pomodoro com assunto longo, campos de estudo e de sessões com o teclado aberto, e
+  tela de conta no tema escuro.
+
+### Limitações
+
+- O despertar do servidor não foi medido contra a API publicada no Render; foi
+  verificado só que servidores HTTP locais e de teste não recebem a consulta prévia.
+- Não conferidos: TalkBack, paisagem, fonte a 200% nas telas novas e a etapa do código
+  com um backend real.
+- Uma opção sem custo para eliminar o adormecimento seria um aviso periódico externo
+  ao `/health` (por exemplo, GitHub Actions a cada 10 minutos). Não foi feito, pois
+  depende de decisão do usuário.
+
+**Estado: implementada e validada localmente; commit na branch
+`melhorias-e-design-system`, sem push.**

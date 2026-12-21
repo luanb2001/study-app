@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
+import com.example.myapplication.ui.components.keepVisibleWhileTyping
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
 import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
 import com.example.myapplication.feature.study.domain.model.isValidStudySubject
@@ -182,7 +183,7 @@ fun ScheduleStudyScreen(
                         DateTimeFormatter.ofPattern("dd/MM/yyyy", locale)
                     ),
                     onValueChange = {},
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
                     readOnly = true,
                     enabled = !saving,
                     label = { Text(stringResource(R.string.scheduled_study_date)) },
@@ -203,7 +204,7 @@ fun ScheduleStudyScreen(
                     enabled = !saving,
                     onValueChange = { subject = it },
                     isError = subject.trim().length > MAX_SUBJECT_LENGTH,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
                     label = { Text(stringResource(R.string.schedule_subject_prompt)) },
                     placeholder = { Text(stringResource(R.string.subject_example)) },
                     trailingIcon = {

@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
+import com.example.myapplication.ui.components.keepVisibleWhileTyping
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
 import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
 import com.example.myapplication.feature.study.domain.model.isValidStudySubject
@@ -137,7 +138,7 @@ fun StartStudyScreen(
                             Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH))
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
                     placeholder = { Text(stringResource(R.string.subject_example)) },
                     singleLine = true
                 )

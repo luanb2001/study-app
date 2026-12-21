@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import com.example.myapplication.ui.components.keepVisibleWhileTyping
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.data.service.PomodoroNotificationService
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
@@ -63,7 +65,14 @@ import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.components.NumberInputField
 import com.example.myapplication.ui.theme.SuccessGreen
 import com.example.myapplication.ui.theme.spacing
+import com.example.myapplication.ui.theme.tabularNumbers
 import java.util.UUID
+
+private const val RING_WIDTH_SHARE = 0.72f
+private val MAX_RING_SIZE = 260.dp
+
+/** From 100 minutes on, the time has five digits and uses a smaller size to stay inside the ring. */
+private const val LONG_TIMER_SECONDS = 100 * 60
 
 @Composable
 fun PomodoroScreen(
@@ -212,25 +221,17 @@ fun PomodoroScreen(
                 modifier = Modifier.weight(1f),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                // Long subjects wrap to two lines instead of shrinking the timer below.
                 Text(
                     text = subject,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
 
-                if (phase != PomodoroPhase.COMPLETED) {
-                    Text(
-                        text = stringResource(
-                            R.string.pomodoro_session_count,
-                            currentSession,
-                            sessionCount
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                // While the timer shows, the session count is under the ring; it is not repeated here.
 
             }
             Spacer(Modifier.size(48.dp))
@@ -246,7 +247,7 @@ fun PomodoroScreen(
                     onValueChange = { correctedSubject = it },
                     label = { Text(stringResource(R.string.sync_field_subject)) },
                     supportingText = { Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)) },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping()
                 )
             }
 
@@ -337,44 +338,56 @@ fun PomodoroScreen(
                         SuccessGreen
                     }
                     val ringTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                    Box(
-                        modifier = Modifier.size(232.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeWidth = 10.dp.toPx()
-                            drawCircle(
-                                color = ringTrackColor,
-                                style = Stroke(width = strokeWidth)
-                            )
-                            drawArc(
-                                color = ringColor,
-                                startAngle = -90f,
-                                sweepAngle = progress * 360f,
-                                useCenter = false,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                            )
+                    // The ring follows the screen width, so small phones and large fonts keep it whole.
+                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        val ringSize = (this.maxWidth * RING_WIDTH_SHARE).coerceAtMost(MAX_RING_SIZE)
+                        Box(
+                            modifier = Modifier.size(ringSize),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeWidth = 10.dp.toPx()
+                                drawCircle(
+                                    color = ringTrackColor,
+                                    style = Stroke(width = strokeWidth)
+                                )
+                                drawArc(
+                                    color = ringColor,
+                                    startAngle = -90f,
+                                    sweepAngle = progress * 360f,
+                                    useCenter = false,
+                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.pomodoro_time_format,
+                                        remainingSeconds / 60,
+                                        remainingSeconds % 60
+                                    ),
+                                    style = (
+                                        if (remainingSeconds >= LONG_TIMER_SECONDS) {
+                                            MaterialTheme.typography.displayMedium
+                                        } else {
+                                            MaterialTheme.typography.displayLarge
+                                        }
+                                    ).tabularNumbers,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.pomodoro_time_total,
+                                        phaseDuration / 60,
+                                        0
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = stringResource(
-                                    R.string.pomodoro_time_format,
-                                    remainingSeconds / 60,
-                                    remainingSeconds % 60
-                                ),
-                                style = MaterialTheme.typography.displayLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.pomodoro_time_total,
-                                    phaseDuration / 60,
-                                    0
-                                ),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+
                     }
 
                     Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
@@ -624,8 +637,9 @@ fun PomodoroPictureInPictureScreen(session: PomodoroSessionState?, modifier: Mod
                     remainingSeconds / 60,
                     remainingSeconds % 60
                 ),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.primary
+                style = MaterialTheme.typography.headlineMedium.tabularNumbers,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1
             )
         }
     }
@@ -685,7 +699,7 @@ private fun PomodoroCompletionCard(
                     }
                 },
                 onValueChange = onSummaryChange,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
                 label = { Text(stringResource(R.string.study_summary)) },
                 placeholder = { Text(stringResource(R.string.study_summary_hint)) },
                 minLines = 3

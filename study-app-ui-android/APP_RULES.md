@@ -47,6 +47,8 @@ O Study App ajuda a organizar assuntos, executar sessões Pomodoro, registrar es
 - O aplicativo é Android nativo, construído com Kotlin e Jetpack Compose.
 - A interface e os textos atuais estão em português.
 - A navegação principal contém **Início**, **Calendário**, **Assuntos** e **Perfil**.
+- Cores, tipografia, espaçamentos, componentes e transições seguem o [design system](DESIGN_SYSTEM.md).
+- Nos formulários, ao tocar num campo, a tela rola para mantê-lo visível acima do teclado, com espaço para a mensagem de validação.
 - O app pode ser usado sem conta nos primeiros 30 dias. Estudos, agendamentos e
   revisões ficam no SQLite local e não são enviados à API durante esse período.
   Criar uma conta ou entrar vincula os registros e a sessão Pomodoro local desse
@@ -62,7 +64,7 @@ O Study App ajuda a organizar assuntos, executar sessões Pomodoro, registrar es
 
 O onboarding apresenta cinco temas: organização dos assuntos, foco com Pomodoro, revisões, planejamento e acompanhamento de progresso. É possível avançar, voltar, deslizar entre etapas ou pular. Ao terminar, o aplicativo salva a conclusão.
 
-Na primeira abertura após concluir o onboarding, o Android pode solicitar permissão para notificações (Android 13 ou superior). A navegação inferior permite alternar entre as quatro telas principais; o detalhe de um assunto mantém **Assuntos** selecionado.
+Na primeira abertura após concluir o onboarding, o Android pode solicitar permissão para notificações (Android 13 ou superior). A navegação inferior permite alternar entre as quatro telas principais; o detalhe de um assunto mantém **Assuntos** selecionado. Tocar de novo na aba já selecionada, estando numa tela aberta a partir dela (por exemplo, o Pomodoro aberto pelo Início ou o detalhe de um assunto), volta à tela principal da aba. A troca de aba usa um esmaecimento curto; telas empilhadas entram pela direita e saem por ela ao voltar; ao abrir um livro, a tela seguinte só aparece por esmaecimento.
 
 Além das telas principais, os fluxos de navegação incluem iniciar estudo, registrar estudo realizado, agendar estudo e executar/retomar uma sessão Pomodoro.
 
@@ -128,6 +130,7 @@ Uma sessão Pomodoro possui um assunto, duração de estudo, duração de interv
 - A tela Início, o cronômetro e a janela flutuante acompanham a mesma sessão da conta ou do período sem conta. O app aguarda a leitura inicial antes de liberar a navegação e oferece **Tentar novamente** se a leitura falhar.
 - Início, cronômetro e janela flutuante mostram a mesma sessão do dispositivo ou da conta em uso. Ao abrir o app, a navegação aguarda a leitura da sessão. Se essa leitura falhar, a tela oferece **Tentar novamente**.
 - O usuário pode pausar, retomar, resetar ou sair da tela. Sair da tela não encerra a sessão.
+- O nome do assunto ocupa até duas linhas acima do cronômetro. Os dígitos do tempo têm largura fixa, e o anel acompanha a largura da tela, até 260 dp. A partir de 100 minutos, o tempo usa um tamanho menor para caber no anel.
 - Ao mudar entre estudo e intervalo, o dispositivo vibra. O temporizador também é apresentado em uma notificação contínua.
 
 ### Ciclo e conclusão
@@ -183,9 +186,14 @@ registros que serão enviados antes de confirmar. Cada registro inclui data,
 descrição, duração e quantidade de sessões; o ID local não é enviado. São
 incluídos até 100 estudos recentes com descrição, limitados a 8.000 caracteres
 de conteúdo. A geração usa Gemini Free e abre as sugestões no editor existente.
-**Gerar cartões de exemplo** continua disponível offline e pede um assunto com
-estudos registrados. Os exemplos usam os resumos locais desse assunto; sem
-histórico, a ação fica desabilitada.
+**Gerar cartões das anotações** continua disponível offline e pede um assunto com
+estudos registrados. Os cartões são montados no aparelho, sem IA, a partir dos
+estudos desse assunto: frases como "X é Y", "X: Y" ou "X significa Y" viram a
+pergunta sobre X; outras frases com cinco ou mais palavras viram uma lacuna com a
+palavra mais específica escondida; cada estudo com resumo gera uma pergunta sobre
+o que foi estudado naquela data; e um cartão resume quantos estudos, sessões e
+minutos o assunto teve e em que período. Sem resumos suficientes, completam-se
+três cartões de reflexão sobre o assunto. Sem histórico, a ação fica desabilitada.
 
 Na geração a partir de estudos, o usuário também pode usar anotações do Notion.
 Ele conecta até dez contas ou workspaces pela autorização oficial, no navegador,
@@ -236,7 +244,7 @@ Toda revisão com flashcards concluída entra no histórico como uma sessão, se
 
 As páginas do Notion autorizadas em **Gerar com estudos salvos** são lembradas por assunto neste aparelho e relidas nas revisões seguintes. Se a conexão não existir mais, a geração usa só os estudos. **Como seus dados são usados**, na tela de escolha, informa quais dados são enviados. Avaliações, quantidade e páginas lembradas ficam no aparelho e não são sincronizadas.
 
-Sem conta, a revisão usa os cartões salvos do assunto. Se não houver nenhum, o app abre uma demonstração com três exemplos locais, que não altera o calendário nem o histórico.
+Sem conta, a revisão usa os cartões salvos do assunto. Se não houver nenhum, o app abre os flashcards das anotações, montados como em **Gerar cartões das anotações** (até dez cartões), que não alteram o calendário nem o histórico.
 
 Cada cartão mostra primeiro a pergunta; depois de revelar a resposta, o usuário avalia com **Errei**, **Difícil** ou **Fácil**.
 
@@ -279,7 +287,7 @@ Quando há vários itens em um dia, a grade do mês mostra marcadores resumidos;
 
 A tela **Início** mostra as revisões pendentes como livros deitados, com a mais atrasada no topo. Aparecem quatro; **Mostrar mais** exibe as demais. Tocar em um livro, ou no botão principal para o primeiro deles, abre a revisão. Sem revisões pendentes, o botão principal começa um estudo livre.
 
-Abaixo ficam a próxima revisão futura, **Estudo livre**, **Agendar estudo** e os estudos agendados para hoje ou depois. Com uma sessão Pomodoro aberta, ela aparece acima dos livros, e as ações para começar outro estudo ficam indisponíveis.
+Abaixo ficam **Estudo livre**; **Sua semana**, com os dias de segunda a domingo em que houve estudo, os dias seguidos, o tempo e as sessões da semana; os **Estudos agendados** para hoje ou depois, com **Agendar**, ou uma mensagem quando não há nenhum; e até três **Próximas revisões** depois de hoje, com a data. Com uma sessão Pomodoro aberta, ela aparece acima dos livros, e as ações para começar outro estudo ficam indisponíveis.
 
 O resumo de progresso fica no **Perfil** e apresenta:
 
@@ -365,7 +373,20 @@ contas antigas também devem concluir a verificação de e-mail.
 
 Cadastro exige verificação do e-mail por código; a tela de conta também permite
 reenviar o código e recuperar a senha com um código enviado ao endereço
-cadastrado. Códigos expiram em 15 minutos. Esquecer ou perder o refresh token
+cadastrado. Enquanto o usuário digita o código, o campo de e-mail não aparece;
+para trocar o endereço, ele volta para **Entrar**. As confirmações de envio e de
+senha alterada são mostradas em português pelo app. A senha pode ser exibida pelo
+ícone do campo.
+
+A API publicada no plano gratuito adormece após um período sem uso, e a primeira
+chamada espera o servidor iniciar. Ao abrir ou voltar ao app, ele consulta
+`/health` em segundo plano para acordar o servidor. Antes de qualquer chamada,
+se o servidor não respondeu nos últimos 8 minutos, o app consulta `/health`
+repetidamente, por até 150 segundos, e só então envia o pedido. Assim, um pedido
+que altera dados não é repetido. Se o servidor não acordar nesse prazo, o pedido
+não é enviado e a tela informa a falha de conexão. Na tela de conta, depois de 3
+segundos de espera, o app avisa que o servidor está ligando. A consulta prévia
+só vale para endereços HTTPS; servidores locais e de teste não a recebem. Códigos expiram em 15 minutos. Esquecer ou perder o refresh token
 exige novo login.
 
 Ao atingir o limite de autenticação, o app pede que o usuário aguarde antes

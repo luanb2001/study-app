@@ -6,7 +6,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
 
-internal class StudyHttpClient(private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('/')) {
+internal class StudyHttpClient(
+    private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('/'),
+    // Only the hosted API sleeps when idle; local and test servers answer at once.
+    private val wakesServer: Boolean = baseUrl.startsWith("https://")
+) {
+    /** Wakes the hosted API ahead of the user's first request. */
+    fun wakeServer() {
+        if (this.wakesServer) ServerWakeUp.ensureAwake(this.baseUrl)
+    }
+
     fun request(
         method: String,
         path: String,
@@ -19,6 +28,8 @@ internal class StudyHttpClient(private val baseUrl: String = BuildConfig.API_BAS
         if (!BuildConfig.DEBUG && !this.baseUrl.startsWith("https://")) {
             throw IOException("The production API URL must use HTTPS.")
         }
+
+        if (this.wakesServer) ServerWakeUp.ensureAwake(this.baseUrl)
 
         val connection = URL("${this.baseUrl}$path").openConnection() as HttpURLConnection
         connection.requestMethod = method
@@ -44,6 +55,7 @@ internal class StudyHttpClient(private val baseUrl: String = BuildConfig.API_BAS
             }
 
             val status = connection.responseCode
+            ServerWakeUp.markAwake(this.baseUrl)
 
             if (status == expectedStatus && status == HttpURLConnection.HTTP_NO_CONTENT) return ""
 

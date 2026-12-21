@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
+import com.example.myapplication.ui.components.keepVisibleWhileTyping
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
 import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENGTH
 import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
@@ -126,6 +128,7 @@ fun RegisterStudiedStudyScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.Top
@@ -156,7 +159,7 @@ fun RegisterStudiedStudyScreen(
                     Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH))
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
             label = { Text(stringResource(R.string.study_prompt)) },
             placeholder = { Text(stringResource(R.string.subject_example)) },
             singleLine = true
@@ -169,7 +172,7 @@ fun RegisterStudiedStudyScreen(
                 DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
             ),
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
             readOnly = true,
             enabled = !saving,
             label = { Text(stringResource(R.string.study_date)) },
@@ -195,7 +198,7 @@ fun RegisterStudiedStudyScreen(
                     Text(stringResource(R.string.study_description_limit, MAX_DESCRIPTION_LENGTH))
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
             label = { Text(stringResource(R.string.study_summary)) },
             placeholder = { Text(stringResource(R.string.register_study_summary_hint)) },
             minLines = 3

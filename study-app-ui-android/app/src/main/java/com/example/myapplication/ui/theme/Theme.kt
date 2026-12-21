@@ -3,6 +3,7 @@ package com.example.myapplication.ui.theme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -118,8 +119,14 @@ fun MyApplicationTheme(
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
-            shapes = AppShapes,
-            content = content
-        )
+            shapes = AppShapes
+        ) {
+            // Screens drawn outside a Surface, such as the login, would otherwise get black text in the dark theme.
+            CompositionLocalProvider(
+                LocalContentColor provides colorScheme.onBackground,
+                LocalSpacing provides Spacing(),
+                content = content
+            )
+        }
     }
 }

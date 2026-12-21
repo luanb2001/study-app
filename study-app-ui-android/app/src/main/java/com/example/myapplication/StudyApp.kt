@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -66,6 +67,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.WorkInfo
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
 import com.example.myapplication.core.data.AppThemeMode
+import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.account.data.AccountDataLink
 import com.example.myapplication.feature.account.data.AccountDeletion
 import com.example.myapplication.feature.account.data.AccountDeletionError
@@ -95,6 +97,7 @@ import com.example.myapplication.feature.study.ui.SyncConflictDialog
 import com.example.myapplication.navigation.AppNavigation
 import com.example.myapplication.navigation.Routes
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -184,6 +187,20 @@ fun StudyApp(
     var cleanupFailed by remember(pendingDeletion) { mutableStateOf(false) }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    // The hosted API sleeps when idle: wake it while the user is still reading the screen.
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            withContext(Dispatchers.IO) {
+                try {
+                    StudyHttpClient().wakeServer()
+                } catch (_: IOException) {
+                    // The request that needs the server reports its own failure.
+                }
+            }
+        }
+    }
+
     LaunchedEffect(lifecycle, accountDeletion, pendingDeletion) {
 
         if (pendingDeletion == null) {
@@ -544,7 +561,8 @@ fun StudyApp(
 
             }
         ) { innerPadding ->
-            Column(modifier = Modifier.padding(innerPadding)) {
+            // Consuming the bar's space keeps imePadding() in the screens from counting it twice.
+            Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
                 if (rejectedChange != null) {
                     Text(
                         text = stringResource(R.string.sync_rejected_banner),
@@ -773,6 +791,15 @@ fun BottomNavigation(navController: NavHostController) {
                         indicatorColor = Color.Transparent
                     ),
                     onClick = {
+
+                        // Tapping the open tab again leaves its inner screens, like the Pomodoro or a subject.
+                        if (isSelected) {
+                            val returned = currentRoute != destination.route &&
+                                navController.popBackStack(destination.route, inclusive = false)
+
+                            if (returned || currentRoute == destination.route) return@NavigationBarItem
+                        }
+
                         navController.navigate(destination.route) {
                             popUpTo(navController.graph.startDestinationId) {
                                 saveState = true

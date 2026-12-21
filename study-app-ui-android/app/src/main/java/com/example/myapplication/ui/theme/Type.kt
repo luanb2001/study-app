@@ -117,3 +117,10 @@ val Typography = Typography(
         lineHeight = 14.sp
     )
 )
+
+/**
+ * Countdowns use digits of equal width. With proportional digits the time changes
+ * width every second, and the text beside it wraps differently each time.
+ */
+val TextStyle.tabularNumbers: TextStyle
+    get() = this.copy(fontFeatureSettings = "tnum")

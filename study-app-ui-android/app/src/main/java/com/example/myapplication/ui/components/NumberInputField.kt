@@ -22,7 +22,7 @@ fun NumberInputField(
         onValueChange = { input ->
             if (enabled && input.all(Char::isDigit)) onValueChange(input)
         },
-        modifier = modifier,
+        modifier = modifier.keepVisibleWhileTyping(),
         enabled = enabled,
         label = { Text(label) },
         isError = isError,

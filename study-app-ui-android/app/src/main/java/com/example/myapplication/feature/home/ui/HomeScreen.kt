@@ -1,6 +1,23 @@
 package com.example.myapplication.feature.home.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import com.example.myapplication.feature.study.domain.StudyProgressCalculator
+import com.example.myapplication.feature.study.domain.model.StudyEntry
+import com.example.myapplication.feature.study.ui.studyTimeLabel
+import com.example.myapplication.ui.components.EmptyState
+import com.example.myapplication.ui.components.SectionHeader
+import com.example.myapplication.ui.components.StatTile
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.components.SurfaceTone
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.time.temporal.TemporalAdjusters
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,11 +83,14 @@ import com.example.myapplication.ui.components.HorizontalBook
 import com.example.myapplication.ui.components.TextLink
 import com.example.myapplication.ui.components.openableBook
 import com.example.myapplication.ui.theme.spacing
+import com.example.myapplication.ui.theme.tabularNumbers
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private const val MAX_PILE = 4
+private const val MAX_UPCOMING_REVIEWS = 3
+private const val DAYS_PER_WEEK = 7L
 
 /** Uneven edges make the books look like a pile: share of the width, and start offset in dp. */
 private val pileEdges = listOf(0.93f to 0, 0.97f to 4, 0.88f to 10, 0.95f to 2)
@@ -90,7 +110,10 @@ fun HomeScreen(
     val reviews = studyRepository.dueReviews(today)
     val positions = StudyShelf.subjects(studyRepository.all(), reviews)
         .associate { it.key to it.position }
-    val nextReview = studyRepository.reviewSchedules().firstOrNull { it.dueDate.isAfter(today) }
+    val upcomingReviews = studyRepository.reviewSchedules()
+        .filter { it.dueDate.isAfter(today) }
+        .sortedBy { it.dueDate }
+        .take(MAX_UPCOMING_REVIEWS)
 
     val opener = remember { BookOpener() }
     val openReview: (String) -> Unit = { subject ->
@@ -125,20 +148,12 @@ fun HomeScreen(
                 onStartReview = openReview
             )
 
-            if (nextReview != null) {
-                Text(
-                    text = stringResource(
-                        R.string.home_next_review, nextReview.subject, futureDateLabel(nextReview.dueDate, today)
-                    ),
-                    modifier = Modifier.padding(top = MaterialTheme.spacing.medium),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
             if (activePomodoro == null) {
                 MainAction(reviews.firstOrNull(), openReview, onStartStudy)
             }
+
+            Spacer(Modifier.height(MaterialTheme.spacing.small))
+            WeekOverview(studyRepository.all(), today)
 
             ScheduledStudies(
                 studies = studyRepository.scheduled(),
@@ -147,6 +162,9 @@ fun HomeScreen(
                 onStart = onStartScheduledStudy,
                 onSchedule = onScheduleStudy
             )
+
+            UpcomingReviews(upcomingReviews, today)
+            Spacer(Modifier.height(MaterialTheme.spacing.large))
 
         }
     }
@@ -281,42 +299,147 @@ private fun ScheduledStudies(
         .filter { !it.date.isBefore(today) }
         .sortedWith(compareBy({ it.date }, { it.subject }))
 
-    Row(
+    SectionHeader(
+        title = stringResource(R.string.home_scheduled_title),
         modifier = Modifier.padding(top = MaterialTheme.spacing.large),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = stringResource(R.string.home_scheduled_title),
-            modifier = Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        TextLink(
-            label = R.string.schedule_study_short,
-            onClick = onSchedule,
-            description = stringResource(R.string.schedule_study)
-        )
-    }
-    HorizontalDivider()
+        actionLabel = stringResource(R.string.schedule_study_short),
+        actionDescription = stringResource(R.string.schedule_study),
+        onAction = onSchedule
+    )
 
-    if (upcoming.isEmpty()) {
-        Text(
-            text = stringResource(R.string.home_scheduled_empty),
-            modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
+    SurfaceCard {
 
-    upcoming.forEachIndexed { index, study ->
-
-        if (index > 0) {
-            HorizontalDivider()
+        if (upcoming.isEmpty()) {
+            EmptyState(
+                message = stringResource(R.string.home_scheduled_empty),
+                icon = Icons.Outlined.EventAvailable
+            )
         }
 
-        ScheduledStudyRow(study, today, enabled, onStart = { onStart(study) })
-    }
+        upcoming.forEachIndexed { index, study ->
 
+            if (index > 0) {
+                HorizontalDivider()
+            }
+
+            ScheduledStudyRow(study, today, enabled, onStart = { onStart(study) })
+        }
+
+    }
+}
+
+/** The next reviews after today, so the user sees what is coming before it is due. */
+@Composable
+private fun UpcomingReviews(reviews: List<ReviewSchedule>, today: LocalDate) {
+
+    if (reviews.isEmpty()) return
+
+    SectionHeader(
+        title = stringResource(R.string.home_upcoming_title),
+        modifier = Modifier.padding(top = MaterialTheme.spacing.large)
+    )
+    SurfaceCard {
+        reviews.forEachIndexed { index, review ->
+
+            if (index > 0) {
+                HorizontalDivider()
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.spacing.medium),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = review.subject,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.width(MaterialTheme.spacing.medium))
+                Text(
+                    text = futureDateLabel(review.dueDate, today),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** This week from Monday: the days with study, the streak and the time studied. */
+@Composable
+private fun WeekOverview(studies: List<StudyEntry>, today: LocalDate) {
+    val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val week = (0 until DAYS_PER_WEEK).map { monday.plusDays(it) }
+    val studyDates = studies.map { it.date }.toSet()
+    val thisWeek = studies.filter { !it.date.isBefore(monday) && !it.date.isAfter(today) }
+    val streak = StudyProgressCalculator.currentStreakDays(studyDates, today)
+    val studiedDays = week.count { it in studyDates }
+    val weekDescription = stringResource(R.string.home_week_days_description, studiedDays)
+
+    SectionHeader(title = stringResource(R.string.home_week_title))
+    SurfaceCard(tone = SurfaceTone.TONAL) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = weekDescription },
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            week.forEach { day -> WeekDay(day, studied = day in studyDates, isToday = day == today) }
+        }
+        Spacer(Modifier.height(MaterialTheme.spacing.large))
+        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
+            StatTile(
+                value = streak.toString(),
+                label = pluralStringResource(R.plurals.home_week_streak, streak),
+                modifier = Modifier.weight(1f)
+            )
+            StatTile(
+                value = studyTimeLabel(thisWeek.sumOf { it.durationMinutes }),
+                label = stringResource(R.string.home_week_time),
+                modifier = Modifier.weight(1f)
+            )
+            StatTile(
+                value = thisWeek.sumOf { it.sessionCount }.toString(),
+                label = pluralStringResource(R.plurals.home_week_sessions, thisWeek.sumOf { it.sessionCount }),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun WeekDay(day: LocalDate, studied: Boolean, isToday: Boolean) {
+    val locale = Locale.forLanguageTag("pt-BR")
+    val primary = MaterialTheme.colorScheme.primary
+    val outline = MaterialTheme.colorScheme.outline
+
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = day.dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale),
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isToday) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(MaterialTheme.spacing.small))
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(if (studied) primary else Color.Transparent)
+                .border(
+                    width = if (isToday) 2.dp else 1.dp,
+                    color = if (isToday) primary else outline.copy(alpha = 0.5f),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = day.dayOfMonth.toString(),
+                style = MaterialTheme.typography.labelSmall.tabularNumbers,
+                color = if (studied) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @Composable
@@ -406,8 +529,10 @@ private fun ActiveSession(session: PomodoroSessionState, onContinue: () -> Unit)
             Text(
                 text = stringResource(R.string.pomodoro_time_format, remainingSeconds / 60, remainingSeconds % 60),
                 modifier = Modifier.padding(start = MaterialTheme.spacing.small),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.displaySmall.tabularNumbers,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                softWrap = false
             )
         }
 

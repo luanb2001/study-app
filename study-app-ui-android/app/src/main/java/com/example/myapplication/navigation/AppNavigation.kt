@@ -28,7 +28,7 @@ import com.example.myapplication.feature.pomodoro.ui.PomodoroScreen
 import com.example.myapplication.feature.profile.ui.ProfileScreen
 import com.example.myapplication.feature.study.data.local.FlashcardConsentStore
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
-import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.studyNotesRequest
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.feature.study.ui.FlashcardGenerationScreen
@@ -140,56 +140,32 @@ fun AppNavigation(
         startDestination = Routes.HOME,
         modifier = modifier,
         enterTransition = {
-            val direction = navigationDirection(
-                initialState.destination.route,
-                targetState.destination.route
-            )
-
-            if (direction == null) {
-                fadeIn(tween(180))
-            } else {
-                slideInHorizontally(tween(250)) { direction * it } + fadeIn(tween(180))
+            when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
+                NavigationMotion.TAB -> fadeIn(tween(TAB_FADE_IN_MILLIS, delayMillis = TAB_FADE_OUT_MILLIS))
+                NavigationMotion.BOOK -> fadeIn(tween(BOOK_FADE_MILLIS))
+                NavigationMotion.PUSH -> slideInHorizontally(tween(PUSH_MILLIS)) { it / 5 } + fadeIn(tween(PUSH_MILLIS))
             }
-
         },
         exitTransition = {
-            val direction = navigationDirection(
-                initialState.destination.route,
-                targetState.destination.route
-            )
-
-            if (direction == null) {
-                fadeOut(tween(180))
-            } else {
-                slideOutHorizontally(tween(250)) { -direction * it } + fadeOut(tween(180))
+            when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
+                NavigationMotion.TAB -> fadeOut(tween(TAB_FADE_OUT_MILLIS))
+                NavigationMotion.BOOK -> fadeOut(tween(BOOK_FADE_MILLIS))
+                NavigationMotion.PUSH -> slideOutHorizontally(tween(PUSH_MILLIS)) { -it / 10 } + fadeOut(tween(PUSH_MILLIS))
             }
-
         },
         popEnterTransition = {
-            val direction = navigationDirection(
-                initialState.destination.route,
-                targetState.destination.route
-            )
-
-            if (direction == null) {
-                fadeIn(tween(180))
-            } else {
-                slideInHorizontally(tween(250)) { direction * it } + fadeIn(tween(180))
+            when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
+                NavigationMotion.TAB -> fadeIn(tween(TAB_FADE_IN_MILLIS, delayMillis = TAB_FADE_OUT_MILLIS))
+                NavigationMotion.BOOK -> fadeIn(tween(BOOK_FADE_MILLIS))
+                NavigationMotion.PUSH -> slideInHorizontally(tween(PUSH_MILLIS)) { -it / 10 } + fadeIn(tween(PUSH_MILLIS))
             }
-
         },
         popExitTransition = {
-            val direction = navigationDirection(
-                initialState.destination.route,
-                targetState.destination.route
-            )
-
-            if (direction == null) {
-                fadeOut(tween(180))
-            } else {
-                slideOutHorizontally(tween(250)) { -direction * it } + fadeOut(tween(180))
+            when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
+                NavigationMotion.TAB -> fadeOut(tween(TAB_FADE_OUT_MILLIS))
+                NavigationMotion.BOOK -> fadeOut(tween(BOOK_FADE_MILLIS))
+                NavigationMotion.PUSH -> slideOutHorizontally(tween(PUSH_MILLIS)) { it / 5 } + fadeOut(tween(PUSH_MILLIS))
             }
-
         }
     ) {
         composable(Routes.HOME) { backStackEntry ->
@@ -401,13 +377,8 @@ fun AppNavigation(
             val subject = backStackEntry.arguments
                 ?.getString(Routes.SUBJECT_ARGUMENT)
                 .orEmpty()
-            val studySummaries = studyRepository.forSubject(subject)
-                .sortedByDescending { it.date }
-                .map { it.description.trim() }
-                .filter { it.isNotEmpty() }
-                .distinct()
             GeneratedFlashcardsScreen(
-                request = FlashcardGenerationRequest(subject, studySummaries),
+                request = studyNotesRequest(subject, studyRepository.forSubject(subject)),
                 flashcardGenerator = demoFlashcardGenerator,
                 onSave = studyRepository::saveGeneratedFlashcards,
                 onClose = { navController.popBackStack() }
@@ -619,21 +590,26 @@ fun AppNavigation(
 private fun StudyRepository.hasFlashcards(subject: String): Boolean =
     this.flashcards().any { studySubjectKey(it.subject) == studySubjectKey(subject) }
 
-private fun navigationDirection(initialRoute: String?, targetRoute: String?): Int? {
-    val initialPosition = routePosition(initialRoute) ?: return null
-    val targetPosition = routePosition(targetRoute) ?: return null
+private const val TAB_FADE_OUT_MILLIS = 90
+private const val TAB_FADE_IN_MILLIS = 210
+private const val BOOK_FADE_MILLIS = 180
+private const val PUSH_MILLIS = 260
 
-    if (initialPosition == targetPosition) return null
+/**
+ * How one screen replaces another. Tabs cross-fade, as they are siblings. A book
+ * that opens already covers the screen, so the next one only fades in. Any other
+ * screen comes from the right and goes back to it.
+ */
+private enum class NavigationMotion { TAB, BOOK, PUSH }
 
-    return if (targetPosition > initialPosition) 1 else -1
-}
+private val tabRoutes = setOf(Routes.HOME, Routes.CALENDAR, Routes.SUBJECTS, Routes.PROFILE)
 
-private fun routePosition(route: String?): Int? = when (route) {
-    Routes.HOME -> 0
-    Routes.CALENDAR -> 1
-    Routes.SUBJECTS, Routes.SUBJECT_DETAIL -> 2
-    Routes.PROFILE -> 3
-    else -> null
+private val bookRoutes = setOf(Routes.HOME to Routes.REVIEW_MODE, Routes.SUBJECTS to Routes.SUBJECT_DETAIL)
+
+private fun navigationMotion(initialRoute: String?, targetRoute: String?): NavigationMotion = when {
+    initialRoute in tabRoutes && targetRoute in tabRoutes -> NavigationMotion.TAB
+    (initialRoute to targetRoute) in bookRoutes || (targetRoute to initialRoute) in bookRoutes -> NavigationMotion.BOOK
+    else -> NavigationMotion.PUSH
 }
 
 private fun PomodoroSessionState.pomodoroRoute(): String =

@@ -46,7 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.Flashcard
-import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.studyNotesRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
@@ -65,14 +65,7 @@ fun FlashcardsScreen(
     onFinish: () -> Unit
 ) {
     val request = remember(subject, studies) {
-        FlashcardGenerationRequest(
-            subject = subject,
-            studySummaries = studies
-                .sortedByDescending { it.date }
-                .map { it.description.trim() }
-                .filter { it.isNotEmpty() }
-                .distinct()
-        )
+        studyNotesRequest(subject, studies)
     }
     var currentCardIndex by rememberSaveable(subject) { mutableIntStateOf(0) }
     var isAnswerRevealed by rememberSaveable(subject) { mutableStateOf(false) }

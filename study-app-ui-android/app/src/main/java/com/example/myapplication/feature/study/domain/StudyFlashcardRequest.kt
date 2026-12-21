@@ -48,3 +48,20 @@ internal fun prepareStudyFlashcardRequest(
         withoutDescription = studies.size - describedStudies.size
     )
 }
+
+/** Every study of the subject, newest first, for cards built on the device from the user's notes. */
+internal fun studyNotesRequest(subject: String, studies: List<StudyEntry>): FlashcardGenerationRequest =
+    FlashcardGenerationRequest(
+        subject = subject,
+        studySummaries = emptyList(),
+        studies = studies
+            .sortedByDescending { it.date }
+            .map { study ->
+                FlashcardStudyMetadata(
+                    date = study.date,
+                    description = study.description.trim(),
+                    durationMinutes = study.durationMinutes,
+                    sessionCount = study.sessionCount
+                )
+            }
+    )

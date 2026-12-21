@@ -7,6 +7,13 @@
     <string name="account_resend_subtitle">Informe o e-mail da conta para receber um novo código de verificação.</string>
     <string name="account_forgot_subtitle">Informe o e-mail da conta para receber um código de recuperação.</string>
     <string name="account_reset_subtitle">Digite o código enviado por e-mail e escolha uma nova senha.</string>
+    <string name="account_verification_sent">Se o e-mail puder ser usado, o código chega em alguns instantes. Confira também a caixa de spam.</string>
+    <string name="account_reset_sent">Se houver uma conta verificada com esse e-mail, o código de recuperação chega em alguns instantes.</string>
+    <string name="account_password_updated">Senha alterada. Entre com a nova senha.</string>
+    <string name="account_show_password">Mostrar senha</string>
+    <string name="account_hide_password">Ocultar senha</string>
+    <string name="server_waking_up">O servidor estava em repouso e está ligando. Na primeira vez, isso pode levar até um minuto.</string>
+    <string name="server_connection_failed">Não foi possível falar com o servidor. Verifique a conexão e tente novamente.</string>
     <string name="account_email">E-mail</string>
     <string name="account_password">Senha</string>
     <string name="account_new_password">Nova senha</string>
@@ -129,10 +136,21 @@
     <string name="home_no_books">Nenhum livro para revisar hoje.</string>
     <string name="home_review_subject">Revisar %1$s</string>
     <string name="home_show_more">Mostrar mais %1$d</string>
-    <string name="home_next_review">Depois: %1$s, %2$s.</string>
     <string name="home_free_study">Estudo livre</string>
     <string name="home_scheduled_title">Estudos agendados</string>
-    <string name="home_scheduled_empty">Nenhum estudo agendado.</string>
+    <string name="home_scheduled_empty">Nenhum estudo agendado. Planeje o próximo e ele aparece no lembrete do dia.</string>
+    <string name="home_upcoming_title">Próximas revisões</string>
+    <string name="home_week_title">Sua semana</string>
+    <string name="home_week_time">nesta semana</string>
+    <string name="home_week_days_description">Dias com estudo nesta semana: %1$d de 7.</string>
+    <plurals name="home_week_streak">
+        <item quantity="one">dia seguido</item>
+        <item quantity="other">dias seguidos</item>
+    </plurals>
+    <plurals name="home_week_sessions">
+        <item quantity="one">sessão</item>
+        <item quantity="other">sessões</item>
+    </plurals>
     <string name="home_scheduled_summary">%1$s • %2$d × %3$d min</string>
     <plurals name="home_reviews_to_do">
         <item quantity="one">%d revisão para fazer</item>
@@ -209,8 +227,8 @@
     <string name="reviews_empty">Nenhuma revisão pendente. Registre ou conclua um estudo para agendar a primeira revisão.</string>
     <string name="review_mode_title">Como deseja revisar?</string>
     <string name="review_mode_description">Escolha como revisar o assunto.</string>
-    <string name="flashcards_demo_title">Demonstração de flashcards</string>
-    <string name="flashcards_demo_description">Experimente com cartões de exemplo. Seu calendário de revisões fica como está. Entre na sua conta para revisar com perguntas geradas dos seus estudos.</string>
+    <string name="flashcards_demo_title">Flashcards das suas anotações</string>
+    <string name="flashcards_demo_description">Cartões montados no aparelho com as anotações, datas e sessões dos seus estudos deste assunto. Seu calendário de revisões fica como está. Entre na sua conta para revisar com perguntas geradas pela IA.</string>
     <string name="flashcards_demo_open">Abrir demonstração</string>
     <string name="flashcards_review_description">Revise seus cartões salvos e perguntas novas, criadas com o Google Gemini. A quantidade se ajusta às suas respostas.</string>
     <string name="flashcards_privacy_link">Como seus dados são usados</string>
@@ -239,8 +257,8 @@
     <string name="flashcards_generating">Preparando perguntas para sua revisão...</string>
     <string name="flashcards_generation_error">Não foi possível preparar os flashcards. Tente novamente.</string>
     <string name="flashcards_generation_empty">Nenhum flashcard foi gerado.</string>
-    <string name="flashcards_generate_examples">Gerar cartões de exemplo</string>
-    <string name="flashcards_examples_no_studies">Registre um estudo para gerar exemplos relacionados ao conteúdo.</string>
+    <string name="flashcards_generate_examples">Gerar cartões das anotações</string>
+    <string name="flashcards_examples_no_studies">Registre um estudo com resumo para gerar cartões das suas anotações.</string>
     <string name="flashcards_generate_title">Gerar flashcards</string>
     <string name="flashcards_study_generation_action">Gerar com estudos salvos</string>
     <string name="flashcards_study_generation_title">Gerar a partir dos estudos</string>
