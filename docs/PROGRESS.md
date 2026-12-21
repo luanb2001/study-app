@@ -3276,8 +3276,13 @@ navigation-compose 2.10 usa, no gesto de voltar preditivo, uma animação própr
 (`scaleOut` para 70%), que o app não substituía. Três alternativas foram mostradas
 numa página de comparação; o usuário escolheu a A: no gesto e no botão de voltar,
 a tela empilhada desliza inteira para a direita (seguindo o dedo no gesto) e a
-anterior vem de 1/10 da largura à esquerda, clareando de 60% a 100%. Abas e livro
-continuam com esmaecimento. Validação: compilação e testes unitários.
+anterior vem de 1/10 da largura à esquerda, clareando de 60% a 100%. O livro
+continua com esmaecimento. Validação: compilação e testes unitários.
+
+Na sequência, o usuário pediu que a troca pela barra inferior voltasse a ser como
+antes da T35: a aba à direita entra pela direita e a à esquerda, pela esquerda
+(deslize de 250 ms com esmaecimento de 180 ms). O detalhe de um assunto conta como
+aba Assuntos, como antes. Validação: compilação.
 
 **Estado: implementada e validada localmente; commit na branch
 `melhorias-e-design-system`, sem push.**

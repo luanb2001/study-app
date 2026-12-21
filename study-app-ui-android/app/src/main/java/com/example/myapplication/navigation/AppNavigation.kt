@@ -2,6 +2,8 @@ package com.example.myapplication.navigation
 
 import android.net.Uri
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -141,21 +143,21 @@ fun AppNavigation(
         modifier = modifier,
         enterTransition = {
             when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
-                NavigationMotion.TAB -> fadeIn(tween(TAB_FADE_IN_MILLIS, delayMillis = TAB_FADE_OUT_MILLIS))
+                NavigationMotion.TAB -> tabEnter(initialState.destination.route, targetState.destination.route)
                 NavigationMotion.BOOK -> fadeIn(tween(BOOK_FADE_MILLIS))
                 NavigationMotion.PUSH -> slideInHorizontally(tween(PUSH_MILLIS)) { it / 5 } + fadeIn(tween(PUSH_MILLIS))
             }
         },
         exitTransition = {
             when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
-                NavigationMotion.TAB -> fadeOut(tween(TAB_FADE_OUT_MILLIS))
+                NavigationMotion.TAB -> tabExit(initialState.destination.route, targetState.destination.route)
                 NavigationMotion.BOOK -> fadeOut(tween(BOOK_FADE_MILLIS))
                 NavigationMotion.PUSH -> slideOutHorizontally(tween(PUSH_MILLIS)) { -it / 10 } + fadeOut(tween(PUSH_MILLIS))
             }
         },
         popEnterTransition = {
             when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
-                NavigationMotion.TAB -> fadeIn(tween(TAB_FADE_IN_MILLIS, delayMillis = TAB_FADE_OUT_MILLIS))
+                NavigationMotion.TAB -> tabEnter(initialState.destination.route, targetState.destination.route)
                 NavigationMotion.BOOK -> fadeIn(tween(BOOK_FADE_MILLIS))
                 NavigationMotion.PUSH -> slideInHorizontally(tween(PUSH_MILLIS)) { -it / 10 } +
                     fadeIn(tween(PUSH_MILLIS), initialAlpha = BACK_START_ALPHA)
@@ -163,22 +165,24 @@ fun AppNavigation(
         },
         popExitTransition = {
             when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
-                NavigationMotion.TAB -> fadeOut(tween(TAB_FADE_OUT_MILLIS))
+                NavigationMotion.TAB -> tabExit(initialState.destination.route, targetState.destination.route)
                 NavigationMotion.BOOK -> fadeOut(tween(BOOK_FADE_MILLIS))
                 NavigationMotion.PUSH -> slideOutHorizontally(tween(PUSH_MILLIS)) { it }
             }
         },
         predictivePopEnterTransition = {
             when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
+                NavigationMotion.TAB -> tabEnter(initialState.destination.route, targetState.destination.route)
+                NavigationMotion.BOOK -> fadeIn(tween(BOOK_FADE_MILLIS))
                 NavigationMotion.PUSH -> slideInHorizontally(tween(PUSH_MILLIS)) { -it / 10 } +
                     fadeIn(tween(PUSH_MILLIS), initialAlpha = BACK_START_ALPHA)
-                else -> fadeIn(tween(BOOK_FADE_MILLIS))
             }
         },
         predictivePopExitTransition = {
             when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
+                NavigationMotion.TAB -> tabExit(initialState.destination.route, targetState.destination.route)
+                NavigationMotion.BOOK -> fadeOut(tween(BOOK_FADE_MILLIS))
                 NavigationMotion.PUSH -> slideOutHorizontally(tween(PUSH_MILLIS)) { it }
-                else -> fadeOut(tween(BOOK_FADE_MILLIS))
             }
         }
     ) {
@@ -604,27 +608,58 @@ fun AppNavigation(
 private fun StudyRepository.hasFlashcards(subject: String): Boolean =
     this.flashcards().any { studySubjectKey(it.subject) == studySubjectKey(subject) }
 
-private const val TAB_FADE_OUT_MILLIS = 90
-private const val TAB_FADE_IN_MILLIS = 210
+private const val TAB_SLIDE_MILLIS = 250
+private const val TAB_FADE_MILLIS = 180
 private const val BOOK_FADE_MILLIS = 180
 private const val PUSH_MILLIS = 260
 private const val BACK_START_ALPHA = 0.6f
 
 /**
- * How one screen replaces another. Tabs cross-fade, as they are siblings. A book
+ * How one screen replaces another. Tabs slide sideways, in the order of the bottom bar: a tab to
+ * the right comes in from the right, one to the left from the left. A book
  * that opens already covers the screen, so the next one only fades in. Any other
  * screen comes from the right and goes back to it: on back, the whole page slides off to
  * the right, following the finger during the back gesture, and uncovers the previous one.
  */
 private enum class NavigationMotion { TAB, BOOK, PUSH }
 
-private val tabRoutes = setOf(Routes.HOME, Routes.CALENDAR, Routes.SUBJECTS, Routes.PROFILE)
+/** Place of the tab a route belongs to in the bottom bar; a subject's detail belongs to Subjects. */
+private fun tabPosition(route: String?): Int? = when (route) {
+    Routes.HOME -> 0
+    Routes.CALENDAR -> 1
+    Routes.SUBJECTS, Routes.SUBJECT_DETAIL -> 2
+    Routes.PROFILE -> 3
+    else -> null
+}
+
+/** 1 when [targetRoute] is in a tab to the right of [initialRoute] in the bottom bar, -1 when it is to the left. */
+private fun tabDirection(initialRoute: String?, targetRoute: String?): Int =
+    if ((tabPosition(targetRoute) ?: 0) > (tabPosition(initialRoute) ?: 0)) 1 else -1
+
+private fun tabEnter(initialRoute: String?, targetRoute: String?): EnterTransition {
+    val direction = tabDirection(initialRoute, targetRoute)
+
+    return slideInHorizontally(tween(TAB_SLIDE_MILLIS)) { direction * it } + fadeIn(tween(TAB_FADE_MILLIS))
+}
+
+private fun tabExit(initialRoute: String?, targetRoute: String?): ExitTransition {
+    val direction = tabDirection(initialRoute, targetRoute)
+
+    return slideOutHorizontally(tween(TAB_SLIDE_MILLIS)) { -direction * it } + fadeOut(tween(TAB_FADE_MILLIS))
+}
 
 private val bookRoutes = setOf(Routes.HOME to Routes.REVIEW_MODE, Routes.SUBJECTS to Routes.SUBJECT_DETAIL)
 
+private fun isTabChange(initialRoute: String?, targetRoute: String?): Boolean {
+    val initialPosition = tabPosition(initialRoute) ?: return false
+    val targetPosition = tabPosition(targetRoute) ?: return false
+
+    return initialPosition != targetPosition
+}
+
 private fun navigationMotion(initialRoute: String?, targetRoute: String?): NavigationMotion = when {
-    initialRoute in tabRoutes && targetRoute in tabRoutes -> NavigationMotion.TAB
     (initialRoute to targetRoute) in bookRoutes || (targetRoute to initialRoute) in bookRoutes -> NavigationMotion.BOOK
+    isTabChange(initialRoute, targetRoute) -> NavigationMotion.TAB
     else -> NavigationMotion.PUSH
 }
 
