@@ -82,7 +82,8 @@ usam `large`; avisos e chips, `medium`; botões seguem o padrão Material (pílu
 | Situação | Transição |
 |---|---|
 | Troca de aba | *Fade-through*: sai em 90 ms, entra em 210 ms |
-| Tela empilhada (formulários, Pomodoro, flashcards) | Entra pela direita (1/5 da largura) em 260 ms; ao voltar, sai pela direita |
+| Tela empilhada (formulários, Pomodoro, flashcards) | Entra pela direita (1/5 da largura) em 260 ms. Ao voltar, a tela inteira desliza para a direita e revela a anterior, que vem de 1/10 à esquerda e clareia de 60% a 100% |
+| Gesto de voltar do Android | O mesmo deslize, acompanhando o dedo; substitui o padrão da biblioteca, que encolhia a tela para 70% |
 | Livro abrindo (Início → revisão, Estante → assunto) | Só *fade* de 180 ms, porque a página do livro já cobre a tela |
 
 Tocar de novo na aba aberta volta à raiz dela (por exemplo, do Pomodoro ao Início).

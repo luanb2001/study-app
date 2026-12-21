@@ -157,14 +157,28 @@ fun AppNavigation(
             when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
                 NavigationMotion.TAB -> fadeIn(tween(TAB_FADE_IN_MILLIS, delayMillis = TAB_FADE_OUT_MILLIS))
                 NavigationMotion.BOOK -> fadeIn(tween(BOOK_FADE_MILLIS))
-                NavigationMotion.PUSH -> slideInHorizontally(tween(PUSH_MILLIS)) { -it / 10 } + fadeIn(tween(PUSH_MILLIS))
+                NavigationMotion.PUSH -> slideInHorizontally(tween(PUSH_MILLIS)) { -it / 10 } +
+                    fadeIn(tween(PUSH_MILLIS), initialAlpha = BACK_START_ALPHA)
             }
         },
         popExitTransition = {
             when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
                 NavigationMotion.TAB -> fadeOut(tween(TAB_FADE_OUT_MILLIS))
                 NavigationMotion.BOOK -> fadeOut(tween(BOOK_FADE_MILLIS))
-                NavigationMotion.PUSH -> slideOutHorizontally(tween(PUSH_MILLIS)) { it / 5 } + fadeOut(tween(PUSH_MILLIS))
+                NavigationMotion.PUSH -> slideOutHorizontally(tween(PUSH_MILLIS)) { it }
+            }
+        },
+        predictivePopEnterTransition = {
+            when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
+                NavigationMotion.PUSH -> slideInHorizontally(tween(PUSH_MILLIS)) { -it / 10 } +
+                    fadeIn(tween(PUSH_MILLIS), initialAlpha = BACK_START_ALPHA)
+                else -> fadeIn(tween(BOOK_FADE_MILLIS))
+            }
+        },
+        predictivePopExitTransition = {
+            when (navigationMotion(initialState.destination.route, targetState.destination.route)) {
+                NavigationMotion.PUSH -> slideOutHorizontally(tween(PUSH_MILLIS)) { it }
+                else -> fadeOut(tween(BOOK_FADE_MILLIS))
             }
         }
     ) {
@@ -594,11 +608,13 @@ private const val TAB_FADE_OUT_MILLIS = 90
 private const val TAB_FADE_IN_MILLIS = 210
 private const val BOOK_FADE_MILLIS = 180
 private const val PUSH_MILLIS = 260
+private const val BACK_START_ALPHA = 0.6f
 
 /**
  * How one screen replaces another. Tabs cross-fade, as they are siblings. A book
  * that opens already covers the screen, so the next one only fades in. Any other
- * screen comes from the right and goes back to it.
+ * screen comes from the right and goes back to it: on back, the whole page slides off to
+ * the right, following the finger during the back gesture, and uncovers the previous one.
  */
 private enum class NavigationMotion { TAB, BOOK, PUSH }
 

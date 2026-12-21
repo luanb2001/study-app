@@ -3269,5 +3269,15 @@ Novos componentes em `ui/components`: `SurfaceCard` (tons `RAISED` e `TONAL`),
   ao `/health` (por exemplo, GitHub Actions a cada 10 minutos). Não foi feito, pois
   depende de decisão do usuário.
 
+### Ajuste: animação de voltar
+
+O usuário relatou que, ao voltar, a tela "diminui e some". Causa: o `NavHost` do
+navigation-compose 2.10 usa, no gesto de voltar preditivo, uma animação própria
+(`scaleOut` para 70%), que o app não substituía. Três alternativas foram mostradas
+numa página de comparação; o usuário escolheu a A: no gesto e no botão de voltar,
+a tela empilhada desliza inteira para a direita (seguindo o dedo no gesto) e a
+anterior vem de 1/10 da largura à esquerda, clareando de 60% a 100%. Abas e livro
+continuam com esmaecimento. Validação: compilação e testes unitários.
+
 **Estado: implementada e validada localmente; commit na branch
 `melhorias-e-design-system`, sem push.**
