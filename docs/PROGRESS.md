@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-19 (America/Sao_Paulo).
+Atualizado em 2026-12-20 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -3183,4 +3183,34 @@ Conferência com 46 assuntos e 10 revisões pendentes, nos dois temas. Observado
 não alterado: na pilha do Início, livros vizinhos podem repetir a cor, e "Mostrar mais"
 não tem como recolher e empurra a ação principal para fora da tela.
 
-**Estado: implementada e validada localmente; alterações ainda sem commit.**
+### Estante por tempo
+
+Em 2026-12-20 o usuário aprovou, em um modelo interativo, a divisão de Minha estante
+por mês e por semana. As regras estão em `APP_RULES.md`.
+
+- `StudyShelf`: blocos de cada período (`bookcases`), semanas de um mês (`weeksOf`) e o
+  livro mais recente de cada assunto pendente (`pendingReviews`).
+- `ShelfLayout`: tamanho dos livros e fileiras. O bloco mais cheio decide por todos.
+- `TimeBookcase` e `ShelfLabels`: fileiras de meses e de semanas, legenda e textos.
+- `Bookcase` ganhou a fileira de blocos e a data na madeira; `ClothBook`, a fita e os
+  detalhes proporcionais à largura. Os pontos da etapa saíram do livro em pé: a etapa
+  aparece no texto do livro escolhido. No Início, os livros deitados não mudaram.
+- Nenhum livro vem escolhido ao entrar na tela. Sem dependência nova e sem mudança no
+  banco, na sincronização ou no backend.
+
+Validação: `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`
+aprovados, com 28 testes unitários, 0 falhas, 0 erros e 109 avisos de lint.
+Suíte instrumentada completa em emulador descartável com Android 37, sem rede: 81
+testes em 23 classes, todos aprovados na rodada final. Depois dela só saiu uma constante
+sem uso e linhas longas foram quebradas, com testes unitários e build repetidos.
+Na primeira execução, `AccountAccessOfflineTest` falhou porque contava com o livro já
+escolhido, e `CalendarStudyOfflineE2eTest` falhou de forma intermitente, também ao
+repetir: o teste achava o botão e o Android recusava o clique, porque a tela ainda
+mudava. O auxiliar de clique passou a procurar de novo após uma recusa, e o teste
+passou oito vezes seguidas.
+
+Conferência visual: todos os períodos com 46 assuntos no tema escuro; Tudo, 3 meses e
+mês aberto com 13 assuntos e dois anos no tema claro; Tudo, Semana e Mês com fonte a
+200%; estante vazia. Não conferidos: TalkBack, paisagem e fluidez em aparelho real.
+
+**Estado: implementada e validada localmente; commit na branch `estante-de-livros`, sem push.**

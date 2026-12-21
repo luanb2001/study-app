@@ -10,21 +10,24 @@ data class BookshelfColors(
     val frame: Color,
     val divider: Color,
     val back: Color,
-    val marker: Color
+    val marker: Color,
+    val engraving: Color
 )
 
 internal val LightBookshelf = BookshelfColors(
     frame = Color(0xFFC8A67C),
     divider = Color(0xFFDCC09C),
     back = Color(0xFFECDFCB),
-    marker = Color(0xFF2B3036)
+    marker = Color(0xFF2B3036),
+    engraving = Color(0xFF4A3318)
 )
 
 internal val DarkBookshelf = BookshelfColors(
     frame = Color(0xFF4A3A2C),
     divider = Color(0xFF5F4C3B),
     back = Color(0xFF1D1814),
-    marker = Color(0xFFF3ECD9)
+    marker = Color(0xFFF3ECD9),
+    engraving = Color(0xFFEAD9BB)
 )
 
 /** Cover colours are the same in both themes. Each one keeps at least 5:1 contrast with [BookGold]. */

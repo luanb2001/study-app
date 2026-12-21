@@ -88,7 +88,7 @@ fun HomeScreen(
 ) {
     val today = LocalDate.now()
     val reviews = studyRepository.dueReviews(today)
-    val positions = StudyShelf.books(studyRepository.all(), reviews, period = null, today)
+    val positions = StudyShelf.subjects(studyRepository.all(), reviews)
         .associate { it.key to it.position }
     val nextReview = studyRepository.reviewSchedules().firstOrNull { it.dueDate.isAfter(today) }
 

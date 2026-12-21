@@ -2,6 +2,10 @@ package com.example.myapplication.feature.subjects.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,18 +16,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
@@ -35,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +50,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -53,51 +63,35 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import com.example.myapplication.feature.study.domain.ShelfBlock
 import com.example.myapplication.feature.study.domain.ShelfBook
 import com.example.myapplication.feature.study.domain.ShelfPeriod
 import com.example.myapplication.feature.study.domain.StudyShelf
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.feature.study.ui.reviewMarker
-import com.example.myapplication.feature.study.ui.reviewStatusLabel
-import com.example.myapplication.feature.study.ui.studyTimeLabel
 import com.example.myapplication.ui.components.BookMarker
 import com.example.myapplication.ui.components.BookOpener
 import com.example.myapplication.ui.components.BookOpeningHost
-import com.example.myapplication.ui.components.BookcaseBoard
 import com.example.myapplication.ui.components.BookcaseEdge
-import com.example.myapplication.ui.components.Bookshelf
 import com.example.myapplication.ui.components.EmptyState
-import com.example.myapplication.ui.components.LONG_BOOK_TITLE
 import com.example.myapplication.ui.components.MAX_BOOK_FONT_SCALE
 import com.example.myapplication.ui.components.TextLink
-import com.example.myapplication.ui.components.VerticalBook
-import com.example.myapplication.ui.components.openableBook
 import com.example.myapplication.ui.theme.spacing
 import java.time.LocalDate
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
+import java.time.YearMonth
 
-private const val MIN_SHELVES = 2
-private const val BOOK_GAP = 2
-private const val LEANING_SPACE = 44
-private const val SHELF_HEIGHT = 240
-private const val BOOK_HEIGHT = 174
-private const val LONG_TITLE_WIDTH = 46.0
-private const val FULL_TITLE = 10
-private const val TALL_BOOK = 30
-private val ShelfPadding = 7.dp
-private val bookHeightVariations = listOf(8, 38, 0, 22, 32, 14, 4, 27, 36, 10, 18, 2)
+private const val ZOOM_MILLIS = 320
+private const val ZOOM_START = 0.45f
 
 private val periods = listOf(
-    Triple(null, R.string.shelf_show_all, R.string.shelf_in_total),
-    Triple(ShelfPeriod.WEEK, R.string.shelf_period_week, R.string.shelf_in_week),
-    Triple(ShelfPeriod.MONTH, R.string.shelf_period_month, R.string.shelf_in_month),
-    Triple(ShelfPeriod.THREE_MONTHS, R.string.shelf_period_three_months, R.string.shelf_in_three_months),
-    Triple(ShelfPeriod.SIX_MONTHS, R.string.shelf_period_six_months, R.string.shelf_in_six_months),
-    Triple(ShelfPeriod.YEAR, R.string.shelf_period_year, R.string.shelf_in_year)
+    ShelfPeriod.ALL to R.string.shelf_show_all,
+    ShelfPeriod.WEEK to R.string.shelf_period_week,
+    ShelfPeriod.MONTH to R.string.shelf_period_month,
+    ShelfPeriod.THREE_MONTHS to R.string.shelf_period_three_months,
+    ShelfPeriod.SIX_MONTHS to R.string.shelf_period_six_months,
+    ShelfPeriod.YEAR to R.string.shelf_period_year
 )
 
 @Composable
@@ -108,16 +102,20 @@ fun SubjectsScreen(
     onOpenSubject: (String) -> Unit,
     onRegisterStudy: () -> Unit
 ) {
-    var period by rememberSaveable { mutableStateOf<ShelfPeriod?>(null) }
-    var selectedKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var period by rememberSaveable { mutableStateOf(ShelfPeriod.ALL) }
+    var openedMonth by rememberSaveable { mutableStateOf<YearMonth?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf<String?>(null) }
+    var zoomOrigin by remember { mutableStateOf<Offset?>(null) }
+    val periodListState = rememberLazyListState()
+    val periodScrollState = rememberScrollState()
     val today = LocalDate.now()
     val studies = studyRepository.all()
     val reviews = studyRepository.reviewSchedules()
 
     searchQuery?.let { query ->
         SubjectSearch(
-            books = StudyShelf.books(studies, reviews, period = null, today),
+            books = StudyShelf.subjects(studies, reviews),
             query = query,
             today = today,
             onQueryChange = { searchQuery = it },
@@ -128,105 +126,219 @@ fun SubjectsScreen(
         return
     }
 
-    val books = StudyShelf.books(studies, reviews, period, today)
-    val selected = books.firstOrNull { it.key == selectedKey } ?: books.firstOrNull()
+    val month = openedMonth
+    val showsWeeks = month != null || period == ShelfPeriod.WEEK || period == ShelfPeriod.MONTH
+    val shelves = remember(studies, reviews, period, month, today) {
 
+        if (month != null) {
+            listOf(StudyShelf.weeksOf(month, studies, reviews))
+        } else {
+            StudyShelf.bookcases(studies, reviews, period, today)
+        }
+
+    }
+    val blocks = shelves.flatten()
+    val selected = blocks.firstNotNullOfOrNull { block ->
+        block.books.firstOrNull { bookId(block, it) == selectedId }?.let { it to block }
+    }
     val opener = remember { BookOpener() }
+    val closeMonth = {
+        openedMonth = null
+        selectedId = null
+    }
+
+    // Stays before the host, so while a book opens the back action cancels it first.
+    BackHandler(enabled = month != null, onBack = closeMonth)
 
     BookOpeningHost(
         opener = opener,
-        onOpened = { key -> books.firstOrNull { it.key == key }?.let { onOpenSubject(it.subject) } },
+        onOpened = { id ->
+            blocks.firstNotNullOfOrNull { block -> block.books.firstOrNull { bookId(block, it) == id } }
+                ?.let { onOpenSubject(it.subject) }
+        },
         modifier = modifier
     ) {
         Column(Modifier.fillMaxSize().padding(horizontal = MaterialTheme.spacing.large)) {
             BoxWithConstraints(Modifier.weight(1f, fill = false)) {
                 val bookScale = LocalDensity.current.fontScale.coerceIn(1f, MAX_BOOK_FONT_SCALE)
-                val availableWidth = (maxWidth - BookcaseBoard * 2 - ShelfPadding * 2).value.toInt()
-                val widths = books.map { (bookWidth(it) * bookScale).roundToInt() }
-                val rows = StudyShelf.rows(widths, availableWidth, BOOK_GAP)
-
-                LazyColumn(Modifier.fillMaxWidth()) {
+                val view = shelfView(period, month).let { if (showsWeeks) it.scaledBy(bookScale) else it }
+                val width = maxWidth
+                val bookcases = remember(shelves, view, width) { shelves.map { Bookcase.of(it, view, width) } }
+                val header: LazyListScope.() -> Unit = {
                     item {
                         ShelfHeader(
-                            count = books.size,
-                            period = period,
-                            onPeriodChange = { period = it },
+                            count = blocks.flatMap { it.books }.distinctBy { it.key }.size,
+                            period = period.takeIf { month == null },
+                            scrollState = periodScrollState,
+                            onPeriodChange = {
+                                period = it
+                                closeMonth()
+                            },
                             onSearch = { searchQuery = "" },
                             onOpenFlashcards = onOpenFlashcards,
                             onRegisterStudy = onRegisterStudy
                         )
                     }
 
-                    if (books.isEmpty()) {
-                        item { EmptyState(if (period == null) R.string.subjects_empty else R.string.shelf_period_empty) }
+                    if (blocks.all { it.books.isEmpty() }) {
+                        val message = if (studies.isEmpty()) R.string.subjects_empty else R.string.shelf_period_empty
+                        item { EmptyState(message) }
                     }
 
-                    item { BookcaseEdge(top = true) }
+                }
+                val weekRow: @Composable (Bookcase, Int) -> Unit = { bookcase, row ->
+                    WeekRow(bookcase, row, selectedId, today, opener, onSelect = { selectedId = it })
+                }
 
-                    items(maxOf(rows.size, MIN_SHELVES)) { index ->
-                        Bookshelf(
-                            hasBoardAbove = index > 0,
-                            modifier = Modifier.height((SHELF_HEIGHT * bookScale).dp).padding(horizontal = ShelfPadding)
-                        ) {
+                if (month != null) {
+                    OpenedMonth(
+                        month = month,
+                        bookcase = bookcases.single(),
+                        zoomOrigin = zoomOrigin,
+                        today = today,
+                        onClose = closeMonth,
+                        header = header,
+                        weekRow = weekRow
+                    )
+                } else {
+                    LazyColumn(Modifier.fillMaxWidth(), periodListState) {
+                        header()
 
-                            rows.getOrNull(index)?.let { row ->
-                                BookRow(
-                                    books = books.slice(row),
-                                    widths = widths.slice(row),
-                                    freeWidth = availableWidth - widths.slice(row).sumOf { it + BOOK_GAP },
-                                    bookScale = bookScale,
-                                    selected = selected,
-                                    today = today,
-                                    opener = opener,
-                                    onSelect = { selectedKey = it.key },
-                                    modifier = Modifier.align(Alignment.BottomStart)
-                                )
+                        bookcases.forEach { bookcase ->
+                            item {
+                                BookcaseTitle(bookcaseTitle(period, bookcase.blocks))
+
+                                if (showsWeeks) {
+                                    RibbonLegend(bookcase.blocks, today)
+                                }
+
+                                BookcaseEdge(top = true)
                             }
 
-                        }
-                    }
+                            items(bookcase.rowCount) { row ->
 
-                    item { BookcaseEdge(top = false) }
+                                if (showsWeeks) {
+                                    weekRow(bookcase, row)
+                                } else {
+                                    MonthRow(bookcase, row) { block, origin ->
+                                        zoomOrigin = origin
+                                        openedMonth = YearMonth.from(block.start)
+                                        selectedId = null
+                                    }
+                                }
+
+                            }
+                        }
+
+                    }
                 }
+
             }
 
             if (selected != null) {
+                val (book, block) = selected
                 SelectedBook(
-                    book = selected,
+                    book = book,
+                    block = block,
                     today = today,
                     onOpen = {
 
-                        if (!opener.open(selected.key, selected.position, selected.subject)) {
-                            onOpenSubject(selected.subject)
+                        if (!opener.open(bookId(block, book), book.position, book.subject)) {
+                            onOpenSubject(book.subject)
                         }
 
                     }
                 )
+            } else if (blocks.any { it.books.isNotEmpty() }) {
+                ShelfHint(if (showsWeeks) R.string.shelf_choose_book else R.string.shelf_choose_month)
             }
 
         }
     }
 }
 
-/** More study time makes a thicker book, up to a limit. */
-private fun bookWidth(book: ShelfBook): Double {
-    val width = 34 + minOf(30.0, sqrt(book.studyMinutes.toDouble()))
+private fun shelfView(period: ShelfPeriod, month: YearMonth?): ShelfView = when {
+    month != null || period == ShelfPeriod.MONTH -> ShelfView.Month
+    period == ShelfPeriod.WEEK -> ShelfView.Week
+    period == ShelfPeriod.THREE_MONTHS -> ShelfView.ThreeMonths
+    period == ShelfPeriod.SIX_MONTHS -> ShelfView.SixMonths
+    else -> ShelfView.Year
+}
 
-    return if (book.subject.length > LONG_BOOK_TITLE) maxOf(width, LONG_TITLE_WIDTH) else width
+/** A month seen from close, in weeks. It grows from [zoomOrigin], the share of the bookcase that was touched. */
+@Composable
+private fun OpenedMonth(
+    month: YearMonth,
+    bookcase: Bookcase,
+    zoomOrigin: Offset?,
+    today: LocalDate,
+    onClose: () -> Unit,
+    header: LazyListScope.() -> Unit,
+    weekRow: @Composable (Bookcase, Int) -> Unit
+) {
+    // Without an origin, the month was restored and not touched now.
+    val zoom = remember(month) { Animatable(if (zoomOrigin == null) 1f else 0f) }
+
+    LaunchedEffect(month) { zoom.animateTo(1f, tween(ZOOM_MILLIS, easing = FastOutSlowInEasing)) }
+
+    LazyColumn(Modifier.fillMaxWidth()) {
+        item { BackToPeriod(onClose) }
+
+        header()
+
+        item {
+            BookcaseTitle(stringResource(R.string.shelf_month_by_week, fullMonthLabel(month)))
+            RibbonLegend(bookcase.blocks, today)
+            Column(
+                Modifier.graphicsLayer {
+                    val scale = ZOOM_START + (1 - ZOOM_START) * zoom.value
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = zoom.value
+                    transformOrigin = zoomOrigin?.let { TransformOrigin(it.x, it.y) } ?: TransformOrigin.Center
+                }
+            ) {
+                BookcaseEdge(top = true)
+
+                repeat(bookcase.rowCount) { weekRow(bookcase, it) }
+
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackToPeriod(onClose: () -> Unit) {
+    Row(
+        modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClose),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onBackground
+        )
+        Text(
+            text = stringResource(R.string.back),
+            modifier = Modifier.padding(horizontal = MaterialTheme.spacing.small),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+    }
 }
 
 @Composable
 private fun ShelfHeader(
     count: Int,
     period: ShelfPeriod?,
-    onPeriodChange: (ShelfPeriod?) -> Unit,
+    scrollState: ScrollState,
+    onPeriodChange: (ShelfPeriod) -> Unit,
     onSearch: () -> Unit,
     onOpenFlashcards: () -> Unit,
     onRegisterStudy: () -> Unit
 ) {
-    val periodLabel = periods.first { it.first == period }.third
-
-    Column(Modifier.padding(top = MaterialTheme.spacing.medium, bottom = MaterialTheme.spacing.small)) {
+    Column(Modifier.padding(top = MaterialTheme.spacing.medium)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(
@@ -236,7 +348,7 @@ private fun ShelfHeader(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = pluralStringResource(R.plurals.shelf_count, count, count, stringResource(periodLabel)),
+                    text = pluralStringResource(R.plurals.shelf_count, count, count),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -249,12 +361,12 @@ private fun ShelfHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = MaterialTheme.spacing.extraSmall)
-                .horizontalScroll(rememberScrollState())
+                .horizontalScroll(scrollState)
                 .selectableGroup(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
 
-            periods.forEach { (option, label, _) ->
+            periods.forEach { (option, label) ->
                 PeriodOption(label, selected = period == option, onClick = { onPeriodChange(option) })
             }
 
@@ -282,6 +394,7 @@ private fun PeriodOption(@StringRes label: Int, selected: Boolean, onClick: () -
         modifier = Modifier
             .heightIn(min = 48.dp)
             .widthIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.extraLarge)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -297,71 +410,22 @@ private fun PeriodOption(@StringRes label: Int, selected: Boolean, onClick: () -
 }
 
 @Composable
-private fun BookRow(
-    books: List<ShelfBook>,
-    widths: List<Int>,
-    freeWidth: Int,
-    bookScale: Float,
-    selected: ShelfBook?,
-    today: LocalDate,
-    opener: BookOpener,
-    onSelect: (ShelfBook) -> Unit,
-    modifier: Modifier
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(BOOK_GAP.dp),
-        verticalAlignment = Alignment.Bottom
-    ) {
-
-        books.forEachIndexed { index, book ->
-            val leans = index > 1 && index == books.lastIndex && freeWidth >= LEANING_SPACE
-            VerticalBook(
-                position = book.position,
-                title = book.subject,
-                stage = StudyShelf.stage(book.review),
-                marker = reviewMarker(book.review, today),
-                description = "${book.subject}. ${bookSummary(book, today)}",
-                selected = book.key == selected?.key,
-                onClick = { onSelect(book) },
-                modifier = Modifier
-                    .openableBook(opener, book.key)
-                    .leaning(leans)
-                    .width(widths[index].dp)
-                    .height(bookHeight(book, bookScale))
-            )
-        }
-
-    }
+private fun ShelfHint(@StringRes text: Int) {
+    Text(
+        text = stringResource(text),
+        modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
-/** The variation is only for looks, but a name that fills the spine gets a taller book. */
-private fun bookHeight(book: ShelfBook, bookScale: Float): Dp {
-    val variation = bookHeightVariations[Math.floorMod(book.key.hashCode(), bookHeightVariations.size)]
-    val minimum = if (book.subject.length > FULL_TITLE) TALL_BOOK else 0
-
-    return ((BOOK_HEIGHT + maxOf(variation, minimum)) * bookScale).dp
-}
-
-private fun Modifier.leaning(leans: Boolean): Modifier = if (!leans) this else this
-    .padding(start = 22.dp)
-    .graphicsLayer {
-        rotationZ = -7f
-        transformOrigin = TransformOrigin(0f, 1f)
-    }
-
 @Composable
-private fun bookSummary(book: ShelfBook, today: LocalDate): String = stringResource(
-    R.string.shelf_book_summary, studyTimeLabel(book.studyMinutes), reviewStatusLabel(book.review, today)
-)
-
-@Composable
-private fun SelectedBook(book: ShelfBook, today: LocalDate, onOpen: () -> Unit) {
+private fun SelectedBook(book: ShelfBook, block: ShelfBlock, today: LocalDate, onOpen: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        BookText(book, today, Modifier.weight(1f))
+        BookText(book, selectedSummary(book, block, today), today, Modifier.weight(1f))
         TextLink(
             label = R.string.shelf_open,
             onClick = onOpen,
@@ -372,7 +436,7 @@ private fun SelectedBook(book: ShelfBook, today: LocalDate, onOpen: () -> Unit) 
 }
 
 @Composable
-private fun BookText(book: ShelfBook, today: LocalDate, modifier: Modifier = Modifier) {
+private fun BookText(book: ShelfBook, summary: String, today: LocalDate, modifier: Modifier = Modifier) {
     val isOverdue = reviewMarker(book.review, today) == BookMarker.OVERDUE
 
     Column(modifier) {
@@ -384,7 +448,7 @@ private fun BookText(book: ShelfBook, today: LocalDate, modifier: Modifier = Mod
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = bookSummary(book, today),
+            text = summary,
             style = MaterialTheme.typography.bodyMedium,
             color = if (isOverdue) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -431,6 +495,7 @@ private fun SubjectSearch(
             items(matches, key = { it.key }) { book ->
                 BookText(
                     book,
+                    bookSummary(book, today),
                     today,
                     Modifier
                         .fillMaxWidth()

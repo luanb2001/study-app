@@ -17,6 +17,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 
+private const val CLICK_ATTEMPTS = 3
+
 abstract class OfflineStudyUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     protected val context = this.instrumentation.targetContext
@@ -35,8 +37,17 @@ abstract class OfflineStudyUiTest {
 
     protected fun click(label: String, scroll: Boolean = false) {
         val action = AccessibilityAction.ACTION_CLICK
-        val node = this.awaitNode(label, scroll) { it.supports(action) && it.isEnabled }
-        assertTrue("Não foi possível clicar em '$label'.", node.performAction(action.id))
+
+        // A node can leave the screen between being found and being clicked. A refused click did nothing.
+        repeat(CLICK_ATTEMPTS) {
+            val node = this.awaitNode(label, scroll) { it.supports(action) && it.isEnabled }
+
+            if (node.performAction(action.id)) return
+
+            SystemClock.sleep(100L)
+        }
+
+        error("Não foi possível clicar em '$label'.")
     }
 
     protected fun setText(label: String, value: String, scroll: Boolean = false) {

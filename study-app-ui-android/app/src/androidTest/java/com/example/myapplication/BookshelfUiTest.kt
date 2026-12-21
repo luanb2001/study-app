@@ -11,6 +11,7 @@ import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -54,30 +55,47 @@ class BookshelfUiTest : OfflineStudyUiTest() {
     }
 
     @Test
-    fun shelfFiltersByPeriodSelectsABookAndFindsItBySearch() {
+    fun shelfOpensAMonthSelectsABookAndFindsItBySearch() {
         val geography = this.description("Geografia", "50 min", this.context.getString(R.string.review_status_none))
         val networks = this.description("Redes", "1 h 40 min", this.overdue())
+        val networksMonth = this.month("Redes", this.today.minusDays(3))
 
-        ActivityScenario.launch(MainActivity::class.java).use {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             this.click(this.context.getString(R.string.nav_subjects))
-            this.awaitVisible(geography)
-            this.click(networks)
+            this.click(this.context.getString(R.string.shelf_period_three_months))
+            this.assertNotVisible(networks)
+            this.click(networksMonth, scroll = true)
+            this.awaitVisible(this.context.resources.getQuantityString(R.plurals.shelf_overdue, 1, 1))
+            this.click(networks, scroll = true)
             this.click(this.context.getString(R.string.open_subject, "Redes"))
             this.awaitVisible(this.context.getString(R.string.subject_history_title))
+
+            // The month stays open after the subject and after a new activity, and back closes it.
             this.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-            this.awaitVisible(networks)
+            this.awaitVisible(networks, scroll = true)
+            scenario.recreate()
+            this.awaitVisible(networks, scroll = true)
+            this.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+            this.awaitVisible(this.month("Geografia", this.today.minusDays(40)), scroll = true)
+            this.scrollToTop()
 
             this.click(this.context.getString(R.string.shelf_period_week))
             this.awaitVisible(networks)
             this.assertNotVisible(geography)
-            this.click(this.context.getString(R.string.shelf_show_all))
-            this.awaitVisible(geography)
 
             this.click(this.context.getString(R.string.shelf_search))
             this.setText(this.context.getString(R.string.subject_search_hint), "geo")
             this.click("Geografia")
             this.awaitVisible(this.context.getString(R.string.subject_history_title))
         }
+    }
+
+    private fun month(subject: String, date: LocalDate): String {
+        val name = date.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy", this.locale))
+            .replaceFirstChar { it.titlecase(this.locale) }
+        val count = this.context.resources.getQuantityString(R.plurals.shelf_block_count, 1, name, 1)
+
+        return this.context.getString(R.string.shelf_block_subjects, count, subject)
     }
 
     private fun overdue() = this.context.resources.getQuantityString(R.plurals.review_status_overdue, 2, 2)

@@ -61,7 +61,9 @@ class AccountAccessOfflineTest : OfflineStudyUiTest() {
                 this.sessionStore.save(first)
                 this.awaitVisible(this.context.resources.getQuantityString(R.plurals.sync_pending, 2, 2))
                 this.click(this.context.getString(R.string.nav_subjects))
-                this.click(this.context.getString(R.string.open_subject, trialStudy.subject), scroll = true)
+                this.click(this.context.getString(R.string.shelf_period_week))
+                this.click(this.bookDescription(trialStudy), scroll = true)
+                this.click(this.context.getString(R.string.open_subject, trialStudy.subject))
                 this.awaitVisible(trialStudy.description)
                 val firstQueue = database.pendingChanges(first.accountId, 10).map { it.changeId }
                 assertEquals(2, firstQueue.size)
@@ -77,8 +79,9 @@ class AccountAccessOfflineTest : OfflineStudyUiTest() {
                 this.sessionStore.save(second)
                 this.awaitVisible(this.context.getString(R.string.schedule_study))
                 this.click(this.context.getString(R.string.nav_subjects))
-                this.awaitVisible(this.context.getString(R.string.open_subject, secondStudy.subject))
-                this.assertNotVisible(this.context.getString(R.string.open_subject, trialStudy.subject))
+                this.click(this.context.getString(R.string.shelf_period_week))
+                this.awaitVisible(this.bookDescription(secondStudy), scroll = true)
+                this.assertNotVisible(this.bookDescription(trialStudy))
                 this.click(this.context.getString(R.string.nav_profile))
                 this.click(this.context.getString(R.string.profile_settings))
                 this.awaitVisible(this.context.getString(R.string.account_signed_in_as, second.email))
@@ -111,6 +114,14 @@ class AccountAccessOfflineTest : OfflineStudyUiTest() {
                 assertEquals(secondQueue, database.pendingChanges(second.accountId, 10).map { it.changeId })
             }
         }
+    }
+
+    /** A book on the shelf whose first review is due today. */
+    private fun bookDescription(study: StudyEntry): String {
+        val time = this.context.getString(R.string.study_time_minutes, study.durationMinutes)
+        val status = this.context.resources.getQuantityString(R.plurals.review_status_today, 1, 1)
+
+        return "${study.subject}. ${this.context.getString(R.string.shelf_book_summary, time, status)}"
     }
 
     private fun localSession(): AccountSession {

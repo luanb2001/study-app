@@ -97,14 +97,18 @@ Tocar em um livro pendente no Início, ou em **Revisar**, mostra o livro abrindo
 
 ### Minha estante e histórico por assunto
 
-A tela **Assuntos** mostra **Minha estante**: cada assunto com estudo registrado é um livro em pé, do estudado há mais tempo para o mais novo.
+A tela **Assuntos** mostra **Minha estante**: cada assunto estudado é um livro em pé, guardado no mês ou na semana em que foi estudado. O livro aparece em todos os meses ou semanas com estudo, com o tempo daquele bloco.
 
-- **Semana**, **Mês**, **3 meses**, **6 meses** e **Ano** mostram só os assuntos estudados nos últimos 7, 30, 90, 180 e 365 dias, contando hoje. **Tudo** mostra todos e é o estado inicial.
-- A largura do livro cresce com os minutos estudados no período, até um limite. A altura varia só pela aparência.
+- A estante tem blocos fixos, em ordem de data, com o nome do período e a quantidade de assuntos na madeira. Blocos sem estudo continuam no lugar, vazios.
+  - **Tudo**: uma estante por ano, de janeiro a dezembro, com o ano mais novo em cima. O ano atual aparece sempre; os outros, só se tiverem estudos. É o estado inicial.
+  - **Ano**: os últimos 12 meses, contando o atual. **6 meses** e **3 meses** seguem a mesma regra.
+  - **Mês**: as últimas 4 semanas, de 7 dias cada, terminando hoje. **Semana**: os últimos 7 dias.
+- O bloco mais cheio define a quantidade de fileiras e o tamanho dos livros de toda a estante. Os livros diminuem até um mínimo; depois disso, a estante cresce.
+- Em **Tudo**, **Ano**, **6 meses** e **3 meses**, tocar em qualquer ponto de um mês com estudos abre aquele mês dividido em quatro semanas: 1–7, 8–14, 15–21 e 22 até o fim. **Voltar** retorna ao período anterior.
+- No mês aberto, em **Mês** e em **Semana**, tocar em um livro mostra nome, tempo de estudo no bloco, próxima revisão e etapa do ciclo. **Abrir** leva ao detalhe do assunto.
+- Nessas três visões, uma fita marca os assuntos com revisão para hoje ou, em outra cor, atrasada. Ela fica só no livro mais recente de cada assunto, e a legenda acima da estante diz quantos são.
+- A largura do livro cresce com os minutos estudados no bloco, até um limite. A altura varia só pela aparência.
 - As cores seguem a ordem dos assuntos e não têm significado.
-- Os quatro pontos indicam a etapa atual do ciclo: 1, 7, 21 ou 60 dias. Sem revisão marcada, nenhum ponto fica preenchido.
-- O marcador no topo indica revisão para hoje; em vermelho, atrasada.
-- Tocar em um livro mostra nome, tempo de estudo e próxima revisão. **Abrir** leva ao detalhe do assunto.
 - No topo, os ícones abrem a coleção de flashcards, a busca, que lista todos os assuntos em ordem alfabética, e o registro de estudo.
 
 O detalhe do assunto mostra os registros do mais recente para o mais antigo, com data, descrição, sessões e duração. Um registro pode ser apagado após confirmação. A exclusão é permanente no histórico local. Se era o último registro daquele assunto, o calendário de revisão do assunto também é removido; se ainda houver outros registros, a revisão é mantida.
