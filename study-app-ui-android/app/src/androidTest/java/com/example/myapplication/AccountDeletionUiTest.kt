@@ -312,7 +312,10 @@ class AccountDeletionUiTest : OfflineStudyUiTest() {
     }
 
     private fun confirmWith(password: String) {
+        val word = this.label(R.string.account_delete_word)
         this.setText(this.label(R.string.account_current_password), password)
+        this.assertDisabled(this.label(R.string.account_delete_confirm))
+        this.setText(this.context.getString(R.string.account_delete_word_label, word), " ${word.lowercase()} ")
         this.click(this.label(R.string.account_delete_confirm))
     }
 

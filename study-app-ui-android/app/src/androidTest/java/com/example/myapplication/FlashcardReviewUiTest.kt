@@ -164,6 +164,37 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
     }
 
     @Test
+    fun answersMultipleChoiceQuestionsAndRatesByTheChoice() {
+        val saved = (1..2).map {
+            StoredFlashcard(this.subject, "Escolha $it", "Newton", wrongOptions = listOf("Pascal", "Joule", "Watt"))
+        }
+        runBlocking { assertTrue(this@FlashcardReviewUiTest.studyRepository.saveGeneratedFlashcards(saved)) }
+        this.generator.failure = FlashcardGenerationError.REMOTE
+        val confirm = this.context.getString(R.string.flashcard_confirm_choice)
+
+        this.launch {
+            this.awaitVisible(this.context.getString(R.string.flashcard_progress, 1, 2))
+            this.assertDisabled(confirm)
+            this.click("Pascal", scroll = true)
+            this.click("Joule", scroll = true)
+            this.click(confirm)
+            this.awaitVisible(this.context.getString(R.string.flashcard_choice_wrong_help), scroll = true)
+            this.assertNotVisible(this.context.getString(R.string.flashcard_choice_hard))
+            this.click(this.context.getString(R.string.flashcard_next))
+
+            this.awaitVisible(this.context.getString(R.string.flashcard_progress, 2, 2))
+            this.click("Newton", scroll = true)
+            this.click(confirm)
+            this.awaitVisible(this.context.getString(R.string.flashcard_choice_right), scroll = true)
+            this.click(this.context.getString(R.string.flashcard_choice_hard))
+            this.awaitVisible(this.context.getString(R.string.flashcards_completed_title))
+        }
+
+        val ratings = this.studyDatabase.loadFlashcardReviewState(this.owner, this.subject).ratings
+        assertEquals(listOf(ReviewDifficulty.AGAIN, ReviewDifficulty.HARD), ratings.values.map { it.difficulty }.sorted())
+    }
+
+    @Test
     fun continuesWithoutNewQuestionsAndDeletesACardDuringTheReview() {
         val saved = (1..3).map { StoredFlashcard(this.subject, "Salva $it", "Resposta") }
         runBlocking { assertTrue(this@FlashcardReviewUiTest.studyRepository.saveGeneratedFlashcards(saved)) }

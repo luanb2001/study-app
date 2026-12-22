@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import com.example.myapplication.core.data.remote.ServerWakeUp
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.res.Configuration
@@ -25,6 +26,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ServerWakeUp.watchNetwork(this)
         enableEdgeToEdge()
 
         setContent {

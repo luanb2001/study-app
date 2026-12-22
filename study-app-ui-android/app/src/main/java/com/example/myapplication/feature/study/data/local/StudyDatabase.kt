@@ -192,13 +192,25 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             this.createFlashcardReviews(db)
         }
 
+        // A table created above already has the column.
+        if (oldVersion < 7 && !this.hasColumn(db, "flashcards", "wrong_options")) {
+            db.execSQL("ALTER TABLE flashcards ADD COLUMN wrong_options TEXT NOT NULL DEFAULT '[]'")
+        }
+
     }
+
+    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
+        db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            generateSequence { if (cursor.moveToNext()) cursor.getString(cursor.getColumnIndexOrThrow("name")) else null }
+                .any { it == column }
+        }
 
     private fun createFlashcards(db: SQLiteDatabase) {
         db.execSQL("""
             CREATE TABLE flashcards (
                 account_id TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL,
-                question TEXT NOT NULL, answer TEXT NOT NULL, PRIMARY KEY (account_id, id)
+                question TEXT NOT NULL, answer TEXT NOT NULL, wrong_options TEXT NOT NULL DEFAULT '[]',
+                PRIMARY KEY (account_id, id)
             )
         """.trimIndent())
     }
@@ -343,13 +355,18 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
     }
 
     fun loadFlashcards(accountId: String): List<StoredFlashcard> = super.readableDatabase.rawQuery(
-        "SELECT subject, question, answer, id FROM flashcards WHERE account_id = ? ORDER BY subject, id",
+        "SELECT subject, question, answer, id, wrong_options FROM flashcards WHERE account_id = ? ORDER BY subject, id",
         arrayOf(accountId)
     ).use { cursor ->
         buildList {
 
             while (cursor.moveToNext()) {
-                add(StoredFlashcard(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3)))
+                add(
+                    StoredFlashcard(
+                        cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                        this@StudyDatabase.wrongOptions(JSONArray(cursor.getString(4)))
+                    )
+                )
             }
 
         }
@@ -399,8 +416,10 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         removed > 0
     }
 
+    /** Cards without wrong options keep the payload of the cards made before multiple choice. */
     private fun StoredFlashcard.toPayload() = JSONObject()
         .put("subject", this.subject).put("question", this.question).put("answer", this.answer)
+        .apply { if (wrongOptions.isNotEmpty()) put("wrongOptions", JSONArray(wrongOptions)) }
 
     private fun flashcardValues(accountId: String, id: String, payload: JSONObject) = ContentValues().apply {
         put("account_id", accountId)
@@ -408,7 +427,10 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         put("subject", payload.getString("subject"))
         put("question", payload.getString("question"))
         put("answer", payload.getString("answer"))
+        put("wrong_options", JSONArray(wrongOptions(payload.optJSONArray("wrongOptions") ?: JSONArray())).toString())
     }
+
+    private fun wrongOptions(options: JSONArray): List<String> = (0 until options.length()).map { options.getString(it) }
 
     private fun createSyncRejections(db: SQLiteDatabase) {
         db.execSQL("""
@@ -1469,7 +1491,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         const val UPSERT = "UPSERT"
         const val DELETE = "DELETE"
         private const val DATABASE_NAME = "study_app.db"
-        private const val DATABASE_VERSION = 6
+        private const val DATABASE_VERSION = 7
         private const val LEGACY_MIGRATION_KEY = "legacy_data_migrated_to_sqlite"
         private const val LEGACY_STUDIES_KEY = "user_study_entries"
         private const val LEGACY_SCHEDULED_KEY = "user_scheduled_studies"

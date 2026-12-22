@@ -65,6 +65,11 @@ fun RejectedSyncChangeDialog(
         payload.put("id", change.entityId)
     }
 
+    // The dialog does not edit the choices of a card, so they go back as they were.
+    change.payload?.optJSONArray("wrongOptions")?.takeIf { change.entityType == StudyDatabase.FLASHCARD }?.let {
+        payload.put("wrongOptions", it)
+    }
+
     val action = rememberLocalSaveAction(
         save = { onResolve(if (confirmDiscard) null else payload) },
         onSaved = onDismiss

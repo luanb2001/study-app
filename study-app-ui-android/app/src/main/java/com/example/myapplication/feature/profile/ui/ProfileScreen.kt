@@ -136,6 +136,7 @@ fun ProfileScreen(
     var showSettings by remember { mutableStateOf(false) }
     var showThemeOptions by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showSignOutConfirmation by remember { mutableStateOf(false) }
     val entries = studyRepository.all()
     val progressSummary = studyRepository.progressSummary()
     val totalSessions = entries.sumOf { it.sessionCount }
@@ -281,7 +282,7 @@ fun ProfileScreen(
                         text = stringResource(R.string.account_sign_out),
                         onClick = {
                             showSettings = false
-                            onSignOut()
+                            showSignOutConfirmation = true
                         },
                         modifier = Modifier.fillMaxWidth(),
                         onCard = true
@@ -299,6 +300,29 @@ fun ProfileScreen(
 
             }
         }
+    }
+
+    if (showSignOutConfirmation && accountEmail != null) {
+        AlertDialog(
+            onDismissRequest = { showSignOutConfirmation = false },
+            title = { Text(stringResource(R.string.account_sign_out_confirm_title)) },
+            text = { Text(stringResource(R.string.account_sign_out_confirm_message, accountEmail)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showSignOutConfirmation = false
+                        onSignOut()
+                    }
+                ) {
+                    Text(stringResource(R.string.account_sign_out_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutConfirmation = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     if (showThemeOptions) {

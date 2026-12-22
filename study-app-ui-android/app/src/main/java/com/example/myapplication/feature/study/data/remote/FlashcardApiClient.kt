@@ -2,6 +2,7 @@ package com.example.myapplication.feature.study.data.remote
 
 import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.study.domain.Flashcard
+import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_COUNT
 import com.example.myapplication.feature.study.domain.NotionAuthorization
@@ -68,14 +69,19 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
             val card = response.getJSONObject(index)
             val question = card.get("question") as? String
             val answer = card.get("answer") as? String
+            val options = card.optJSONArray("wrongOptions") ?: JSONArray()
+            val wrongOptions = (0 until options.length()).map {
+                options.get(it) as? String ?: throw JSONException("Invalid flashcard option.")
+            }
 
             if (question.isNullOrBlank() || question.length > 500 || '\u0000' in question ||
-                answer.isNullOrBlank() || answer.length > 2_000 || '\u0000' in answer
+                answer.isNullOrBlank() || answer.length > 2_000 || '\u0000' in answer ||
+                !areValidWrongOptions(answer, wrongOptions)
             ) {
                 throw JSONException("Invalid flashcard.")
             }
 
-            Flashcard(question, answer)
+            Flashcard(question, answer, wrongOptions)
         }
     }
 

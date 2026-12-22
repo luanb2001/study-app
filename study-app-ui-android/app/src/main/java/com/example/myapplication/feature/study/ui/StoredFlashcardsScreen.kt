@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
 import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.ui.components.ConfirmActionDialog
@@ -162,6 +163,7 @@ internal fun StoredFlashcardsScreen(
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = MaterialTheme.spacing.small)) {
                     Text(card.question, style = MaterialTheme.typography.titleMedium)
                     Text(card.answer)
+                    WrongOptionsSummary(card.wrongOptions)
                     Row {
                         TextButton(onClick = {
                             creating = false
@@ -176,6 +178,19 @@ internal fun StoredFlashcardsScreen(
         }
 
     }
+}
+
+/** The wrong choices of a card, in one line under its answer. */
+@Composable
+internal fun WrongOptionsSummary(wrongOptions: List<String>) {
+
+    if (wrongOptions.isEmpty()) return
+
+    Text(
+        text = stringResource(R.string.flashcard_wrong_options_summary, wrongOptions.joinToString(" · ")),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
 }
 
 @Composable
@@ -209,7 +224,14 @@ internal fun FlashcardForm(
     var subject by rememberSaveable(id) { mutableStateOf(original?.subject.orEmpty()) }
     var question by rememberSaveable(id) { mutableStateOf(original?.question.orEmpty()) }
     var answer by rememberSaveable(id) { mutableStateOf(original?.answer.orEmpty()) }
-    val card = StoredFlashcard(subject.trim(), question.trim(), answer.trim(), id)
+    var wrongOptions by rememberSaveable(id) {
+        mutableStateOf<List<String>>(
+            ArrayList(original?.wrongOptions?.takeIf { it.size == WRONG_OPTION_COUNT } ?: List(WRONG_OPTION_COUNT) { "" })
+        )
+    }
+    // All three blank means a card without its own choices; one or two filled is not valid.
+    val chosenOptions = wrongOptions.map { it.trim() }.takeUnless { options -> options.all { it.isEmpty() } }.orEmpty()
+    val card = StoredFlashcard(subject.trim(), question.trim(), answer.trim(), id, chosenOptions)
     val action = rememberLocalSaveAction(save = { onSave(card) }, onSaved = onDismiss)
 
     AlertDialog(
@@ -227,6 +249,19 @@ internal fun FlashcardForm(
                     label = stringResource(R.string.flashcard_question_label))
                 StudyTextField(answer, { answer = it }, enabled = !action.saving,
                     label = stringResource(R.string.flashcard_answer_label))
+                Text(
+                    text = stringResource(R.string.flashcard_wrong_options_help),
+                    modifier = Modifier.padding(vertical = MaterialTheme.spacing.small),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                wrongOptions.forEachIndexed { index, option ->
+                    StudyTextField(option, { text -> wrongOptions = ArrayList(wrongOptions).apply { this[index] = text } },
+                        enabled = !action.saving,
+                        label = stringResource(R.string.flashcard_wrong_option_label, index + 1))
+                }
+
                 LocalSaveFeedback(action, R.string.study_change_save_error)
             }
         },

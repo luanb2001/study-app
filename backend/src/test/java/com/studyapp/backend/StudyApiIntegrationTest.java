@@ -165,6 +165,74 @@ class StudyApiIntegrationTest {
     }
 
     @Test
+    void savesAndSyncsWrongOptionsAndKeepsOlderCardsWithout() throws Exception {
+        String token = this.bearer(this.registerAccount());
+        String choice = """
+                {"subject":"Biologia","question":"Qual organela produz ATP?","answer":" Mitocôndria ",
+                 "wrongOptions":[" Ribossomo ","Lisossomo","Complexo de Golgi"]}
+                """;
+        String created = this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(choice))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.answer").value("Mitocôndria"))
+                .andExpect(jsonPath("$.wrongOptions[0]").value("Ribossomo"))
+                .andReturn().getResponse().getContentAsString();
+        String id = this.objectMapper.readTree(created).path("id").asText();
+        this.mockMvc.perform(get("/api/flashcards/{id}", id).header("Authorization", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.wrongOptions.length()").value(3))
+                .andExpect(jsonPath("$.wrongOptions[2]").value("Complexo de Golgi"));
+
+        String plain = this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":\"Biologia\",\"question\":\"O que é DNA?\",\"answer\":\"Material genético.\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.wrongOptions").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+
+        var invalidOptions = List.of("[\"a\",\"b\"]", "[\"a\",\"b\",\"c\",\"d\"]", "[\"a\",\"A \",\"c\"]",
+                "[\"a\",\"b\",\" mitocôndria\"]", "[\"a\",\"b\",\" \"]", "[\"a\",\"b\",1]", "[\"a\",\"b\",null]",
+                "[\"a\",\"b\",\"" + "c".repeat(301) + "\"]", "\"a, b, c\"");
+
+        for (String options : invalidOptions) {
+            this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"subject\":\"Biologia\",\"question\":\"Q\",\"answer\":\"Mitocôndria\","
+                                    + "\"wrongOptions\":" + options + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        JsonNode download = this.objectMapper.readTree(this.mockMvc.perform(post("/api/sync")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursor\":0,\"changes\":[]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode changes = download.path("changes");
+        assertThat(changes.get(0).path("payload").path("wrongOptions").size()).isEqualTo(3);
+        assertThat(changes.get(1).path("payload").has("wrongOptions")).isFalse();
+
+        String plainId = this.objectMapper.readTree(plain).path("id").asText();
+        String edit = """
+                {"cursor":%d,"changes":[{"changeId":"%s","entityType":"FLASHCARD","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":1,"payload":{"subject":"Biologia","question":"O que é DNA?",
+                 "answer":"Material genético","wrongOptions":["Proteína","Lipídio","Açúcar"]}}]}
+                """.formatted(download.path("cursor").asLong(), UUID.randomUUID(), plainId);
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isOk());
+        this.mockMvc.perform(get("/api/flashcards/{id}", plainId).header("Authorization", token))
+                .andExpect(jsonPath("$.wrongOptions[1]").value("Lipídio"));
+
+        String repeated = """
+                {"cursor":0,"changes":[{"changeId":"%s","entityType":"FLASHCARD","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":2,"payload":{"subject":"Biologia","question":"O que é DNA?",
+                 "answer":"Material genético","wrongOptions":["Proteína","proteína","Açúcar"]}}]}
+                """.formatted(UUID.randomUUID(), plainId);
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(repeated))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
     void generationRequiresAuthenticationAndValidatesInputBeforeUsingQuota() throws Exception {
         String route = "/api/flashcards/generate";
         String token = this.bearer(this.registerAccount());
