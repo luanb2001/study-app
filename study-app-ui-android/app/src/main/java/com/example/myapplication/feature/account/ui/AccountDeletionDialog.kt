@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.account.ui
 
+import com.example.myapplication.ui.design.StudyTextField
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,14 +44,14 @@ internal fun AccountDeletionDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(stringResource(R.string.account_delete_warning, email))
-                OutlinedTextField(
+                StudyTextField(
                     value = password,
                     onValueChange = {
                         password = it
                         onClearError()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    label = { Text(stringResource(R.string.account_current_password)) },
+                    label = stringResource(R.string.account_current_password),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,

@@ -1,5 +1,9 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -74,7 +78,7 @@ internal fun StudyMetadataFlashcardGenerationScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).padding(bottom = LocalFloatingBarClearance.current)
             .padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
     ) {
@@ -125,7 +129,7 @@ internal fun StudyMetadataFlashcardGenerationScreen(
             )
             preparedRequest.request.studies.forEach { study ->
 
-                Card(modifier = Modifier.fillMaxWidth()) {
+                SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
                     Column(
                         modifier = Modifier.padding(MaterialTheme.spacing.medium),
                         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)
@@ -166,7 +170,7 @@ internal fun StudyMetadataFlashcardGenerationScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Button(
+        PrimaryButton(
             onClick = {
                 confirmed = true
                 coroutineScope.launch {

@@ -1,5 +1,11 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.design.PrimaryButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -129,17 +134,17 @@ fun RegisterStudiedStudyScreen(
         modifier = modifier
             .fillMaxSize()
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).padding(bottom = LocalFloatingBarClearance.current)
             .padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.Top
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, enabled = !saving) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RoundIconButton(
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                onClick = onBack,
+                enabled = !saving
+            )
             Text(
                 text = stringResource(R.string.register_studied_title),
                 style = MaterialTheme.typography.headlineMedium,
@@ -149,33 +154,31 @@ fun RegisterStudiedStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
 
-        OutlinedTextField(
+        StudyTextField(
             value = subject,
             enabled = !saving,
             onValueChange = { subject = it },
             isError = subject.trim().length > MAX_SUBJECT_LENGTH,
-            supportingText = {
-                if (subject.trim().length > MAX_SUBJECT_LENGTH) {
-                    Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH))
-                }
-            },
-            modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
-            label = { Text(stringResource(R.string.study_prompt)) },
-            placeholder = { Text(stringResource(R.string.subject_example)) },
+            supportingText = (stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)).takeIf { subject.trim().length > MAX_SUBJECT_LENGTH },
+            modifier = Modifier.fillMaxWidth(),
+            fieldModifier = Modifier.keepVisibleWhileTyping(),
+            label = stringResource(R.string.study_prompt),
+            placeholder = stringResource(R.string.subject_example),
             singleLine = true
         )
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
-        OutlinedTextField(
+        StudyTextField(
             value = selectedDate.format(
                 DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
             ),
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
+            modifier = Modifier.fillMaxWidth(),
+            fieldModifier = Modifier.keepVisibleWhileTyping(),
             readOnly = true,
             enabled = !saving,
-            label = { Text(stringResource(R.string.study_date)) },
+            label = stringResource(R.string.study_date),
             trailingIcon = {
                 IconButton(onClick = { showDatePicker = true }, enabled = !saving) {
                     Icon(
@@ -188,19 +191,16 @@ fun RegisterStudiedStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
-        OutlinedTextField(
+        StudyTextField(
             value = summary,
             enabled = !saving,
             onValueChange = { summary = it },
             isError = !isValidStudyDescription(summary.trim()),
-            supportingText = {
-                if (!isValidStudyDescription(summary.trim())) {
-                    Text(stringResource(R.string.study_description_limit, MAX_DESCRIPTION_LENGTH))
-                }
-            },
-            modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
-            label = { Text(stringResource(R.string.study_summary)) },
-            placeholder = { Text(stringResource(R.string.register_study_summary_hint)) },
+            supportingText = (stringResource(R.string.study_description_limit, MAX_DESCRIPTION_LENGTH)).takeIf { !isValidStudyDescription(summary.trim()) },
+            modifier = Modifier.fillMaxWidth(),
+            fieldModifier = Modifier.keepVisibleWhileTyping(),
+            label = stringResource(R.string.study_summary),
+            placeholder = stringResource(R.string.register_study_summary_hint),
             minLines = 3
         )
 
@@ -228,7 +228,7 @@ fun RegisterStudiedStudyScreen(
 
         LocalSaveFeedback(saveAction, R.string.register_study_save_error)
 
-        Button(
+        PrimaryButton(
             onClick = saveAction::submit,
             modifier = Modifier.fillMaxWidth(),
             enabled = !saving && studyToRegister != null

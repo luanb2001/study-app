@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import com.example.myapplication.ui.design.PrimaryButton
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -262,7 +263,7 @@ private fun ExitReviewDialog(onExit: () -> Unit, onDismiss: () -> Unit) {
 private fun RetryMessage(message: Int, onRetry: () -> Unit) {
     Text(stringResource(message), color = MaterialTheme.colorScheme.error)
     Spacer(Modifier.height(MaterialTheme.spacing.medium))
-    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+    PrimaryButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.flashcards_retry))
     }
 }

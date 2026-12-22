@@ -1,5 +1,11 @@
 package com.example.myapplication.feature.subjects.ui
 
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.components.SurfaceCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -93,14 +99,14 @@ fun SubjectDetailScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = MaterialTheme.spacing.small),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
+            RoundIconButton(
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                onClick = onBack
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = subject,
@@ -184,7 +190,7 @@ fun SubjectDetailScreen(
                 .padding(vertical = MaterialTheme.spacing.small),
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
         ) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = onRegisterStudy,
                 modifier = Modifier.weight(1f)
             ) {
@@ -194,7 +200,7 @@ fun SubjectDetailScreen(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Button(
+            PrimaryButton(
                 onClick = onStartStudy,
                 enabled = canStartStudy,
                 modifier = Modifier.weight(1f)
@@ -206,11 +212,12 @@ fun SubjectDetailScreen(
                 )
             }
         }
-        OutlinedButton(
+        SecondaryButton(
             onClick = onScheduleStudy,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = MaterialTheme.spacing.small)
+                // As ações ficam fixas embaixo, então é aqui que a barra flutuante precisa de espaço.
+                .padding(bottom = MaterialTheme.spacing.small + LocalFloatingBarClearance.current)
         ) {
             Text(stringResource(R.string.schedule_study))
         }
@@ -247,9 +254,9 @@ private fun SubjectOverview(
         )
     }
     Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = 0.dp
     ) {
         Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
             Text(
@@ -305,9 +312,9 @@ private fun SubjectStat(value: String, label: String, modifier: Modifier = Modif
 
 @Composable
 private fun ReviewCard(review: ReviewSchedule?) {
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = 0.dp
     ) {
         Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
             Text(
@@ -339,9 +346,9 @@ private fun StudyHistoryRow(
     locale: Locale,
     onDelete: () -> Unit
 ) {
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        contentPadding = 0.dp
     ) {
         Row(
             modifier = Modifier

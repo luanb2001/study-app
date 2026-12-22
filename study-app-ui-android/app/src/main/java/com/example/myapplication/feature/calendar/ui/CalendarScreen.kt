@@ -1,5 +1,21 @@
 package com.example.myapplication.feature.calendar.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.EditCalendar
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.design.CalendarDay
+import com.example.myapplication.ui.design.CalendarDayState
+import com.example.myapplication.ui.design.FloatingTextButton
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.theme.StudyTextStyles
+import com.example.myapplication.ui.theme.tabularNumbers
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
@@ -73,8 +89,6 @@ import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.ui.components.ConfirmActionDialog
 import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.rememberLocalSaveAction
-import com.example.myapplication.ui.theme.AttentionAmber
-import com.example.myapplication.ui.theme.SuccessGreen
 import com.example.myapplication.ui.theme.spacing
 import java.time.DayOfWeek
 import java.time.Instant
@@ -147,27 +161,22 @@ fun CalendarScreen(
         )
     }
 
+    val barClearance = LocalFloatingBarClearance.current
+
+    Box(modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(MaterialTheme.spacing.large)
+            .padding(horizontal = MaterialTheme.spacing.large)
+            .padding(top = MaterialTheme.spacing.large, bottom = barClearance + FAB_CLEARANCE)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = stringResource(R.string.calendar_study_entries),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            OutlinedButton(onClick = onScheduleStudy) {
-                Icon(imageVector = Icons.Default.CalendarMonth, contentDescription = null)
-                Text(stringResource(R.string.schedule_study_short))
-            }
-        }
+        Text(
+            text = stringResource(R.string.calendar_study_entries),
+            modifier = Modifier.semantics { heading() },
+            style = StudyTextStyles.screenTitle,
+            color = MaterialTheme.colorScheme.onBackground
+        )
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
 
@@ -186,7 +195,7 @@ fun CalendarScreen(
 
         CalendarLegend()
 
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
+        Spacer(modifier = Modifier.height(12.dp))
         CalendarSelectedDayCard(
             selectedDate = selectedDate,
             studies = studyRecords[selectedDate].orEmpty(),
@@ -209,7 +218,8 @@ fun CalendarScreen(
                         todayStudies.joinToString { it.subject }
                     )
                 },
-                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(horizontal = 4.dp),
+                style = StudyTextStyles.secondary,
                 color = if (todayStudies.isEmpty()) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
@@ -219,7 +229,30 @@ fun CalendarScreen(
         }
 
     }
+
+    FloatingTextButton(
+        text = stringResource(R.string.schedule_study_short),
+        onClick = onScheduleStudy,
+        icon = Icons.Outlined.Add,
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(end = MaterialTheme.spacing.large, bottom = barClearance + MaterialTheme.spacing.large)
+    )
+    }
 }
+
+/** Room below the content for the floating Agendar button. */
+private val FAB_CLEARANCE = 72.dp
+
+/** Marker colours: the legend chips name each one, so colour is never the only signal. */
+@Composable
+private fun studyMarker() = MaterialTheme.colorScheme.primary
+
+@Composable
+private fun reviewMarker() = MaterialTheme.colorScheme.onSurface
+
+@Composable
+private fun scheduledMarker() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
 
 @Composable
 private fun CalendarSelectedDayCard(
@@ -232,18 +265,15 @@ private fun CalendarSelectedDayCard(
     onRescheduleReview: suspend (String, LocalDate) -> Boolean
 ) {
     val locale = Locale.forLanguageTag("pt-BR")
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
+    SurfaceCard {
+        Column {
             Text(
                 text = stringResource(
                     R.string.calendar_selected_day,
                     selectedDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", locale))
                 ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics { heading() },
+                style = StudyTextStyles.cardTitle,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
@@ -251,7 +281,7 @@ private fun CalendarSelectedDayCard(
             if (studies.isEmpty() && scheduledStudies.isEmpty() && reviews.isEmpty()) {
                 Text(
                     text = stringResource(R.string.calendar_no_studies),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = StudyTextStyles.secondary,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
@@ -266,10 +296,7 @@ private fun CalendarSelectedDayCard(
             }
 
             if (scheduledStudies.isNotEmpty()) {
-                CalendarSectionTitle(
-                    title = R.string.scheduled_studies,
-                    color = MaterialTheme.colorScheme.secondary
-                )
+                CalendarSectionTitle(title = R.string.scheduled_studies, marker = scheduledMarker())
 
                 scheduledStudies.forEach { study ->
                     ScheduledStudyRow(
@@ -281,10 +308,7 @@ private fun CalendarSelectedDayCard(
             }
 
             if (reviews.isNotEmpty()) {
-                CalendarSectionTitle(
-                    title = R.string.calendar_scheduled_reviews,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                CalendarSectionTitle(title = R.string.calendar_scheduled_reviews, marker = reviewMarker())
 
                 reviews.forEach { review ->
                     key(review.id) {
@@ -306,56 +330,67 @@ private fun CalendarStudyEntryRow(
     study: StudyEntry,
     onDelete: () -> Unit
 ) {
-    Card(
+    DayItem(
+        title = study.subject,
+        detail = stringResource(R.string.calendar_study_duration, study.durationMinutes),
+        marker = studyMarker(),
+        actionIcon = Icons.Outlined.Delete,
+        actionDescription = stringResource(R.string.delete_study_accessibility, study.subject),
+        actionColor = MaterialTheme.colorScheme.error,
+        onAction = onDelete
+    )
+}
+
+/** An item of the selected day: a tonal block with its marker, text and one icon action. */
+@Composable
+private fun DayItem(
+    title: String,
+    detail: String,
+    marker: Color,
+    actionIcon: ImageVector,
+    actionDescription: String,
+    actionColor: Color,
+    onAction: () -> Unit
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = MaterialTheme.spacing.extraSmall),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+            .padding(vertical = 4.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, DAY_ITEM_SHAPE)
+            .heightIn(min = 56.dp)
+            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = MaterialTheme.spacing.small,
-                    vertical = MaterialTheme.spacing.extraSmall
-                ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Box(Modifier.size(8.dp).background(marker, CircleShape))
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = StudyTextStyles.body, color = MaterialTheme.colorScheme.onSurface)
             Text(
-                text = study.subject,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = stringResource(R.string.calendar_study_duration, study.durationMinutes),
-                modifier = Modifier.padding(horizontal = MaterialTheme.spacing.small),
-                style = MaterialTheme.typography.bodyMedium,
+                text = detail,
+                style = StudyTextStyles.secondary.tabularNumbers,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            IconButton(onClick = onDelete, modifier = Modifier.size(40.dp)) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = stringResource(
-                        R.string.delete_study_accessibility,
-                        study.subject
-                    ),
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
         }
+        RoundIconButton(
+            icon = actionIcon,
+            contentDescription = actionDescription,
+            onClick = onAction,
+            containerColor = Color.Transparent,
+            contentColor = actionColor
+        )
     }
 }
 
+private val DAY_ITEM_SHAPE = RoundedCornerShape(18.dp)
+
 @Composable
-private fun CalendarSectionTitle(title: Int, color: Color) {
+private fun CalendarSectionTitle(title: Int, marker: Color) {
     Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
     Text(
         text = stringResource(title),
-        style = MaterialTheme.typography.titleSmall,
-        color = color
+        modifier = Modifier.semantics { heading() },
+        style = StudyTextStyles.label,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
     Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraSmall))
 }
@@ -374,35 +409,37 @@ private fun CalendarMonthCard(
     onSelectDate: (LocalDate) -> Unit
 ) {
     val locale = Locale.forLanguageTag("pt-BR")
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.shapes.large)
+            .padding(horizontal = 8.dp, vertical = 16.dp)
     ) {
-        Column(modifier = Modifier.padding(MaterialTheme.spacing.medium)) {
+        Column {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onPreviousMonth) {
-                    Icon(
-                        imageVector = Icons.Default.ChevronLeft,
-                        contentDescription = stringResource(R.string.calendar_previous_month)
-                    )
-                }
                 Text(
                     text = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
                         .replaceFirstChar { it.titlecase(locale) },
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                    style = StudyTextStyles.screenTitle.copy(fontSize = 22.sp, lineHeight = 28.sp),
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                IconButton(onClick = onNextMonth) {
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = stringResource(R.string.calendar_next_month)
-                    )
-                }
+                RoundIconButton(
+                    icon = Icons.Outlined.ChevronLeft,
+                    contentDescription = stringResource(R.string.calendar_previous_month),
+                    onClick = onPreviousMonth,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+                Spacer(Modifier.width(8.dp))
+                RoundIconButton(
+                    icon = Icons.Outlined.ChevronRight,
+                    contentDescription = stringResource(R.string.calendar_next_month),
+                    onClick = onNextMonth,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
             }
 
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
@@ -472,16 +509,13 @@ private fun CalendarMonthGrid(
     val weekCount = (leadingDays + month.lengthOfMonth() + 6) / 7
 
     Column {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
 
             weekdays.forEach { weekday ->
                 Text(
                     text = weekday,
                     modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = StudyTextStyles.label,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
@@ -492,10 +526,7 @@ private fun CalendarMonthGrid(
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
 
         repeat(weekCount) { week ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
                 repeat(7) { weekday ->
                     val dayNumber = week * 7 + weekday - leadingDays + 1
 
@@ -512,13 +543,13 @@ private fun CalendarMonthGrid(
                             modifier = Modifier.weight(1f)
                         )
                     } else {
-                        Spacer(modifier = Modifier.weight(1f).height(54.dp))
+                        Spacer(modifier = Modifier.weight(1f).height(48.dp))
                     }
 
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
         }
     }
 }
@@ -534,104 +565,53 @@ private fun CalendarDay(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val shape = RoundedCornerShape(8.dp)
-    Column(
-        modifier = modifier
-            .height(54.dp)
-            .semantics { contentDescription = date.format(calendarDayDescription) }
-            .selectable(
-                selected = isSelected,
-                role = Role.Button,
-                onClick = onClick
-            )
-            .background(
-                color = when {
-                    isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-                    reviews.isNotEmpty() ->
-                        AttentionAmber.copy(alpha = 0.14f)
-                    scheduledStudies.isNotEmpty() ->
-                        MaterialTheme.colorScheme.secondaryContainer
-                    studies.isNotEmpty() -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                    else -> MaterialTheme.colorScheme.surface
-                },
-                shape = shape
-            )
-            .then(
-
-                if (isToday || isSelected) {
-                    Modifier.border(
-                        BorderStroke(
-                            if (isSelected) 2.dp else 1.dp,
-                            MaterialTheme.colorScheme.primary
-                        ),
-                        shape
-                    )
-                } else {
-                    Modifier
-                }
-
-            )
-            .padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            text = date.dayOfMonth.toString(),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (studies.isNotEmpty() || isToday || isSelected) {
-                FontWeight.Bold
-            } else {
-                FontWeight.Normal
-            },
-            color = if (isToday || isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (studies.isNotEmpty()) CalendarMarker(SuccessGreen)
-            if (reviews.isNotEmpty()) CalendarMarker(AttentionAmber)
-            if (scheduledStudies.isNotEmpty()) CalendarMarker(MaterialTheme.colorScheme.secondary)
-        }
+    val markers = buildList {
+        if (studies.isNotEmpty()) add(studyMarker())
+        if (reviews.isNotEmpty()) add(reviewMarker())
+        if (scheduledStudies.isNotEmpty()) add(scheduledMarker())
     }
-}
 
-@Composable
-private fun CalendarMarker(color: Color) {
-    Box(
-        modifier = Modifier
-            .size(5.dp)
-            .background(color, CircleShape)
+    CalendarDay(
+        day = date.dayOfMonth.toString(),
+        state = if (isToday) CalendarDayState.TODAY else CalendarDayState.NORMAL,
+        selected = isSelected,
+        markers = markers,
+        description = date.format(calendarDayDescription),
+        onClick = onClick,
+        modifier = modifier
     )
 }
 
+/** The legend as chips: each marker colour with its name. */
 @Composable
 private fun CalendarLegend() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = MaterialTheme.spacing.medium),
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         listOf(
-            R.string.calendar_legend_study to SuccessGreen,
-            R.string.calendar_legend_review to AttentionAmber,
-            R.string.calendar_legend_scheduled to MaterialTheme.colorScheme.secondary
-        ).forEachIndexed { index, (label, color) ->
-            if (index > 0) Spacer(modifier = Modifier.width(MaterialTheme.spacing.medium))
-            CalendarMarker(color)
-            Spacer(modifier = Modifier.width(MaterialTheme.spacing.extraSmall))
-            Text(
-                text = stringResource(label),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            R.string.calendar_legend_study to studyMarker(),
+            R.string.calendar_legend_review to reviewMarker(),
+            R.string.calendar_legend_scheduled to scheduledMarker()
+        ).forEach { (label, color) ->
+            Row(
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                    .heightIn(min = 32.dp)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(6.dp).background(color, CircleShape))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(label),
+                    style = StudyTextStyles.label,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
         }
     }
 }
@@ -644,35 +624,15 @@ private fun ReviewScheduleRow(
     var showDatePicker by rememberSaveable(review.id) { mutableStateOf(false) }
     val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = MaterialTheme.spacing.extraSmall),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = review.subject,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = review.dueDate.format(dateFormatter),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = { showDatePicker = true }) {
-            Icon(
-                imageVector = Icons.Default.DateRange,
-                contentDescription = stringResource(
-                    R.string.reschedule_review_accessibility,
-                    review.subject
-                ),
-                tint = MaterialTheme.colorScheme.primary
-            )
-        }
-    }
+    DayItem(
+        title = review.subject,
+        detail = review.dueDate.format(dateFormatter),
+        marker = reviewMarker(),
+        actionIcon = Icons.Outlined.EditCalendar,
+        actionDescription = stringResource(R.string.reschedule_review_accessibility, review.subject),
+        actionColor = MaterialTheme.colorScheme.primary,
+        onAction = { showDatePicker = true }
+    )
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(
@@ -731,39 +691,19 @@ private object FutureReviewDates : androidx.compose.material3.SelectableDates {
 
 @Composable
 private fun ScheduledStudyRow(study: ScheduledStudy, onCancel: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = MaterialTheme.spacing.extraSmall),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = study.subject,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.secondary
-            )
-            Text(
-                text = pluralStringResource(
-                    R.plurals.scheduled_study_settings,
-                    study.sessionCount,
-                    study.sessionCount,
-                    study.studyMinutes,
-                    study.breakMinutes
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        IconButton(onClick = onCancel) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = stringResource(
-                    R.string.cancel_scheduled_study_accessibility,
-                    study.subject
-                ),
-                tint = MaterialTheme.colorScheme.error
-            )
-        }
-    }
+    DayItem(
+        title = study.subject,
+        detail = pluralStringResource(
+            R.plurals.scheduled_study_settings,
+            study.sessionCount,
+            study.sessionCount,
+            study.studyMinutes,
+            study.breakMinutes
+        ),
+        marker = scheduledMarker(),
+        actionIcon = Icons.Outlined.Delete,
+        actionDescription = stringResource(R.string.cancel_scheduled_study_accessibility, study.subject),
+        actionColor = MaterialTheme.colorScheme.error,
+        onAction = onCancel
+    )
 }

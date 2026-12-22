@@ -1,5 +1,8 @@
 package com.example.myapplication.feature.study.ui
 
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.design.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,31 +57,29 @@ internal fun FlashcardGenerationScreen(
     val subjectValid = isValidStudySubject(trimmedSubject) && '\u0000' !in trimmedSubject
     val textValid = trimmedText.length <= MAX_DESCRIPTION_LENGTH && '\u0000' !in trimmedText
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MaterialTheme.spacing.large),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = LocalFloatingBarClearance.current).padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
     ) {
         Text(stringResource(R.string.flashcards_generate_title), style = MaterialTheme.typography.headlineSmall)
-        OutlinedTextField(
+        StudyTextField(
             value = subject,
             onValueChange = { subject = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.sync_field_subject)) },
+            label = stringResource(R.string.sync_field_subject),
             singleLine = true,
             isError = subject.isNotEmpty() && !subjectValid,
-            supportingText = { Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)) }
-        )
-        OutlinedTextField(
+            supportingText = stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH))
+        StudyTextField(
             value = text,
             onValueChange = { text = it },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.flashcards_source_text)) },
+            label = stringResource(R.string.flashcards_source_text),
             minLines = 3,
             maxLines = 6,
             isError = !textValid,
-            supportingText = { Text(stringResource(R.string.flashcards_source_text_hint, MAX_DESCRIPTION_LENGTH)) }
-        )
+            supportingText = stringResource(R.string.flashcards_source_text_hint, MAX_DESCRIPTION_LENGTH))
         Text(stringResource(R.string.flashcards_generation_privacy), style = MaterialTheme.typography.bodySmall)
-        Button(onClick = { submitted = true }, enabled = subjectValid && textValid) {
+        PrimaryButton(onClick = { submitted = true }, enabled = subjectValid && textValid) {
             Text(stringResource(R.string.flashcards_generate_submit))
         }
         TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }

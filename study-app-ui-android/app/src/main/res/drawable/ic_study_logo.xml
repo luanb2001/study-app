@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo do Study App: livro aberto com fita de marcador. Fonte: design/logo-oliva.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <group android:translateY="-4">
+        <path
+            android:fillColor="#5E6A2E"
+            android:strokeColor="#5E6A2E"
+            android:strokeWidth="8"
+            android:strokeLineJoin="round"
+            android:pathData="M46,31C37,25.5 26,23.5 16,26L16,71C26,69 37,70.5 46,76Z" />
+        <path
+            android:fillColor="#5E6A2E"
+            android:strokeColor="#5E6A2E"
+            android:strokeWidth="8"
+            android:strokeLineJoin="round"
+            android:pathData="M54,31C63,25.5 74,23.5 84,26L84,71C74,69 63,70.5 54,76Z" />
+    </group>
+    <path
+        android:fillColor="#8A9558"
+        android:pathData="M46,64h8v28l-4,-4.5 -4,4.5z" />
+</vector>

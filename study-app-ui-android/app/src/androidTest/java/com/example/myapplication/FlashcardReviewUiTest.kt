@@ -25,7 +25,7 @@ import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.ui.FlashcardReviewEntry
 import com.example.myapplication.feature.study.ui.FlashcardReviewScreen
-import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.ui.theme.StudyTheme
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
@@ -322,7 +322,7 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
-                    MyApplicationTheme {
+                    StudyTheme {
                         FlashcardReviewEntry(
                             this.subject, this.studyRepository, this.generator, hasSavedFlashcards = true,
                             isConsentGranted = store::isGranted, onConsentGranted = store::grant,
@@ -338,7 +338,7 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
     private fun show(scenario: ActivityScenario<ComponentActivity>) {
         scenario.onActivity { activity ->
             activity.setContent {
-                MyApplicationTheme {
+                StudyTheme {
                     FlashcardReviewScreen(this.subject, this.studyRepository, this.generator, onBack = { this.exits++ }, onFinish = {})
                 }
             }

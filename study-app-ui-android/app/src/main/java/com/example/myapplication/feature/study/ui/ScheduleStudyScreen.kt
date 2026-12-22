@@ -1,5 +1,12 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.components.SurfaceCard
+import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.Button
@@ -147,17 +153,17 @@ fun ScheduleStudyScreen(
         modifier = modifier
             .fillMaxSize()
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).padding(bottom = LocalFloatingBarClearance.current)
             .padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.Top
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, enabled = !saving) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RoundIconButton(
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                onClick = onBack,
+                enabled = !saving
+            )
             Text(
                 text = stringResource(R.string.schedule_study_title),
                 style = MaterialTheme.typography.headlineMedium,
@@ -167,9 +173,9 @@ fun ScheduleStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
 
-        Card(
+        SurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            contentPadding = 0.dp
         ) {
             Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
                 Text(
@@ -178,15 +184,16 @@ fun ScheduleStudyScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-                OutlinedTextField(
+                StudyTextField(
                     value = selectedDate.format(
                         DateTimeFormatter.ofPattern("dd/MM/yyyy", locale)
                     ),
                     onValueChange = {},
-                    modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldModifier = Modifier.keepVisibleWhileTyping(),
                     readOnly = true,
                     enabled = !saving,
-                    label = { Text(stringResource(R.string.scheduled_study_date)) },
+                    label = stringResource(R.string.scheduled_study_date),
                     trailingIcon = {
                         IconButton(onClick = { showDatePicker = true }, enabled = !saving) {
                             Icon(
@@ -199,14 +206,15 @@ fun ScheduleStudyScreen(
 
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
-                OutlinedTextField(
+                StudyTextField(
                     value = subject,
                     enabled = !saving,
                     onValueChange = { subject = it },
                     isError = subject.trim().length > MAX_SUBJECT_LENGTH,
-                    modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
-                    label = { Text(stringResource(R.string.schedule_subject_prompt)) },
-                    placeholder = { Text(stringResource(R.string.subject_example)) },
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldModifier = Modifier.keepVisibleWhileTyping(),
+                    label = stringResource(R.string.schedule_subject_prompt),
+                    placeholder = stringResource(R.string.subject_example),
                     trailingIcon = {
 
                         if (existingSubjects.isNotEmpty()) {
@@ -235,15 +243,11 @@ fun ScheduleStudyScreen(
                         }
 
                     },
-                    supportingText = {
-                        Text(
-                            if (subject.trim().length > MAX_SUBJECT_LENGTH) {
+                    supportingText = if (subject.trim().length > MAX_SUBJECT_LENGTH) {
                                 stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)
                             } else {
                                 stringResource(R.string.schedule_new_subject_hint)
-                            }
-                        )
-                    },
+                            },
                     singleLine = true
                 )
             }
@@ -251,9 +255,9 @@ fun ScheduleStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
-        Card(
+        SurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            contentPadding = 0.dp
         ) {
             Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
                 Text(
@@ -296,7 +300,7 @@ fun ScheduleStudyScreen(
 
         LocalSaveFeedback(saveAction, R.string.schedule_study_save_error)
 
-        Button(
+        PrimaryButton(
             onClick = saveAction::submit,
             modifier = Modifier.fillMaxWidth(),
             enabled = !saving && scheduledStudy != null

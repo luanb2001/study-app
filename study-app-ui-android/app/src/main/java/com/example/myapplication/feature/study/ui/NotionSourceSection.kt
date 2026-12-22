@@ -1,5 +1,10 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.SecondaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -198,7 +203,7 @@ internal fun NotionSourceSection(
         } else if (connections.orEmpty().size >= MAX_NOTION_CONNECTIONS) {
             Text(stringResource(R.string.flashcards_notion_connection_limit, MAX_NOTION_CONNECTIONS))
         } else {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = {
                     request(notionPageSourceProvider::startNotionAuthorization) { authorization ->
                         try {
@@ -218,11 +223,11 @@ internal fun NotionSourceSection(
         val connectionId = selection.connectionId?.takeIf { id -> connections.orEmpty().any { it.id == id } }
 
         if (connectionId != null) {
-            OutlinedTextField(
+            StudyTextField(
                 value = query,
                 onValueChange = { query = it.take(MAX_SUBJECT_LENGTH) },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.flashcards_notion_search_hint)) },
+                label = stringResource(R.string.flashcards_notion_search_hint),
                 singleLine = true
             )
             Text(
@@ -230,7 +235,7 @@ internal fun NotionSourceSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Button(
+            PrimaryButton(
                 onClick = {
                     request({ notionPageSourceProvider.searchNotionPages(connectionId, query.trim()) }) { pages = it }
                 },
@@ -267,7 +272,7 @@ internal fun NotionSourceSection(
             )
 
             if (selection.pageIds.isNotEmpty()) {
-                Button(
+                PrimaryButton(
                     onClick = {
                         request({
                             notionPageSourceProvider.previewNotionPages(connectionId, selection.pageIds)
@@ -406,7 +411,7 @@ private fun NotionPageItem(
 
 @Composable
 private fun NotionPreviewItem(page: NotionPagePreview) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(
             modifier = Modifier.padding(MaterialTheme.spacing.medium),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)

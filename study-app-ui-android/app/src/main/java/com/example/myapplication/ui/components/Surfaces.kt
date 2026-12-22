@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.components
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.myapplication.ui.design.LocalInsideCard
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,16 +24,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.spacing
+import com.example.myapplication.ui.theme.StudyTextStyles
 import com.example.myapplication.ui.theme.tabularNumbers
 
 /** How much a [SurfaceCard] stands out from the page. */
+/** Espaço interno dos cartões: 16 a 20 dp pelo design system. */
+private val CARD_PADDING = 20.dp
+
 enum class SurfaceTone {
-    /** White in the light theme: content the user reads or fills in. */
+    /** Superfície: cartões comuns, separados do fundo só pelo tom. */
     RAISED,
 
-    /** Grey: a summary, a notice or a group that supports the main content. */
+    /** Tom suave: um aviso ou resumo que apoia o conteúdo principal. */
     TONAL
 }
 
@@ -43,18 +51,25 @@ fun SurfaceCard(
     modifier: Modifier = Modifier,
     tone: SurfaceTone = SurfaceTone.RAISED,
     onClick: (() -> Unit)? = null,
+    contentPadding: Dp = CARD_PADDING,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = CardDefaults.cardColors(
         containerColor = if (tone == SurfaceTone.TONAL) {
-            MaterialTheme.colorScheme.surfaceVariant
+            MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surface
+            MaterialTheme.colorScheme.surfaceContainer
         },
-        contentColor = MaterialTheme.colorScheme.onSurface
+        contentColor = if (tone == SurfaceTone.TONAL) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
     )
     val inner: @Composable ColumnScope.() -> Unit = {
-        Column(Modifier.fillMaxWidth().padding(MaterialTheme.spacing.large), content = content)
+        CompositionLocalProvider(LocalInsideCard provides (tone == SurfaceTone.RAISED)) {
+            Column(Modifier.fillMaxWidth().padding(contentPadding), content = content)
+        }
     }
 
     if (onClick == null) {
@@ -81,8 +96,8 @@ fun SectionHeader(
         Text(
             text = title,
             modifier = Modifier.weight(1f).semantics { heading() },
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onBackground,
+            style = StudyTextStyles.cardTitle,
+            color = LocalContentColor.current,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -106,13 +121,13 @@ fun StatTile(value: String, label: String, modifier: Modifier = Modifier, icon: 
 
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium.tabularNumbers,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = StudyTextStyles.subtitle.tabularNumbers,
+            color = LocalContentColor.current,
             maxLines = 1
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = StudyTextStyles.secondary,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }

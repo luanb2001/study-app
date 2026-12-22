@@ -2,30 +2,68 @@ package com.example.myapplication.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val LightBackground = Color(0xFFF4F5F6)
-val LightSurface = Color(0xFFFFFFFF)
-val LightTonal = Color(0xFFE4E7E9)
-val LightText = Color(0xFF17191C)
-val LightMutedText = Color(0xFF5A6067)
-val LightLine = Color(0xFFD9DCDF)
-val LightOutline = Color(0xFF7D838A)
-val LightAction = Color(0xFF24282D)
-val LightOverdue = Color(0xFF9A3412)
-val LightOverdueContainer = Color(0xFFF6E0D8)
-val LightOnOverdueContainer = Color(0xFF6B2410)
+/*
+ * Paleta Seixo em oliva. São os 13 papéis do design system, cada um com um valor
+ * para o tema claro e outro para o escuro. Use os papéis do MaterialTheme.colorScheme
+ * (ou MaterialTheme.studyColors), nunca estas constantes direto numa tela.
+ *
+ * O tema claro não tem branco puro: o branco só aparece como texto sobre o destaque.
+ */
 
-val DarkBackground = Color(0xFF0E0F11)
-val DarkSurface = Color(0xFF17181B)
-val DarkTonal = Color(0xFF222428)
-val DarkText = Color(0xFFF2F2F0)
-val DarkMutedText = Color(0xFFA5A8AD)
-val DarkLine = Color(0xFF292B2F)
-val DarkOutline = Color(0xFF7B7F86)
-val DarkAction = Color(0xFFF3ECD9)
-val DarkOnAction = Color(0xFF17181A)
-val DarkOverdue = Color(0xFFFFAB8A)
-val DarkOverdueContainer = Color(0xFF4A2417)
-val DarkOnOverdueContainer = Color(0xFFFFDBCF)
+// Tema claro
+internal val SeixoLightBackground = Color(0xFFECECE5)          // fundo
+internal val SeixoLightSurface = Color(0xFFF8F8F3)             // superfície
+internal val SeixoLightSurface2 = Color(0xFFEFEFE8)            // superfície 2
+internal val SeixoLightText = Color(0xFF22241A)                // texto
+internal val SeixoLightText2 = Color(0xFF5B5E4D)               // texto 2
+internal val SeixoLightLine = Color(0xFFDCDCD2)                // linha
+internal val SeixoLightAccent = Color(0xFF5E6A2E)              // destaque
+internal val SeixoLightOnAccent = Color(0xFFFFFFFF)            // sobre destaque
+internal val SeixoLightSoft = Color(0xFFE4E7D2)                // tom suave
+internal val SeixoLightOnSoft = Color(0xFF2A300F)              // sobre tom suave
+internal val SeixoLightOverdue = Color(0xFFB23A2E)             // atrasada
+internal val SeixoLightOverdueContainer = Color(0xFFF8E1DD)    // fundo de atrasada
 
+// Tema escuro
+internal val SeixoDarkBackground = Color(0xFF121310)
+internal val SeixoDarkSurface = Color(0xFF1C1D18)
+internal val SeixoDarkSurface2 = Color(0xFF262721)
+internal val SeixoDarkText = Color(0xFFE9EAE2)
+internal val SeixoDarkText2 = Color(0xFFA3A597)
+internal val SeixoDarkLine = Color(0xFF30312A)
+internal val SeixoDarkAccent = Color(0xFFCBD58F)
+internal val SeixoDarkOnAccent = Color(0xFF2A300F)
+internal val SeixoDarkSoft = Color(0xFF2C301C)
+internal val SeixoDarkOnSoft = Color(0xFFE8EDC9)
+internal val SeixoDarkOverdue = Color(0xFFF2A497)
+internal val SeixoDarkOverdueContainer = Color(0xFF4A2420)
+
+// Atividade do Perfil, do nível 0 ao 4
+internal val SeixoLightActivity = listOf(
+    Color(0xFFE2E2DA),
+    Color(0xFFDFE3C8),
+    Color(0xFFBAC28F),
+    Color(0xFF8A9558),
+    Color(0xFF5E6A2E)
+)
+internal val SeixoDarkActivity = listOf(
+    Color(0xFF22231E),
+    Color(0xFF2C301C),
+    Color(0xFF4A5228),
+    Color(0xFF8C9750),
+    Color(0xFFCBD58F)
+)
+
+// Sombra dos elementos que flutuam (barra de navegação, detalhe da estante, Agendar)
+internal val SeixoLightShadow = Color(0xFF14281C).copy(alpha = 0.10f)
+internal val SeixoDarkShadow = Color.Black.copy(alpha = 0.50f)
+
+/*
+ * Cores do visual anterior, ainda usadas por telas que só serão redesenhadas nas
+ * próximas etapas (Pomodoro e Calendário). Saem quando essas telas forem refeitas.
+ */
+@Deprecated("Visual anterior. Use MaterialTheme.colorScheme.primary ao refazer a tela.")
 val SuccessGreen = Color(0xFF22C55E)
+
+@Deprecated("Visual anterior. Use os papéis do design system ao refazer a tela.")
 val AttentionAmber = Color(0xFFF59E0B)

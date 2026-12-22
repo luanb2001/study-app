@@ -18,7 +18,7 @@ import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.ui.FlashcardsScreen
 import com.example.myapplication.feature.study.ui.GeneratedFlashcardsScreen
-import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.ui.theme.StudyTheme
 import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
@@ -59,7 +59,7 @@ class GeneratedFlashcardsUiTest : OfflineStudyUiTest() {
                 ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
                     scenario.onActivity { activity ->
                         activity.setContent {
-                            MyApplicationTheme {
+                            StudyTheme {
                                 if (closed.value) {
                                     Text("Lote salvo")
                                 } else {
@@ -139,7 +139,7 @@ class GeneratedFlashcardsUiTest : OfflineStudyUiTest() {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
-                    MyApplicationTheme {
+                    StudyTheme {
                         if (finished.value) {
                             Text("Avaliação concluída")
                         } else {
@@ -188,7 +188,7 @@ class GeneratedFlashcardsUiTest : OfflineStudyUiTest() {
             generator.respond(Result.success(listOf(Flashcard("Pergunta única", "Resposta única"))))
             scenario.onActivity { activity ->
                 activity.setContent {
-                    MyApplicationTheme {
+                    StudyTheme {
                         GeneratedFlashcardsScreen(
                             FlashcardGenerationRequest("Física", emptyList()), generator,
                             onSave = { error("Nenhum cartão deveria ser salvo") },

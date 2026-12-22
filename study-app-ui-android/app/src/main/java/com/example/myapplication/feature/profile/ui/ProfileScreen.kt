@@ -1,5 +1,39 @@
 package com.example.myapplication.feature.profile.ui
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AccessTime
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.example.myapplication.ui.components.SurfaceTone
+import com.example.myapplication.ui.design.ActivityGrid
+import com.example.myapplication.ui.design.HeroCard
+import com.example.myapplication.ui.design.HeroPrimaryButton
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.QuietButton
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.theme.StudyExtraColors
+import com.example.myapplication.ui.theme.StudyTextStyles
+import com.example.myapplication.ui.theme.studyColors
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -80,10 +114,6 @@ import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.roundToInt
 
-private val contributionCellSize = 10.dp
-private val contributionCellGap = 2.dp
-private val contributionColumnStep = contributionCellSize + contributionCellGap
-private val contributionRowHeight = 14.dp
 private val contributionMonthFormatter =
     DateTimeFormatter.ofPattern("MMM", Locale.forLanguageTag("pt-BR"))
 
@@ -121,124 +151,64 @@ fun ProfileScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(MaterialTheme.spacing.large)
+            .padding(horizontal = MaterialTheme.spacing.large)
+            .padding(top = MaterialTheme.spacing.large, bottom = LocalFloatingBarClearance.current),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.nav_profile),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            IconButton(onClick = { showSettings = true }) {
-                Icon(
-                    imageVector = Icons.Default.Settings,
-                    contentDescription = stringResource(R.string.profile_settings)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+        ProfileHeader(accountEmail, onSettings = { showSettings = true })
 
         if (accountEmail == null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+            HeroCard {
+                Text(
+                    text = stringResource(R.string.trial_account_title),
+                    modifier = Modifier.semantics { heading() },
+                    style = StudyTextStyles.subtitle
                 )
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(MaterialTheme.spacing.large)
-                ) {
+                trialDaysRemaining?.let { days ->
                     Text(
-                        text = stringResource(R.string.trial_account_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                        text = stringResource(R.string.trial_days_remaining, days),
+                        style = StudyTextStyles.secondary
                     )
-                    trialDaysRemaining?.let { days ->
-                        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-                        Text(
-                            text = stringResource(R.string.trial_days_remaining, days),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-                    TextButton(onClick = onCreateAccount) {
-                        Text(stringResource(R.string.trial_create_account))
-                    }
                 }
-            }
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-        }
-
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(MaterialTheme.spacing.large)
-            ) {
-                Text(
-                    text = stringResource(R.string.profile_study_streak),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = progressSummary.streakDays.toString(),
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = stringResource(R.string.streak_days),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                Spacer(modifier = Modifier.height(4.dp))
+                HeroPrimaryButton(
+                    text = stringResource(R.string.trial_create_account),
+                    onClick = onCreateAccount,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+        StreakCard(progressSummary.streakDays)
 
-        Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-                ProfileStatCard(
-                    icon = Icons.Default.AccessTime,
-                    value = stringResource(R.string.study_hours_value, progressSummary.monthlyStudyHours),
-                    label = stringResource(R.string.this_month),
-                    modifier = Modifier.weight(1f)
-                )
-                ProfileStatCard(
-                    icon = Icons.AutoMirrored.Filled.MenuBook,
-                    value = progressSummary.subjectCount.toString(),
-                    label = stringResource(R.string.subject_count),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-                ProfileStatCard(
-                    icon = Icons.Default.BarChart,
-                    value = totalSessions.toString(),
-                    label = stringResource(R.string.profile_sessions),
-                    modifier = Modifier.weight(1f)
-                )
-                ProfileStatCard(
-                    icon = Icons.Default.CheckCircle,
-                    value = reviewCount.toString(),
-                    label = stringResource(R.string.profile_reviews),
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ProfileStatCard(
+                icon = Icons.Outlined.AccessTime,
+                value = stringResource(R.string.study_hours_value, progressSummary.monthlyStudyHours),
+                label = stringResource(R.string.this_month),
+                modifier = Modifier.weight(1f)
+            )
+            ProfileStatCard(
+                icon = Icons.AutoMirrored.Outlined.MenuBook,
+                value = progressSummary.subjectCount.toString(),
+                label = stringResource(R.string.subject_count),
+                modifier = Modifier.weight(1f)
+            )
         }
-
-        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ProfileStatCard(
+                icon = Icons.Outlined.BarChart,
+                value = totalSessions.toString(),
+                label = stringResource(R.string.profile_sessions),
+                modifier = Modifier.weight(1f)
+            )
+            ProfileStatCard(
+                icon = Icons.Outlined.CheckCircle,
+                value = reviewCount.toString(),
+                label = stringResource(R.string.profile_reviews),
+                modifier = Modifier.weight(1f)
+            )
+        }
 
         ActivityHeatmapCard(
             year = selectedYear,
@@ -259,9 +229,8 @@ fun ProfileScreen(
             ) {
                 Text(
                     text = stringResource(R.string.profile_settings),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium)
+                    style = StudyTextStyles.screenTitle,
+                    modifier = Modifier.padding(vertical = MaterialTheme.spacing.medium).semantics { heading() }
                 )
                 SettingsOption(
                     icon = themeModeIcon(themeMode),
@@ -269,9 +238,8 @@ fun ProfileScreen(
                     value = stringResource(themeModeLabel(themeMode)),
                     onClick = { showThemeOptions = true }
                 )
-                HorizontalDivider()
-                SettingsOption(
-                    icon = Icons.Default.Notifications,
+                                SettingsOption(
+                    icon = Icons.Outlined.Notifications,
                     title = stringResource(R.string.notifications),
                     onClick = {
                         showSettings = false
@@ -282,53 +250,51 @@ fun ProfileScreen(
                         )
                     }
                 )
-                HorizontalDivider()
-                SettingsOption(
-                    icon = Icons.Default.Info,
+                                SettingsOption(
+                    icon = Icons.Outlined.Info,
                     title = stringResource(R.string.profile_about),
                     onClick = {
                         showSettings = false
                         showAbout = true
                     }
                 )
-                HorizontalDivider()
-
+                
                 if (accountEmail == null) {
-                    androidx.compose.material3.TextButton(
+                    PrimaryButton(
+                        text = stringResource(R.string.trial_create_account),
                         onClick = {
                             showSettings = false
                             onCreateAccount()
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.trial_create_account))
-                    }
+                        modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium)
+                    )
                 } else {
                     Text(
                         text = stringResource(R.string.account_signed_in_as, accountEmail),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = MaterialTheme.spacing.medium),
+                        style = StudyTextStyles.secondary,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    androidx.compose.material3.TextButton(
+                    SecondaryButton(
+                        text = stringResource(R.string.account_sign_out),
                         onClick = {
                             showSettings = false
                             onSignOut()
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.account_sign_out))
-                    }
-                    androidx.compose.material3.TextButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onCard = true
+                    )
+                    QuietButton(
+                        text = stringResource(R.string.account_delete),
                         onClick = {
                             showSettings = false
                             onDeleteAccount()
                         },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(stringResource(R.string.account_delete), color = MaterialTheme.colorScheme.error)
-                    }
+                        modifier = Modifier.fillMaxWidth(),
+                        contentColor = MaterialTheme.colorScheme.error
+                    )
                 }
 
             }
@@ -407,7 +373,7 @@ fun ProfileScreen(
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Default.Info,
+                        imageVector = Icons.Outlined.Info,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
@@ -443,6 +409,90 @@ fun ProfileScreen(
 
 }
 
+/** Avatar, title and how the app is being used: with an account or in local mode. */
+@Composable
+private fun ProfileHeader(accountEmail: String?, onSettings: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .background(colors.primaryContainer, AvatarShape),
+            contentAlignment = Alignment.Center
+        ) {
+            val initial = accountEmail?.firstOrNull()?.uppercaseChar()
+
+            if (initial == null) {
+                Icon(Icons.Outlined.Person, contentDescription = null, tint = colors.onPrimaryContainer)
+            } else {
+                Text(initial.toString(), style = StudyTextStyles.heroTitle, color = colors.onPrimaryContainer)
+            }
+
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.nav_profile),
+                modifier = Modifier.semantics { heading() },
+                style = StudyTextStyles.screenTitle,
+                color = colors.onBackground
+            )
+            Text(
+                text = if (accountEmail == null) {
+                    stringResource(R.string.trial_account_title)
+                } else {
+                    stringResource(R.string.account_signed_in_as, accountEmail)
+                },
+                style = StudyTextStyles.secondary,
+                color = colors.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        RoundIconButton(
+            icon = Icons.Outlined.Settings,
+            contentDescription = stringResource(R.string.profile_settings),
+            onClick = onSettings
+        )
+    }
+}
+
+/** A soft rounded square, the avatar's own shape. */
+private val AvatarShape = RoundedCornerShape(18.dp)
+
+/** The streak leads the mosaic: the one number shown large, on the soft tone. */
+@Composable
+private fun StreakCard(streakDays: Int) {
+    SurfaceCard(tone = SurfaceTone.TONAL) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                Text(
+                    text = stringResource(R.string.profile_study_streak),
+                    style = StudyTextStyles.label,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = streakDays.toString(),
+                    style = StudyTextStyles.timer.copy(fontSize = 40.sp, lineHeight = 44.sp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                Text(
+                    text = stringResource(R.string.streak_days),
+                    style = StudyTextStyles.secondary,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Icon(
+                Icons.Outlined.LocalFireDepartment,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(36.dp)
+            )
+        }
+    }
+}
+
 @Composable
 private fun ActivityHeatmapCard(
     year: Int,
@@ -457,223 +507,135 @@ private fun ActivityHeatmapCard(
     val firstWeek = firstDay.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val lastWeek = lastDay.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val weekCount = (ChronoUnit.DAYS.between(firstWeek, lastWeek) / 7 + 1).toInt()
-    val gridScrollState = rememberScrollState()
-    val density = LocalDensity.current
-    val currentMonthWeekIndex = ChronoUnit.DAYS.between(
-        firstWeek,
-        calendarYear.atMonth(if (year == today.year) today.monthValue else 1).atDay(1)
-    ).toInt() / 7
+    val weeks = List(weekCount) { week ->
+        List(7) { day ->
+            val date = firstWeek.plusDays(week * 7L + day)
 
-    LaunchedEffect(year, currentMonthWeekIndex, density) {
-        val firstVisibleWeek = if (year == today.year) {
-            (currentMonthWeekIndex - 2).coerceAtLeast(0)
-        } else {
-            0
+            if (date.year == year) activityLevel(sessionCounts[date] ?: 0) else null
         }
-        val scrollOffset = with(density) {
-            (contributionColumnStep * firstVisibleWeek).toPx().roundToInt()
-        }
-        gridScrollState.scrollTo(scrollOffset)
     }
+    val total = sessionCounts.values.sum()
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(modifier = Modifier.padding(MaterialTheme.spacing.medium)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.profile_activity_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.profile_contributions_in_year_label,
-                            year
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = onPreviousYear,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ChevronLeft,
-                        contentDescription = stringResource(R.string.profile_previous_year)
-                    )
-                }
-                IconButton(
-                    onClick = onNextYear,
-                    enabled = year < today.year,
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = stringResource(R.string.profile_next_year)
+    SurfaceCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.profile_activity_title),
+                    modifier = Modifier.semantics { heading() },
+                    style = StudyTextStyles.cardTitle
+                )
+                Text(
+                    text = stringResource(R.string.profile_contributions_in_year_label, year),
+                    style = StudyTextStyles.secondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            RoundIconButton(
+                icon = Icons.Outlined.ChevronLeft,
+                contentDescription = stringResource(R.string.profile_previous_year),
+                onClick = onPreviousYear,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+            Spacer(Modifier.width(8.dp))
+            RoundIconButton(
+                icon = Icons.Outlined.ChevronRight,
+                contentDescription = stringResource(R.string.profile_next_year),
+                onClick = onNextYear,
+                enabled = year < today.year,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+        }
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+        Text(
+            text = stringResource(R.string.profile_activity_description),
+            style = StudyTextStyles.secondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
+
+        if (sessionCounts.isEmpty()) {
+            EmptyState(R.string.profile_activity_empty, year)
+        } else {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // A whole year fits the card: 5 dp squares at least, larger when there is room.
+                val cell = ((maxWidth - ACTIVITY_GAP * (weekCount - 1)) / weekCount).coerceIn(5.dp, 10.dp)
+
+                Column {
+                    MonthLabels(calendarYear, firstWeek, cell + ACTIVITY_GAP)
+                    ActivityGrid(
+                        weeks = weeks,
+                        description = stringResource(R.string.profile_contributions_in_year, total, year),
+                        cell = cell,
+                        gap = ACTIVITY_GAP
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraSmall))
+
+            Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.profile_less),
+                    style = StudyTextStyles.label,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(4.dp))
+
+                for (level in 0 until StudyExtraColors.ActivityLevels) {
+                    Box(
+                        Modifier
+                            .size(10.dp)
+                            .background(MaterialTheme.studyColors.activityLevel(level), RoundedCornerShape(2.dp))
+                    )
+                }
+
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = stringResource(R.string.profile_more),
+                    style = StudyTextStyles.label,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+private val ACTIVITY_GAP = 1.dp
+
+/** 0 sessions, 1, 2, 3–4 and 5 or more. */
+private fun activityLevel(sessions: Int): Int = when {
+    sessions <= 0 -> 0
+    sessions == 1 -> 1
+    sessions == 2 -> 2
+    sessions <= 4 -> 3
+    else -> 4
+}
+
+/** Month initials above the columns where each month starts. */
+@Composable
+private fun MonthLabels(year: Year, firstWeek: LocalDate, columnStep: androidx.compose.ui.unit.Dp) {
+    Box(Modifier.fillMaxWidth().height(18.dp).clearAndSetSemantics {}) {
+
+        for (monthNumber in 1..12 step 2) {
+            val monthDate = year.atMonth(monthNumber).atDay(1)
+            val column = ChronoUnit.DAYS.between(firstWeek, monthDate).toInt() / 7
+
             Text(
-                text = stringResource(R.string.profile_activity_description),
-                style = MaterialTheme.typography.bodySmall,
+                text = monthDate.format(contributionMonthFormatter).removeSuffix("."),
+                modifier = Modifier.offset(x = columnStep * column),
+                style = StudyTextStyles.label,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-
-            if (sessionCounts.isEmpty()) {
-                EmptyState(R.string.profile_activity_empty, year)
-            } else {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(
-                        modifier = Modifier.padding(top = 16.dp, end = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(contributionCellGap)
-                    ) {
-                        val weekdayLabels = listOf(
-                            R.string.calendar_weekday_monday,
-                            null,
-                            R.string.calendar_weekday_wednesday,
-                            null,
-                            R.string.calendar_weekday_friday,
-                            null,
-                            null
-                        )
-
-                        weekdayLabels.forEach { labelResource ->
-                            Box(
-                                modifier = Modifier
-                                    .height(contributionRowHeight)
-                                    .width(26.dp),
-                                contentAlignment = Alignment.CenterStart
-                            ) {
-                                labelResource?.let {
-                                    Text(
-                                        text = stringResource(it),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .horizontalScroll(gridScrollState)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .width(
-                                    contributionColumnStep * weekCount - contributionCellGap
-                                )
-                                .height(16.dp)
-                        ) {
-
-                            for (monthNumber in 1..12) {
-                                val monthDate = calendarYear.atMonth(monthNumber).atDay(1)
-                                val firstMonthWeek =
-                                    ChronoUnit.DAYS.between(firstWeek, monthDate).toInt() / 7
-                                val lastMonthWeek = ChronoUnit.DAYS.between(
-                                    firstWeek,
-                                    monthDate.with(TemporalAdjusters.lastDayOfMonth())
-                                ).toInt() / 7
-                                Box(
-                                    modifier = Modifier
-                                        .offset(x = contributionColumnStep * firstMonthWeek)
-                                        .width(
-                                            contributionColumnStep *
-                                                (lastMonthWeek - firstMonthWeek + 1) -
-                                                contributionCellGap
-                                        )
-                                        .height(16.dp),
-                                    contentAlignment = Alignment.TopCenter
-                                ) {
-                                    Text(
-                                        text = monthDate.format(contributionMonthFormatter),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(contributionCellGap)) {
-                            repeat(weekCount) { weekIndex ->
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(contributionCellGap)
-                                ) {
-                                    repeat(7) { dayIndex ->
-                                        val date = firstWeek.plusDays(weekIndex * 7L + dayIndex)
-
-                                        if (date.year == year) {
-                                            Box(
-                                                modifier = Modifier.size(
-                                                    width = contributionCellSize,
-                                                    height = contributionRowHeight
-                                                ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                ContributionDay(
-                                                    date = date,
-                                                    sessions = sessionCounts[date] ?: 0,
-                                                    isToday = date == today
-                                                )
-                                            }
-                                        } else {
-                                            Spacer(
-                                                modifier = Modifier.size(
-                                                    width = contributionCellSize,
-                                                    height = contributionRowHeight
-                                                )
-                                            )
-                                        }
-
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
-                ) {
-                    Text(
-                        text = stringResource(R.string.profile_less),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    ContributionLegend(1)
-                    ContributionLegend(2)
-                    ContributionLegend(5)
-                    Text(
-                        text = stringResource(R.string.profile_more),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
         }
+
     }
 }
 
 @Composable
 private fun ProfileStatCard(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     value: String,
     label: String,
     modifier: Modifier = Modifier
@@ -685,7 +647,7 @@ private fun ProfileStatCard(
 
 @Composable
 private fun SettingsOption(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     value: String? = null,
     onClick: () -> Unit
@@ -693,31 +655,39 @@ private fun SettingsOption(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onClick)
-            .padding(vertical = MaterialTheme.spacing.medium),
+            .padding(horizontal = 8.dp, vertical = MaterialTheme.spacing.medium),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary
-        )
+        Box(
+            Modifier.size(40.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(20.dp)
+            )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = MaterialTheme.spacing.medium)
         ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = StudyTextStyles.body)
             value?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = StudyTextStyles.secondary,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
         Icon(
-            imageVector = Icons.Default.ChevronRight,
+            imageVector = Icons.Outlined.ChevronRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -725,9 +695,9 @@ private fun SettingsOption(
 }
 
 private fun themeModeIcon(mode: AppThemeMode): ImageVector = when (mode) {
-    AppThemeMode.DARK -> Icons.Default.DarkMode
-    AppThemeMode.LIGHT -> Icons.Default.LightMode
-    AppThemeMode.SYSTEM -> Icons.Default.Settings
+    AppThemeMode.DARK -> Icons.Outlined.DarkMode
+    AppThemeMode.LIGHT -> Icons.Outlined.LightMode
+    AppThemeMode.SYSTEM -> Icons.Outlined.Contrast
 }
 
 private fun themeModeLabel(mode: AppThemeMode): Int = when (mode) {
@@ -736,53 +706,3 @@ private fun themeModeLabel(mode: AppThemeMode): Int = when (mode) {
     AppThemeMode.SYSTEM -> R.string.profile_theme_system
 }
 
-@Composable
-private fun ContributionDay(date: LocalDate, sessions: Int, isToday: Boolean) {
-    val shape = RoundedCornerShape(3.dp)
-    val primary = MaterialTheme.colorScheme.primary
-    val fill = when {
-        sessions == 0 -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-        sessions == 1 -> primary.copy(alpha = 0.3f)
-        sessions <= 4 -> primary.copy(alpha = 0.65f)
-        else -> primary
-    }
-    val description = pluralStringResource(
-        R.plurals.profile_day_accessibility,
-        sessions,
-        date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))),
-        sessions
-    )
-
-    Box(
-        modifier = Modifier
-            .size(contributionCellSize)
-            .background(fill, shape)
-            .then(
-
-                if (isToday) {
-                    Modifier.border(1.dp, MaterialTheme.colorScheme.onBackground, shape)
-                } else {
-                    Modifier
-                }
-
-            )
-            .semantics { contentDescription = description }
-    )
-}
-
-@Composable
-private fun ContributionLegend(sessions: Int) {
-    val primary = MaterialTheme.colorScheme.primary
-
-    val fill = when (sessions) {
-        1 -> primary.copy(alpha = 0.3f)
-        in 2..4 -> primary.copy(alpha = 0.65f)
-        else -> primary
-    }
-
-    Box(
-        modifier = Modifier
-            .size(contributionCellSize)
-            .background(fill, RoundedCornerShape(2.dp))
-    )
-}

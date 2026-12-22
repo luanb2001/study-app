@@ -12,8 +12,8 @@ import com.example.myapplication.feature.study.domain.StudyShelf
 import com.example.myapplication.feature.study.ui.reviewMarker
 import com.example.myapplication.feature.study.ui.reviewStatusLabel
 import com.example.myapplication.feature.study.ui.studyTimeLabel
-import com.example.myapplication.ui.components.BOOK_STAGES
-import com.example.myapplication.ui.components.BookMarker
+import com.example.myapplication.feature.study.ui.BOOK_STAGES
+import com.example.myapplication.feature.study.ui.BookMarker
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter

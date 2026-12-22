@@ -1,5 +1,7 @@
 package com.example.myapplication.feature.onboarding.ui
 
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.SecondaryButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
@@ -100,7 +102,7 @@ fun OnboardingScreen(onFinish: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary
                     )
-                    OutlinedButton(onClick = onFinish) {
+                    SecondaryButton(onClick = onFinish) {
                         Text(stringResource(R.string.onboarding_skip))
                     }
                 }
@@ -305,7 +307,7 @@ private fun OnboardingNavigationControls(
     ) {
 
         if (currentStep > 0) {
-            OutlinedButton(
+            SecondaryButton(
                 onClick = onPrevious,
                 modifier = Modifier.weight(1f)
             ) {
@@ -313,7 +315,7 @@ private fun OnboardingNavigationControls(
             }
         }
 
-        Button(
+        PrimaryButton(
             onClick = onNext,
             modifier = Modifier.weight(1f)
         ) {

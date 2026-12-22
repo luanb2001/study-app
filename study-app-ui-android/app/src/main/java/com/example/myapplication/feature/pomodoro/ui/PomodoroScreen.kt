@@ -1,5 +1,32 @@
 package com.example.myapplication.feature.pomodoro.ui
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.outlined.SkipNext
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.design.DueTag
+import com.example.myapplication.ui.design.DueTagKind
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.PomodoroFill
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.theme.StudyTextStyles
 import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -63,15 +90,11 @@ import com.example.myapplication.ui.components.LocalSaveAction
 import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.components.NumberInputField
-import com.example.myapplication.ui.theme.SuccessGreen
 import com.example.myapplication.ui.theme.spacing
 import com.example.myapplication.ui.theme.tabularNumbers
 import java.util.UUID
 
-private const val RING_WIDTH_SHARE = 0.72f
-private val MAX_RING_SIZE = 260.dp
-
-/** From 100 minutes on, the time has five digits and uses a smaller size to stay inside the ring. */
+/** From 100 minutes on, the time has five digits and uses a smaller size to fit the screen. */
 private const val LONG_TIMER_SECONDS = 100 * 60
 
 @Composable
@@ -198,42 +221,45 @@ fun PomodoroScreen(
         }
     )
 
+    val phaseDuration = (if (phase == PomodoroPhase.BREAK) breakMinutes else studyMinutes) * 60
+    val progress = (phaseDuration - remainingSeconds).coerceIn(0, phaseDuration).toFloat() / phaseDuration
+    // The screen fills up while studying and empties during the break.
+    val fillLevel = when {
+        phase == PomodoroPhase.COMPLETED || session == null -> 0f
+        phase == PomodoroPhase.BREAK -> 1f - progress
+        else -> progress
+    }
+    var editingSetting by rememberSaveable { mutableStateOf<PomodoroSetting?>(null) }
+
+    PomodoroFill(level = fillLevel, modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(MaterialTheme.spacing.large),
-        verticalArrangement = Arrangement.Top
+            .padding(horizontal = MaterialTheme.spacing.large)
+            .padding(top = MaterialTheme.spacing.medium, bottom = LocalFloatingBarClearance.current),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Long subjects wrap to two lines instead of shrinking the timer below.
-                Text(
-                    text = subject,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
-
-                // While the timer shows, the session count is under the ring; it is not repeated here.
-
-            }
+            RoundIconButton(
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                onClick = onBack
+            )
+            // Long subjects wrap to two lines instead of shrinking the timer below.
+            Text(
+                text = subject,
+                modifier = Modifier.weight(1f).padding(horizontal = MaterialTheme.spacing.small),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = StudyTextStyles.cardTitle,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
             Spacer(Modifier.size(48.dp))
         }
 
@@ -241,14 +267,16 @@ fun PomodoroScreen(
 
         if (phase == PomodoroPhase.COMPLETED) {
             if (subjectNeedsCorrection) {
-                OutlinedTextField(
+                StudyTextField(
                     value = correctedSubject,
                     enabled = !saveAction.saving,
                     onValueChange = { correctedSubject = it },
-                    label = { Text(stringResource(R.string.sync_field_subject)) },
-                    supportingText = { Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)) },
-                    modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping()
+                    label = stringResource(R.string.sync_field_subject),
+                    supportingText = stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH),
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldModifier = Modifier.keepVisibleWhileTyping()
                 )
+                Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
             }
 
             if (durationNeedsCorrection) {
@@ -260,6 +288,7 @@ fun PomodoroScreen(
                     supportingText = durationValidationMessage,
                     modifier = Modifier.fillMaxWidth()
                 )
+                Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
             }
 
             PomodoroCompletionCard(
@@ -274,325 +303,325 @@ fun PomodoroScreen(
                 onAddMoreSessions = { startSession(session) }
             )
         } else {
-            Card(
+            DueTag(
+                text = stringResource(if (phase == PomodoroPhase.BREAK) R.string.pomodoro_break else R.string.pomodoro_study),
+                kind = if (phase == PomodoroPhase.BREAK) DueTagKind.NEUTRAL else DueTagKind.TODAY
+            )
+
+            Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
+
+            Text(
+                text = stringResource(R.string.pomodoro_time_format, remainingSeconds / 60, remainingSeconds % 60),
+                style = if (remainingSeconds >= LONG_TIMER_SECONDS) {
+                    StudyTextStyles.timer.copy(fontSize = 72.sp, lineHeight = 80.sp)
+                } else {
+                    StudyTextStyles.timer
+                },
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1
+            )
+            Text(
+                text = stringResource(R.string.pomodoro_time_total, phaseDuration / 60, 0),
+                style = StudyTextStyles.secondary.tabularNumbers,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
+            SessionDots(currentSession, sessionCount)
+            Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+            Text(
+                text = stringResource(R.string.pomodoro_session_count, currentSession, sessionCount),
+                style = StudyTextStyles.secondary.tabularNumbers,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            // O botão principal fica no centro da tela; Resetar ocupa a coluna da esquerda.
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(MaterialTheme.spacing.extraLarge),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.surfaceVariant,
-                                MaterialTheme.shapes.large
-                            )
-                            .padding(4.dp)
-                    ) {
-                        listOf(
-                            PomodoroPhase.STUDY to R.string.pomodoro_study,
-                            PomodoroPhase.BREAK to R.string.pomodoro_break
-
-                        ).forEach { (phaseOption, labelResource) ->
-                            val selected = phase == phaseOption
-                            Surface(
-                                modifier = Modifier.weight(1f),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                },
-                                shape = MaterialTheme.shapes.large
-                            ) {
-                                Text(
-                                    text = stringResource(labelResource),
-                                    modifier = Modifier.padding(vertical = MaterialTheme.spacing.small),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                                )
-                            }
-                        }
-
-                    }
-
-                    Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-
-                    val phaseDuration = (if (phase == PomodoroPhase.BREAK) {
-                        breakMinutes
-                    } else {
-                        studyMinutes
-                    }) * 60
-                    val progress = (phaseDuration - remainingSeconds)
-                        .coerceIn(0, phaseDuration)
-                        .toFloat() / phaseDuration
-                    val ringColor = if (phase == PomodoroPhase.BREAK) {
-                        MaterialTheme.colorScheme.secondary
-                    } else {
-                        SuccessGreen
-                    }
-                    val ringTrackColor = MaterialTheme.colorScheme.surfaceVariant
-                    // The ring follows the screen width, so small phones and large fonts keep it whole.
-                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        val ringSize = (this.maxWidth * RING_WIDTH_SHARE).coerceAtMost(MAX_RING_SIZE)
-                        Box(
-                            modifier = Modifier.size(ringSize),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val strokeWidth = 10.dp.toPx()
-                                drawCircle(
-                                    color = ringTrackColor,
-                                    style = Stroke(width = strokeWidth)
-                                )
-                                drawArc(
-                                    color = ringColor,
-                                    startAngle = -90f,
-                                    sweepAngle = progress * 360f,
-                                    useCenter = false,
-                                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = stringResource(
-                                        R.string.pomodoro_time_format,
-                                        remainingSeconds / 60,
-                                        remainingSeconds % 60
-                                    ),
-                                    style = (
-                                        if (remainingSeconds >= LONG_TIMER_SECONDS) {
-                                            MaterialTheme.typography.displayMedium
-                                        } else {
-                                            MaterialTheme.typography.displayLarge
-                                        }
-                                    ).tabularNumbers,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = stringResource(
-                                        R.string.pomodoro_time_total,
-                                        phaseDuration / 60,
-                                        0
-                                    ),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                    }
-
-                    Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-
-                    Text(
-                        text = stringResource(
-                            R.string.pomodoro_session_count,
-                            currentSession,
-                            sessionCount
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            IconButton(onClick = { resetPomodoro() }) {
-                                Icon(
-                                    Icons.Default.RestartAlt,
-                                    contentDescription = stringResource(R.string.reset)
-                                )
-                            }
-                            Text(
-                                stringResource(R.string.reset),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Button(
-                            onClick = {
-                                val currentSessionState = session
-
-                                if (currentSessionState == null) {
-                                    if (configurationValid) startSession()
-                                } else if (currentSessionState.isRunning) {
-                                    val paused = currentSessionState.snapshot().copy(
-                                        isRunning = false,
-                                        deadlineElapsedRealtime = 0L
-                                    )
-                                    session = paused
-                                    PomodoroNotificationService.pause(context)
-                                } else {
-                                    val resumed = currentSessionState.copy(
-                                        isRunning = true,
-                                        deadlineElapsedRealtime = SystemClock.elapsedRealtime() +
-                                            currentSessionState.remainingSeconds * 1_000L
-                                    )
-                                    session = resumed
-                                    PomodoroNotificationService.resume(context)
-                                }
-
-                            },
-                            enabled = session != null || configurationValid,
-                            modifier = Modifier.size(68.dp),
-                            shape = androidx.compose.foundation.shape.CircleShape,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = stringResource(
-
-                                    when {
-                                        isRunning -> R.string.pause
-                                        session != null -> R.string.resume_study
-                                        else -> R.string.start
-                                    }
-
-                                ),
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = stringResource(R.string.back)
-                                )
-                            }
-                            Text(
-                                stringResource(R.string.back),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (phase != PomodoroPhase.COMPLETED) {
-                Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-                val nextPhase = if (phase == PomodoroPhase.STUDY) {
-                    R.string.pomodoro_break
-                } else {
-                    R.string.pomodoro_study
-                }
-                val nextDuration = if (phase == PomodoroPhase.STUDY) {
-                    breakMinutes
-                } else {
-                    studyMinutes
-                }
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(MaterialTheme.spacing.medium),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        RoundIconButton(
+                            icon = Icons.Outlined.RestartAlt,
+                            contentDescription = stringResource(R.string.reset),
+                            onClick = { resetPomodoro() },
+                            size = 56.dp
                         )
-                        Spacer(modifier = Modifier.width(MaterialTheme.spacing.small))
                         Text(
-                            text = stringResource(
-                                R.string.pomodoro_next_phase,
-                                stringResource(nextPhase),
-                                nextDuration
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
+                            stringResource(R.string.reset),
+                            modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics {},
+                            style = StudyTextStyles.label,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-                Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-            }
+                RoundIconButton(
+                    icon = if (isRunning) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    contentDescription = stringResource(
+                        when {
+                            isRunning -> R.string.pause
+                            session != null -> R.string.resume_study
+                            else -> R.string.start
+                        }
+                    ),
+                    onClick = {
+                        val currentSessionState = session
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
-                    Text(
-                        text = stringResource(R.string.configuration),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (exceedsCycleLimit && !configurationLocked) {
-                        Text(
-                            text = stringResource(R.string.pomodoro_total_limit, MAX_TIMER_MINUTES),
-                            color = MaterialTheme.colorScheme.error
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
-                    ) {
-                        NumberInputField(
-                            label = stringResource(R.string.study_duration_short),
-                            value = studyMinutesText,
-                            enabled = !configurationLocked,
-                            onValueChange = { studyMinutesText = it },
-                            isError = validStudyMinutes == null,
-                            supportingText = durationValidationMessage
-                                .takeIf { validStudyMinutes == null },
-                            modifier = Modifier.weight(1f)
-                        )
-                        NumberInputField(
-                            label = stringResource(R.string.break_duration_short),
-                            value = breakMinutesText,
-                            enabled = !configurationLocked,
-                            onValueChange = { breakMinutesText = it },
-                            isError = validBreakMinutes == null,
-                            supportingText = durationValidationMessage
-                                .takeIf { validBreakMinutes == null },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-                    NumberInputField(
-                        label = stringResource(R.string.number_of_sessions),
-                        value = sessionCountText,
-                        enabled = !configurationLocked,
-                        onValueChange = { sessionCountText = it },
-                        isError = validSessionCount == null,
-                        supportingText = if (validSessionCount == null) {
-                            stringResource(R.string.pomodoro_sessions_validation)
+                        if (currentSessionState == null) {
+                            if (configurationValid) startSession()
+                        } else if (currentSessionState.isRunning) {
+                            val paused = currentSessionState.snapshot().copy(
+                                isRunning = false,
+                                deadlineElapsedRealtime = 0L
+                            )
+                            session = paused
+                            PomodoroNotificationService.pause(context)
                         } else {
-                            null
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+                            val resumed = currentSessionState.copy(
+                                isRunning = true,
+                                deadlineElapsedRealtime = SystemClock.elapsedRealtime() +
+                                    currentSessionState.remainingSeconds * 1_000L
+                            )
+                            session = resumed
+                            PomodoroNotificationService.resume(context)
+                        }
+
+                    },
+                    enabled = session != null || configurationValid,
+                    size = 84.dp,
+                    iconSize = 36.dp,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(Modifier.weight(1f))
+                // Keeps the play button centred between the two sides.
+                Spacer(Modifier.size(56.dp))
             }
+
+            Spacer(modifier = Modifier.height(28.dp))
+
+            val nextPhase = if (phase == PomodoroPhase.STUDY) R.string.pomodoro_break else R.string.pomodoro_study
+            val nextDuration = if (phase == PomodoroPhase.STUDY) breakMinutes else studyMinutes
+
+            Row(
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surfaceContainer, CircleShape)
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.SkipNext,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(MaterialTheme.spacing.small))
+                Text(
+                    text = stringResource(R.string.pomodoro_next_phase, stringResource(nextPhase), nextDuration),
+                    style = StudyTextStyles.secondary.tabularNumbers,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+
+            Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraLarge))
+
+            PomodoroSettings(
+                locked = configurationLocked,
+                editing = editingSetting.takeIf { !configurationLocked },
+                onEdit = { editingSetting = if (editingSetting == it) null else it },
+                studyMinutesText = studyMinutesText,
+                breakMinutesText = breakMinutesText,
+                sessionCountText = sessionCountText,
+                validStudyMinutes = validStudyMinutes,
+                validBreakMinutes = validBreakMinutes,
+                validSessionCount = validSessionCount,
+                exceedsCycleLimit = exceedsCycleLimit,
+                durationValidationMessage = durationValidationMessage,
+                onStudyMinutesChange = { studyMinutesText = it },
+                onBreakMinutesChange = { breakMinutesText = it },
+                onSessionCountChange = { sessionCountText = it }
+            )
         }
 
+    }
+    }
+}
+
+private enum class PomodoroSetting { STUDY, BREAK, SESSIONS }
+
+/** Sessions as dots: done in accent, the current one ringed, the rest on the line colour. */
+@Composable
+private fun SessionDots(current: Int, total: Int) {
+    val colors = MaterialTheme.colorScheme
+
+    Row(
+        modifier = Modifier.clearAndSetSemantics {},
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        for (index in 1..total.coerceAtMost(MAX_SESSION_DOTS)) {
+            val dot = Modifier.size(if (index == current) 14.dp else 10.dp)
+
+            when {
+                index < current -> Box(dot.background(colors.primary, CircleShape))
+                index == current -> Box(dot.border(3.dp, colors.primary, CircleShape))
+                else -> Box(dot.background(colors.outlineVariant, CircleShape))
+            }
+
+        }
+
+    }
+}
+
+private const val MAX_SESSION_DOTS = 12
+
+/** The three settings as chips. Touching one opens its field below; all of them lock while the timer runs. */
+@Composable
+private fun PomodoroSettings(
+    locked: Boolean,
+    editing: PomodoroSetting?,
+    onEdit: (PomodoroSetting) -> Unit,
+    studyMinutesText: String,
+    breakMinutesText: String,
+    sessionCountText: String,
+    validStudyMinutes: Int?,
+    validBreakMinutes: Int?,
+    validSessionCount: Int?,
+    exceedsCycleLimit: Boolean,
+    durationValidationMessage: String,
+    onStudyMinutesChange: (String) -> Unit,
+    onBreakMinutesChange: (String) -> Unit,
+    onSessionCountChange: (String) -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.configuration),
+            modifier = Modifier.padding(horizontal = 4.dp).semantics { heading() },
+            style = StudyTextStyles.label,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        if (exceedsCycleLimit && !locked) {
+            Text(
+                text = stringResource(R.string.pomodoro_total_limit, MAX_TIMER_MINUTES),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                style = StudyTextStyles.secondary,
+                color = MaterialTheme.colorScheme.error
+            )
+        }
+
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            SettingChip(
+                label = stringResource(R.string.study_duration_short),
+                value = studyMinutesText,
+                invalid = validStudyMinutes == null,
+                selected = editing == PomodoroSetting.STUDY,
+                enabled = !locked,
+                onClick = { onEdit(PomodoroSetting.STUDY) }
+            )
+            SettingChip(
+                label = stringResource(R.string.break_duration_short),
+                value = breakMinutesText,
+                invalid = validBreakMinutes == null,
+                selected = editing == PomodoroSetting.BREAK,
+                enabled = !locked,
+                onClick = { onEdit(PomodoroSetting.BREAK) }
+            )
+            SettingChip(
+                label = stringResource(R.string.number_of_sessions),
+                value = sessionCountText,
+                invalid = validSessionCount == null,
+                selected = editing == PomodoroSetting.SESSIONS,
+                enabled = !locked,
+                onClick = { onEdit(PomodoroSetting.SESSIONS) }
+            )
+        }
+
+        when (editing) {
+            PomodoroSetting.STUDY -> NumberInputField(
+                label = stringResource(R.string.study_duration_short),
+                value = studyMinutesText,
+                onValueChange = onStudyMinutesChange,
+                isError = validStudyMinutes == null,
+                supportingText = durationValidationMessage.takeIf { validStudyMinutes == null },
+                modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium)
+            )
+            PomodoroSetting.BREAK -> NumberInputField(
+                label = stringResource(R.string.break_duration_short),
+                value = breakMinutesText,
+                onValueChange = onBreakMinutesChange,
+                isError = validBreakMinutes == null,
+                supportingText = durationValidationMessage.takeIf { validBreakMinutes == null },
+                modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium)
+            )
+            PomodoroSetting.SESSIONS -> NumberInputField(
+                label = stringResource(R.string.number_of_sessions),
+                value = sessionCountText,
+                onValueChange = onSessionCountChange,
+                isError = validSessionCount == null,
+                supportingText = stringResource(R.string.pomodoro_sessions_validation).takeIf { validSessionCount == null },
+                modifier = Modifier.fillMaxWidth().padding(top = MaterialTheme.spacing.medium)
+            )
+            null -> Unit
+        }
+    }
+}
+
+@Composable
+private fun SettingChip(
+    label: String,
+    value: String,
+    invalid: Boolean,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val container = when {
+        selected -> colors.onBackground
+        invalid -> colors.errorContainer
+        else -> colors.surfaceContainer
+    }
+    val content = when {
+        selected -> colors.background
+        invalid -> colors.error
+        else -> colors.onSurface
+    }
+
+    Surface(
+        selected = selected,
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.alpha(if (enabled) 1f else 0.6f).semantics { contentDescription = "$label: $value" },
+        shape = CircleShape,
+        color = container,
+        contentColor = content
+    ) {
+        Row(
+            modifier = Modifier.heightIn(min = 40.dp).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            if (!enabled) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+            }
+
+            Text(label, style = StudyTextStyles.secondary)
+            Spacer(Modifier.width(6.dp))
+            Text(value.ifEmpty { "–" }, style = StudyTextStyles.label.tabularNumbers)
+        }
     }
 }
 
@@ -602,7 +631,7 @@ fun PomodoroPictureInPictureScreen(session: PomodoroSessionState?, modifier: Mod
     val remainingSeconds = rememberRemainingSeconds(activeSession)
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surface
+        color = MaterialTheme.colorScheme.surfaceContainer
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -614,7 +643,7 @@ fun PomodoroPictureInPictureScreen(session: PomodoroSessionState?, modifier: Mod
                     text = activeSession?.subject.orEmpty(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = StudyTextStyles.bodyStrong,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
@@ -627,7 +656,7 @@ fun PomodoroPictureInPictureScreen(session: PomodoroSessionState?, modifier: Mod
                         }
 
                     ),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = StudyTextStyles.secondary,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -637,7 +666,7 @@ fun PomodoroPictureInPictureScreen(session: PomodoroSessionState?, modifier: Mod
                     remainingSeconds / 60,
                     remainingSeconds % 60
                 ),
-                style = MaterialTheme.typography.headlineMedium.tabularNumbers,
+                style = StudyTextStyles.screenTitle.tabularNumbers,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1
             )
@@ -657,75 +686,68 @@ private fun PomodoroCompletionCard(
     onSummaryChange: (String) -> Unit,
     onAddMoreSessions: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Column(
-            modifier = Modifier.padding(MaterialTheme.spacing.large),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+    SurfaceCard {
+        Text(
+            text = stringResource(R.string.study_finished),
+            modifier = Modifier.semantics { heading() },
+            style = StudyTextStyles.heroTitle,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraSmall))
+        Text(
+            text = stringResource(R.string.study_finished_duration, completedStudyMinutes),
+            style = StudyTextStyles.body,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
+
+        StudyTextField(
+            value = summary,
+            enabled = !saveAction.saving,
+            isError = !summaryValid,
+            supportingText = stringResource(R.string.study_description_limit, MAX_DESCRIPTION_LENGTH)
+                .takeIf { !summaryValid },
+            onValueChange = onSummaryChange,
+            label = stringResource(R.string.study_summary),
+            placeholder = stringResource(R.string.study_summary_hint),
+            minLines = 3,
+            modifier = Modifier.fillMaxWidth(),
+            fieldModifier = Modifier.keepVisibleWhileTyping()
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+
+        LocalSaveFeedback(saveAction, R.string.pomodoro_save_failed)
+        PrimaryButton(
+            text = stringResource(
+                if (saveAction.saving) {
+                    R.string.register_study_saving
+                } else if (studyFinalized) {
+                    R.string.study_finalized
+                } else {
+                    R.string.finish_study
+                }
+            ),
+            onClick = saveAction::submit,
+            enabled = !studyFinalized && canFinish && !saveAction.saving,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+        SecondaryButton(
+            text = stringResource(R.string.add_more_sessions),
+            onClick = onAddMoreSessions,
+            enabled = canAddSessions && !saveAction.saving,
+            onCard = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (!canAddSessions) {
             Text(
-                text = stringResource(R.string.study_finished),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.primary
+                text = stringResource(R.string.pomodoro_total_limit, MAX_TIMER_MINUTES),
+                modifier = Modifier.padding(top = MaterialTheme.spacing.small),
+                style = StudyTextStyles.secondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-            Text(
-                text = stringResource(R.string.study_finished_duration, completedStudyMinutes),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-            Button(
-                onClick = onAddMoreSessions,
-                enabled = canAddSessions && !saveAction.saving,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.add_more_sessions))
-            }
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-            if (!canAddSessions) {
-                Text(stringResource(R.string.pomodoro_total_limit, MAX_TIMER_MINUTES))
-            }
-
-            OutlinedTextField(
-                value = summary,
-                enabled = !saveAction.saving,
-                isError = !summaryValid,
-                supportingText = {
-                    if (!summaryValid) {
-                        Text(stringResource(R.string.study_description_limit, MAX_DESCRIPTION_LENGTH))
-                    }
-                },
-                onValueChange = onSummaryChange,
-                modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
-                label = { Text(stringResource(R.string.study_summary)) },
-                placeholder = { Text(stringResource(R.string.study_summary_hint)) },
-                minLines = 3
-            )
-            Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-
-            LocalSaveFeedback(saveAction, R.string.pomodoro_save_failed)
-            Button(
-                onClick = saveAction::submit,
-                enabled = !studyFinalized && canFinish && !saveAction.saving,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    stringResource(
-
-                        if (saveAction.saving) {
-                            R.string.register_study_saving
-                        } else if (studyFinalized) {
-                            R.string.study_finalized
-                        } else {
-                            R.string.finish_study
-                        }
-
-                    )
-                )
-            }
         }
+
     }
 }

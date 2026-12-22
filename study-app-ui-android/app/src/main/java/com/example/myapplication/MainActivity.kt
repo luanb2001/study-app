@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.core.data.THEME_MODE_PREFERENCE_KEY
-import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.ui.theme.StudyTheme
 
 class MainActivity : ComponentActivity() {
     private var pomodoroRunning = false
@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             val systemDarkTheme = isSystemInDarkTheme()
-            MyApplicationTheme(
+            StudyTheme(
                 darkTheme = themeMode.isDark(systemDarkTheme)
             ) {
                 StudyApp(

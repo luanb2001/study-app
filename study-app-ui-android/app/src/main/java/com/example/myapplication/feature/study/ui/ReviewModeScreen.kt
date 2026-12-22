@@ -1,5 +1,12 @@
 package com.example.myapplication.feature.study.ui
 
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.components.SurfaceCard
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,17 +63,16 @@ fun ReviewModeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).padding(bottom = LocalFloatingBarClearance.current)
             .padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.Top
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            RoundIconButton(
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                onClick = onBack
+            )
             Text(
                 text = stringResource(R.string.review_mode_title),
                 style = MaterialTheme.typography.headlineSmall,
@@ -85,9 +91,9 @@ fun ReviewModeScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-        Card(
+        SurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            contentPadding = 0.dp
         ) {
             Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
                 Text(
@@ -121,15 +127,15 @@ fun ReviewModeScreen(
                     Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
                 }
 
-                Button(onClick = onStartFlashcards, modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(onClick = onStartFlashcards, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(if (isDemo) R.string.flashcards_demo_open else R.string.review_with_flashcards))
                 }
             }
         }
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-        Card(
+        SurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            contentPadding = 0.dp
         ) {
             Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
                 Text(
@@ -144,7 +150,7 @@ fun ReviewModeScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-                OutlinedButton(
+                SecondaryButton(
                     onClick = onStartPomodoro,
                     modifier = Modifier.fillMaxWidth()
                 ) {

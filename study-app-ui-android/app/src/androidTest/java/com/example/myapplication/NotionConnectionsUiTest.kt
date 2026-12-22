@@ -21,7 +21,7 @@ import com.example.myapplication.feature.study.domain.NotionPageReference
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.ui.StudyMetadataFlashcardGenerationScreen
-import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.ui.theme.StudyTheme
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
@@ -112,7 +112,7 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
             scenario.onActivity { activity ->
                 activity.setContent {
                     CompositionLocalProvider(LocalUriHandler provides this.notion) {
-                        MyApplicationTheme {
+                        StudyTheme {
                             StudyMetadataFlashcardGenerationScreen(
                                 subject = "Biologia",
                                 studies = listOf(StudyEntry(LocalDate.of(2026, 12, 16), "Biologia", "Células.", 25, 1)),

@@ -1,6 +1,21 @@
 package com.example.myapplication.feature.account.ui
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.QuietButton
+import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.theme.StudyTextStyles
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,7 +34,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -49,6 +63,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import com.example.myapplication.ui.components.StudyLogo
 import com.example.myapplication.ui.components.keepVisibleWhileTyping
 import com.example.myapplication.feature.account.data.AccountDataLink
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
@@ -113,34 +128,54 @@ fun AccountScreen(
         }
     }
 
+    val colors = MaterialTheme.colorScheme
+
+    Box(modifier.fillMaxSize().background(colors.primaryContainer)) {
+    // The lower half keeps the panel colour, so a short form never shows the top colour below it.
+    Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).align(Alignment.BottomCenter).background(colors.background))
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = MaterialTheme.spacing.extraLarge, vertical = MaterialTheme.spacing.huge),
-        verticalArrangement = Arrangement.Center
     ) {
-        // The app icon already has its own colours and rounded square.
-        Image(
-            painter = painterResource(R.drawable.ic_study_brand),
-            contentDescription = null,
-            modifier = Modifier.size(64.dp)
-        )
-        Spacer(Modifier.height(MaterialTheme.spacing.extraLarge))
-        Text(
-            text = stringResource(R.string.account_auth_title),
-            modifier = Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(Modifier.height(MaterialTheme.spacing.small))
-        Text(
-            text = stringResource(mode.subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 32.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StudyLogo(modifier = Modifier.size(44.dp))
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = StudyTextStyles.cardTitle.copy(fontSize = 20.sp),
+                    color = colors.onPrimaryContainer
+                )
+            }
+            Spacer(Modifier.height(28.dp))
+            Text(
+                text = stringResource(R.string.account_auth_title),
+                modifier = Modifier.semantics { heading() },
+                style = StudyTextStyles.greeting,
+                color = colors.onPrimaryContainer
+            )
+            Spacer(Modifier.height(MaterialTheme.spacing.small))
+            Text(
+                text = stringResource(mode.subtitle),
+                style = StudyTextStyles.body,
+                color = colors.onPrimaryContainer
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.background, PanelShape)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+        ) {
 
         if (loginRequired) {
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
@@ -156,15 +191,16 @@ fun AccountScreen(
 
         // The code screens already know the address; showing it again only adds noise.
         if (mode.asksEmail) {
-            OutlinedTextField(
+            StudyTextField(
                 value = email,
                 onValueChange = {
                     email = it
                     errorMessage = null
                     statusMessage = null
                 },
-                modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
-                label = { Text(stringResource(R.string.account_email)) },
+                modifier = Modifier.fillMaxWidth(),
+                fieldModifier = Modifier.keepVisibleWhileTyping(),
+                label = stringResource(R.string.account_email),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true,
                 enabled = !isSubmitting
@@ -175,21 +211,17 @@ fun AccountScreen(
 
             if (mode.asksEmail) Spacer(Modifier.height(MaterialTheme.spacing.medium))
 
-            OutlinedTextField(
+            StudyTextField(
                 value = password,
                 onValueChange = {
                     password = it
                     errorMessage = null
                 },
-                modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
-                label = {
-                    Text(
-                        stringResource(
-                            if (mode == AccountFlow.RESET) R.string.account_new_password
-                            else R.string.account_password
-                        )
-                    )
-                },
+                modifier = Modifier.fillMaxWidth(),
+                fieldModifier = Modifier.keepVisibleWhileTyping(),
+                label = stringResource(
+                    if (mode == AccountFlow.RESET) R.string.account_new_password else R.string.account_password
+                ),
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
                     IconButton(onClick = { showPassword = !showPassword }) {
@@ -211,14 +243,15 @@ fun AccountScreen(
 
             if (mode == AccountFlow.RESET) Spacer(Modifier.height(MaterialTheme.spacing.medium))
 
-            OutlinedTextField(
+            StudyTextField(
                 value = verificationCode,
                 onValueChange = { value ->
                     verificationCode = value.filter(Char::isDigit).take(6)
                     errorMessage = null
                 },
-                modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
-                label = { Text(stringResource(R.string.account_email_code)) },
+                modifier = Modifier.fillMaxWidth(),
+                fieldModifier = Modifier.keepVisibleWhileTyping(),
+                label = stringResource(R.string.account_email_code),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 singleLine = true,
                 enabled = !isSubmitting
@@ -234,7 +267,7 @@ fun AccountScreen(
             Text(
                 text = message,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodyMedium,
+                style = StudyTextStyles.secondary,
                 color = MaterialTheme.colorScheme.error
             )
         }
@@ -244,13 +277,13 @@ fun AccountScreen(
             Text(
                 text = stringResource(R.string.server_waking_up),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.bodyMedium,
+                style = StudyTextStyles.secondary,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
         Spacer(Modifier.height(MaterialTheme.spacing.extraLarge))
-        Button(
+        PrimaryButton(
             onClick = {
                 scope.launch {
                     isSubmitting = true
@@ -328,7 +361,7 @@ fun AccountScreen(
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            modifier = Modifier.fillMaxWidth(),
             enabled = !isSubmitting && mode.canSubmit(email, password, verificationCode)
         ) {
 
@@ -336,92 +369,55 @@ fun AccountScreen(
                 CircularProgressIndicator(
                     modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
             } else {
-                Text(stringResource(mode.action))
+                Text(stringResource(mode.action), style = StudyTextStyles.buttonPrimary)
             }
 
         }
+        Spacer(Modifier.height(MaterialTheme.spacing.small))
 
         when (mode) {
             AccountFlow.SIGN_IN -> {
-                TextButton(
-                    onClick = { mode = AccountFlow.REGISTER },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSubmitting
-                ) {
-                    Text(stringResource(R.string.account_need_account))
-                }
-                TextButton(
-                    onClick = { mode = AccountFlow.FORGOT },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSubmitting
-                ) {
-                    Text(stringResource(R.string.account_forgot_password))
-                }
-                TextButton(
-                    onClick = { mode = AccountFlow.RESEND },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSubmitting
-                ) {
-                    Text(stringResource(R.string.account_resend_verification))
-                }
+                AccountLink(stringResource(R.string.account_need_account), onClick = { mode = AccountFlow.REGISTER }, enabled = !isSubmitting)
+                AccountLink(stringResource(R.string.account_forgot_password), onClick = { mode = AccountFlow.FORGOT }, enabled = !isSubmitting)
+                AccountLink(stringResource(R.string.account_resend_verification), onClick = { mode = AccountFlow.RESEND }, enabled = !isSubmitting)
             }
 
-            AccountFlow.REGISTER -> TextButton(
-                onClick = { mode = AccountFlow.SIGN_IN },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isSubmitting
-            ) {
-                Text(stringResource(R.string.account_already_have_account))
-            }
+            AccountFlow.REGISTER -> AccountLink(stringResource(R.string.account_already_have_account), onClick = { mode = AccountFlow.SIGN_IN }, enabled = !isSubmitting)
 
             AccountFlow.VERIFY -> {
-                TextButton(
-                    onClick = { mode = AccountFlow.RESEND },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSubmitting
-                ) {
-                    Text(stringResource(R.string.account_resend_verification))
-                }
-                TextButton(
-                    onClick = { mode = AccountFlow.SIGN_IN },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSubmitting
-                ) {
-                    Text(stringResource(R.string.account_back_to_sign_in))
-                }
+                AccountLink(stringResource(R.string.account_resend_verification), onClick = { mode = AccountFlow.RESEND }, enabled = !isSubmitting)
+                AccountLink(stringResource(R.string.account_back_to_sign_in), onClick = { mode = AccountFlow.SIGN_IN }, enabled = !isSubmitting)
             }
 
-            AccountFlow.RESET -> TextButton(
-                onClick = { mode = AccountFlow.FORGOT },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isSubmitting
-            ) {
-                Text(stringResource(R.string.account_send_another_reset_code))
-            }
+            AccountFlow.RESET -> AccountLink(stringResource(R.string.account_send_another_reset_code), onClick = { mode = AccountFlow.FORGOT }, enabled = !isSubmitting)
 
-            AccountFlow.RESEND, AccountFlow.FORGOT -> TextButton(
-                onClick = { mode = AccountFlow.SIGN_IN },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isSubmitting
-            ) {
-                Text(stringResource(R.string.account_back_to_sign_in))
-            }
+            AccountFlow.RESEND, AccountFlow.FORGOT -> AccountLink(stringResource(R.string.account_back_to_sign_in), onClick = { mode = AccountFlow.SIGN_IN }, enabled = !isSubmitting)
         }
 
         if (onCancel != null) {
-            TextButton(
+            Spacer(Modifier.height(MaterialTheme.spacing.small))
+            SecondaryButton(
+                text = stringResource(R.string.account_continue_without_account),
                 onClick = onCancel,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !isSubmitting
-            ) {
-                Text(stringResource(R.string.account_continue_without_account))
-            }
+                enabled = !isSubmitting,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
 
+        }
     }
+    }
+}
+
+/** The form panel rises from below with rounded top corners. */
+private val PanelShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+
+@Composable
+private fun AccountLink(text: String, onClick: () -> Unit, enabled: Boolean) {
+    QuietButton(text = text, onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth())
 }
 
 @Composable
@@ -430,11 +426,11 @@ private fun AccountNotice(message: String) {
         text = message,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .padding(MaterialTheme.spacing.medium)
+            .clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .padding(16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
-        style = MaterialTheme.typography.bodyMedium,
+        style = StudyTextStyles.secondary,
         color = MaterialTheme.colorScheme.onSurface
     )
 }

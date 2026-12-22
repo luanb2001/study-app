@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+    <!-- Fundo da janela em "fundo" do Seixo, para não piscar branco antes do Compose desenhar. -->
     <style name="Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">@color/purple_500</item>
+        <item name="android:colorAccent">@color/study_accent</item>
+        <item name="android:windowBackground">@color/study_background</item>
     </style>
 </resources>

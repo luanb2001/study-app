@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import com.example.myapplication.ui.components.SurfaceCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,9 +93,9 @@ private fun ConflictVersionCard(
     payload: JSONObject?,
     entityType: String
 ) {
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        contentPadding = 0.dp
     ) {
         Column(
             modifier = Modifier.padding(12.dp),

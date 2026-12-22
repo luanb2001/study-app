@@ -1,5 +1,9 @@
 package com.example.myapplication.feature.study.ui
 
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.design.PrimaryButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -69,7 +73,7 @@ internal fun GeneratedFlashcardsScreen(
     var editingId by rememberSaveable(request) { mutableStateOf<String?>(null) }
 
     Column(
-        modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large),
+        modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large).padding(bottom = LocalFloatingBarClearance.current),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
     ) {
         Text(stringResource(R.string.flashcards_check_generated), style = MaterialTheme.typography.headlineSmall)
@@ -111,7 +115,7 @@ internal fun GeneratedFlashcardsScreen(
             }
 
             LocalSaveFeedback(action, R.string.study_change_save_error)
-            Button(
+            PrimaryButton(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = action::submit,
                 enabled = !action.saving && selected.isNotEmpty() && selected.all { it.isValid() }
@@ -149,7 +153,7 @@ private fun FlashcardDraftItem(
     val includeLabel = stringResource(R.string.flashcard_include_accessibility, draft.card.question)
     val editLabel = stringResource(R.string.flashcard_edit_accessibility, draft.card.question)
     val removeLabel = stringResource(R.string.flashcard_remove_accessibility, draft.card.question)
-    Card(modifier = Modifier.fillMaxWidth()) {
+    SurfaceCard(modifier = Modifier.fillMaxWidth(), contentPadding = 0.dp) {
         Column(
             modifier = Modifier.padding(MaterialTheme.spacing.medium),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)

@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import com.example.myapplication.ui.design.PrimaryButton
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -116,7 +117,7 @@ internal fun FlashcardGenerationContent(
                 }
             )
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
-            Button(onClick = { attempt += 1 }, enabled = !waiting, modifier = Modifier.fillMaxWidth()) {
+            PrimaryButton(onClick = { attempt += 1 }, enabled = !waiting, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.flashcards_retry))
             }
         }

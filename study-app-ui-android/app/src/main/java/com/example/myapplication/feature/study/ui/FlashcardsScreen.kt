@@ -1,5 +1,10 @@
 package com.example.myapplication.feature.study.ui
 
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -125,11 +130,9 @@ internal fun CompletedReviewContent(
     onFinish: () -> Unit,
     nextCardCount: Int? = null
 ) {
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        contentPadding = 0.dp
     ) {
         Column(
             modifier = Modifier
@@ -167,7 +170,7 @@ internal fun CompletedReviewContent(
             }
 
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-            Button(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
+            PrimaryButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(if (schedule == null) R.string.flashcards_demo_exit else R.string.flashcards_finish))
             }
         }
@@ -176,13 +179,12 @@ internal fun CompletedReviewContent(
 
 @Composable
 internal fun FlashcardReviewHeader(subject: String, label: String, onBack: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onBack) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(R.string.back)
-            )
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        RoundIconButton(
+            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+            contentDescription = stringResource(R.string.back),
+            onClick = onBack
+        )
         Column {
             Text(
                 text = subject,
@@ -231,7 +233,7 @@ internal fun FlashcardSessionContent(
             modifier = Modifier.fillMaxWidth().clearAndSetSemantics { }
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
-        Column(modifier = Modifier.weight(1f).verticalScroll(scrollState)) {
+        Column(modifier = Modifier.weight(1f).verticalScroll(scrollState).padding(bottom = LocalFloatingBarClearance.current)) {
 
             if (notice != null) {
                 Text(
@@ -269,7 +271,7 @@ internal fun FlashcardSessionContent(
         if (isAnswerRevealed) {
             FlashcardDifficultyOptions(onRateCard)
         } else {
-            Button(onClick = onRevealAnswer, modifier = Modifier.fillMaxWidth()) {
+            PrimaryButton(onClick = onRevealAnswer, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.reveal_flashcard_answer))
             }
         }
@@ -279,11 +281,9 @@ internal fun FlashcardSessionContent(
 
 @Composable
 private fun FlashcardCard(card: Flashcard, isAnswerRevealed: Boolean) {
-    Card(
+    SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
+        contentPadding = 0.dp
     ) {
         Column(
             modifier = Modifier

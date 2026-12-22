@@ -63,7 +63,8 @@ class BookshelfUiTest : OfflineStudyUiTest() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             this.click(this.context.getString(R.string.nav_subjects))
             this.click(this.context.getString(R.string.shelf_period_three_months))
-            this.assertNotVisible(networks)
+            // Each month card already lists its subjects; the month link shows it by week.
+            this.awaitVisible(networks, scroll = true)
             this.click(networksMonth, scroll = true)
             this.awaitVisible(this.context.resources.getQuantityString(R.plurals.shelf_overdue, 1, 1))
             this.click(networks, scroll = true)

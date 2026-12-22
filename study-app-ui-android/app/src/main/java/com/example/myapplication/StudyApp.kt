@@ -1,5 +1,22 @@
 package com.example.myapplication
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import com.example.myapplication.ui.design.FloatingBarClearance
+import com.example.myapplication.ui.design.FloatingNavBar
+import com.example.myapplication.ui.design.FloatingNavItem
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.QuietButton
+import com.example.myapplication.ui.theme.StudyTextStyles
+import com.example.myapplication.ui.theme.tabularNumbers
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -27,12 +44,8 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -96,7 +109,7 @@ import com.example.myapplication.feature.study.ui.RejectedSyncChangeDialog
 import com.example.myapplication.feature.study.ui.SyncConflictDialog
 import com.example.myapplication.navigation.AppNavigation
 import com.example.myapplication.navigation.Routes
-import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.ui.theme.StudyTheme
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -550,40 +563,31 @@ fun StudyApp(
             }
         }
 
+        val backStackEntry by navController.currentBackStackEntryAsState()
+        // Leaving a review goes through its own confirmation, so the bar is hidden there.
+        val showNavigationBar = !isInPictureInPictureMode &&
+            backStackEntry?.destination?.route != Routes.FLASHCARD_REVIEW
+
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-
-                if (!isInPictureInPictureMode) {
-                    BottomNavigation(navController)
-                }
-
-            }
+            containerColor = MaterialTheme.colorScheme.background
         ) { innerPadding ->
-            // Consuming the bar's space keeps imePadding() in the screens from counting it twice.
+            // Consuming the insets keeps imePadding() in the screens from counting them twice.
             Column(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
                 if (rejectedChange != null) {
-                    Text(
+                    SyncNotice(
                         text = stringResource(R.string.sync_rejected_banner),
-                        modifier = Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.errorContainer)
-                            .clickable { showRejectedChange = true }
-                            .padding(12.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                        isError = true,
+                        onClick = { showRejectedChange = true }
                     )
                 }
 
                 if (syncConflicts.isNotEmpty() && rejectedChange == null) {
-                    Text(
+                    SyncNotice(
                         text = stringResource(R.string.sync_error_label, stringResource(R.string.sync_error_conflict)),
-                        modifier = Modifier.fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.errorContainer)
-                            .clickable {
-                                showSyncConflict = true
-                            }
-                            .padding(12.dp),
-                        color = MaterialTheme.colorScheme.onErrorContainer
+                        isError = true,
+                        onClick = { showSyncConflict = true }
                     )
                 }
 
@@ -610,30 +614,28 @@ fun StudyApp(
                         syncError != StudySyncWorker.RETRY_STATUS && accountSession != null
 
                     if (message != null) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Text(message)
-                            if (syncRefreshFailed || canRetrySync) {
-                                TextButton(onClick = {
-                                    if (syncRefreshFailed) {
-                                        syncUpdate++
-                                    } else if (syncError != null) {
-                                        syncError = null
-                                        StudySyncWorker.enqueue(context, dataScopeId)
-                                    }
-                                }) {
-                                    Text(stringResource(R.string.try_again))
+                        SyncNotice(
+                            text = message,
+                            isError = syncRefreshFailed || (syncError != null && syncError != StudySyncWorker.RETRY_STATUS),
+                            pendingCount = pending.takeIf { it > 0 && !syncRefreshFailed && syncError == null },
+                            retryLabel = stringResource(R.string.try_again).takeIf { syncRefreshFailed || canRetrySync },
+                            onRetry = {
+                                if (syncRefreshFailed) {
+                                    syncUpdate++
+                                } else if (syncError != null) {
+                                    syncError = null
+                                    StudySyncWorker.enqueue(context, dataScopeId)
                                 }
                             }
-                        }
+                        )
                     }
 
                 }
 
                 Box(modifier = Modifier.weight(1f)) {
+                    CompositionLocalProvider(
+                        LocalFloatingBarClearance provides if (showNavigationBar) FloatingBarClearance else 0.dp
+                    ) {
                     AppNavigation(
                         navController = navController,
                         studyRepository = studyRepository,
@@ -654,12 +656,18 @@ fun StudyApp(
                         },
                         modifier = Modifier.fillMaxSize()
                     )
+                    }
 
                     if (isInPictureInPictureMode) {
                         PomodoroPictureInPictureScreen(activePomodoro, modifier = Modifier.fillMaxSize())
                     }
 
                 }
+            }
+        }
+
+            if (showNavigationBar) {
+                BottomNavigation(navController, Modifier.align(Alignment.BottomCenter))
             }
         }
 
@@ -721,7 +729,7 @@ private fun LocalDataStatus(loadingMessage: Int, errorMessage: Int?, onRetry: ()
             Text(stringResource(loadingMessage))
         } else {
             Text(stringResource(errorMessage))
-            Button(onClick = onRetry) { Text(stringResource(R.string.try_again)) }
+            PrimaryButton(stringResource(R.string.try_again), onClick = onRetry)
         }
     }
 }
@@ -747,7 +755,7 @@ private data class SyncStatus(
 )
 
 @Composable
-fun BottomNavigation(navController: NavHostController) {
+fun BottomNavigation(navController: NavHostController, modifier: Modifier = Modifier) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     var selectedRootRoute by rememberSaveable(navController) {
@@ -770,62 +778,95 @@ fun BottomNavigation(navController: NavHostController) {
         Routes.SUBJECT_DETAIL -> Routes.SUBJECTS
         else -> selectedRootRoute
     }
+    val items = bottomNavigationDestinations.map { destination ->
+        FloatingNavItem(destination.route, stringResource(destination.label), destination.icon)
+    }
 
-    // Leaving a review goes through its own confirmation.
-    if (currentRoute == Routes.FLASHCARD_REVIEW) return
+    FloatingNavBar(
+        items = items,
+        selectedKey = selectedRoute,
+        modifier = modifier,
+        onSelect = { item ->
 
-    Column {
-        HorizontalDivider()
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.background,
-            tonalElevation = 0.dp
-        ) {
+            // Tapping the open tab again leaves its inner screens, like the Pomodoro or a subject.
+            if (item.key == selectedRoute) {
+                val returned = currentRoute != item.key && navController.popBackStack(item.key, inclusive = false)
 
-            bottomNavigationDestinations.forEach { destination ->
-                val isSelected = selectedRoute == destination.route
-                NavigationBarItem(
-                    selected = isSelected,
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = Color.Transparent
-                    ),
-                    onClick = {
-
-                        // Tapping the open tab again leaves its inner screens, like the Pomodoro or a subject.
-                        if (isSelected) {
-                            val returned = currentRoute != destination.route &&
-                                navController.popBackStack(destination.route, inclusive = false)
-
-                            if (returned || currentRoute == destination.route) return@NavigationBarItem
-                        }
-
-                        navController.navigate(destination.route) {
-                            popUpTo(navController.graph.startDestinationId) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = stringResource(destination.label)
-                        )
-                    },
-                    label = { Text(stringResource(destination.label)) }
-                )
+                if (returned || currentRoute == item.key) return@FloatingNavBar
             }
 
+            navController.navigate(item.key) {
+                popUpTo(navController.graph.startDestinationId) {
+                    saveState = true
+                }
+                launchSingleTop = true
+                restoreState = true
+            }
         }
+    )
+}
+
+/**
+ * Aviso de sincronização no topo: cartão em tom suave com o número de alterações
+ * pendentes num selo sobre o ícone, ou no fundo de atrasada quando algo falhou.
+ */
+@Composable
+private fun SyncNotice(
+    text: String,
+    isError: Boolean,
+    pendingCount: Int? = null,
+    onClick: (() -> Unit)? = null,
+    retryLabel: String? = null,
+    onRetry: () -> Unit = {}
+) {
+    val colors = MaterialTheme.colorScheme
+    val container = if (isError) colors.errorContainer else colors.primaryContainer
+    val content = if (isError) colors.error else colors.onPrimaryContainer
+    val clickable = if (onClick == null) Modifier else Modifier.clickable(onClick = onClick)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(container)
+            .then(clickable)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        BadgedBox(
+            badge = {
+
+                if (pendingCount != null) {
+                    Badge(containerColor = colors.primary, contentColor = colors.onPrimary) {
+                        Text(pendingCount.toString(), style = StudyTextStyles.tag.tabularNumbers)
+                    }
+                }
+
+            }
+        ) {
+            Icon(
+                imageVector = if (isError) Icons.Outlined.CloudOff else Icons.Outlined.CloudUpload,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Text(text, modifier = Modifier.weight(1f), style = StudyTextStyles.secondary, color = content)
+
+        if (retryLabel != null) {
+            QuietButton(retryLabel, onClick = onRetry, contentColor = content)
+        }
+
     }
 }
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 fun HomeScreenPreview() {
-    MyApplicationTheme {
+    StudyTheme {
         StudyApp()
     }
 }

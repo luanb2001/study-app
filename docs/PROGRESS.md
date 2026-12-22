@@ -3286,3 +3286,62 @@ aba Assuntos, como antes. Validação: compilação.
 
 **Estado: implementada e validada localmente; commit na branch
 `melhorias-e-design-system`, sem push.**
+
+## Redesign Seixo em oliva (sem ID no plano)
+
+Em 2026-12-21 o usuário pediu para aplicar o novo design do documento "Study App"
+(Claude Docs, direção Seixo em oliva): primeiro a base do tema, depois os componentes
+compartilhados, a barra inferior e todos os itens da tabela "O que vai ser
+modificado". É só visual: funções, textos e fluxos ficaram iguais. Não foi preciso
+uma página de opções antes do código, porque o documento já fixa a direção.
+Sem mudança de banco, de sincronização ou de backend.
+
+- **Base:** `ColorScheme` claro e escuro com os papéis do documento, sem branco puro
+  (só `onPrimary`); `StudyExtraColors` por `CompositionLocal` (níveis de atividade e
+  sombra da barra); Manrope variável em `res/font` (Inter removida); `StudyShapes`;
+  `StudyTheme` substitui `MyApplicationTheme`; logo em vetor e ícone adaptativo com
+  camada monocromática.
+- **Componentes (`ui/design`):** botões (primário, secundário, discreto, redondo e
+  flutuante), `HeroCard`, `StageRing`, `DueTag`, `FilterPill`, `StudyTextField`
+  (rótulo acima, sem borda em repouso), `SubjectRow`, `WeekDots`, `ActivityGrid`,
+  `CalendarDay`, `PomodoroFill`, `FloatingDetail`, `FloatingNavBar` e `StudyMotion`
+  (movimento reduzido respeitado). `LocalInsideCard` faz campos e botões secundários
+  dentro de um `SurfaceCard` usarem um tom que se destaca do cartão.
+- **Telas:** barra inferior flutuante; Entrar; Início com cartão de destaque da
+  próxima revisão (tocar no assunto inicia a revisão, como tocar no livro fazia);
+  Pomodoro com preenchimento de progresso; Minha estante em cartões por período com
+  anel de etapa; Calendário; Perfil com grade de atividade; demais telas com os
+  componentes novos e espaço para a barra.
+- **Removidos:** estante desenhada (`ClothBook`, `Bookcase`, `BookOpening`,
+  `Bookshelf`, `ShelfLayout` e `ShelfLayoutTest`). `BookMarker` e `BOOK_STAGES`
+  foram para `StudyLabels.kt`.
+- **Diferenças do documento:** 4 etapas de revisão (as do app) em vez de 6; o link do
+  período continua "Abrir o mês"; textos que falam em "livro" ficaram como estavam;
+  a grade de atividade tem uma descrição para leitores de tela em vez de uma por dia;
+  no Pomodoro ficou só o voltar do topo. `DESIGN_SYSTEM.md` ainda descreve o design
+  anterior.
+
+### Validação
+
+- `:app:testDebugUnitTest :app:lintDebug`: 34 testes unitários, 0 falhas (inclui o
+  novo `StudyThemeColorsTest`, com contraste AA dos pares de texto); lint sem erros.
+- Instrumentados no emulador `emulator-5554`, rede desligada, uma classe por vez com
+  `pm clear`: 24 classes e 83 testes OK. Os testes que pedem backend real foram
+  pulados pelas próprias suposições. `BookshelfUiTest` foi ajustado, porque o mês
+  agora lista os assuntos. `DesignScreenshotsTest` (novo) captura as telas nos dois
+  temas para conferência manual.
+- `connectedDebugAndroidTest` com todas as classes juntas teve 31 falhas: dados que
+  ficam de uma classe para outra, avisos de "instalação limpa" e suposições de
+  backend. Isoladas, só uma falha era real (tocar no assunto no Início) e foi
+  corrigida. Não foi conferido se a execução conjunta já falhava antes do redesign.
+
+Decisões em aberto do documento, respondidas pelo usuário em 2026-12-22: o contraste
+dos cartões (1,1:1) está bom, o vermelho de "atrasada" (#B23A2E) fica e a paleta segue
+só com o oliva, sem cor por assunto. Em aberto: o usuário achou algumas fontes grandes
+demais; entre as opções apresentadas escolheu a A, aplicada no mesmo dia: diálogos e
+cabeçalhos de assunto (`headlineSmall`) em 22 sp, destaques secundários (`titleLarge`),
+números dos indicadores e título do aviso do Perfil em 20 sp, sequência do Perfil em
+40 sp. A escala do documento não mudou. Validação: testes unitários; no emulador,
+`DesignScreenshotsTest`, `BookshelfUiTest` e `FlashcardReviewUiTest` OK.
+
+**Estado: implementado e validado localmente; sem commit.**

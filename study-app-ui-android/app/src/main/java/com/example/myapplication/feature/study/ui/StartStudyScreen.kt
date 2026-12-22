@@ -1,5 +1,12 @@
 package com.example.myapplication.feature.study.ui
 
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.components.SurfaceCard
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -87,19 +94,19 @@ fun StartStudyScreen(
         modifier = modifier
             .fillMaxSize()
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(rememberScrollState()).padding(bottom = LocalFloatingBarClearance.current)
             .padding(MaterialTheme.spacing.large),
         verticalArrangement = Arrangement.Top
     ) {
         androidx.compose.foundation.layout.Row(
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
+            RoundIconButton(
+                icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = stringResource(R.string.back),
+                onClick = onBack
+            )
 
             Text(
                 text = stringResource(R.string.start_study_title),
@@ -118,9 +125,9 @@ fun StartStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
 
-        Card(
+        SurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            contentPadding = 0.dp
         ) {
             Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
                 Text(
@@ -129,17 +136,15 @@ fun StartStudyScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-                OutlinedTextField(
+                StudyTextField(
                     value = subject,
                     onValueChange = { subject = it },
+                    label = null,
                     isError = subject.trim().length > MAX_SUBJECT_LENGTH,
-                    supportingText = {
-                        if (subject.trim().length > MAX_SUBJECT_LENGTH) {
-                            Text(stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH))
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().keepVisibleWhileTyping(),
-                    placeholder = { Text(stringResource(R.string.subject_example)) },
+                    supportingText = (stringResource(R.string.study_subject_limit, MAX_SUBJECT_LENGTH)).takeIf { subject.trim().length > MAX_SUBJECT_LENGTH },
+                    modifier = Modifier.fillMaxWidth(),
+                    fieldModifier = Modifier.keepVisibleWhileTyping(),
+                    placeholder = stringResource(R.string.subject_example),
                     singleLine = true
                 )
             }
@@ -147,9 +152,9 @@ fun StartStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
-        Card(
+        SurfaceCard(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            contentPadding = 0.dp
         ) {
             Column(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
                 Text(
@@ -190,7 +195,7 @@ fun StartStudyScreen(
 
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
 
-        Button(
+        PrimaryButton(
             onClick = {
                 configuration?.let {
                     onStartStudy(

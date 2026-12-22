@@ -1,5 +1,10 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.foundation.layout.PaddingValues
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.SecondaryButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,11 +76,14 @@ internal fun StoredFlashcardsScreen(
             onConfirm = { studyRepository.deleteFlashcard(id) }, onDismiss = { deleting = null })
     }
 
-    LazyColumn(modifier = Modifier.padding(MaterialTheme.spacing.large)) {
+    LazyColumn(
+        modifier = Modifier.padding(horizontal = MaterialTheme.spacing.large),
+        contentPadding = PaddingValues(top = MaterialTheme.spacing.large, bottom = MaterialTheme.spacing.large + LocalFloatingBarClearance.current)
+    ) {
         item {
             TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
             Text(stringResource(R.string.flashcards_title), style = MaterialTheme.typography.headlineMedium)
-            Button(onClick = {
+            PrimaryButton(onClick = {
                 creating = true
                 editing = UUID.randomUUID().toString()
             }) {
@@ -83,7 +91,7 @@ internal fun StoredFlashcardsScreen(
             }
 
             if (onGenerate != null) {
-                OutlinedButton(onClick = onGenerate) {
+                SecondaryButton(onClick = onGenerate) {
                     Text(stringResource(R.string.flashcards_generate_title))
                 }
             } else {
@@ -91,7 +99,7 @@ internal fun StoredFlashcardsScreen(
             }
 
             if (onGenerateFromStudies != null) {
-                OutlinedButton(
+                SecondaryButton(
                     onClick = { studyMetadataMenuExpanded = true },
                     enabled = exampleSubjects.isNotEmpty()
                 ) {
@@ -115,7 +123,7 @@ internal fun StoredFlashcardsScreen(
                 }
             }
 
-            OutlinedButton(
+            SecondaryButton(
                 onClick = { exampleSubjectMenuExpanded = true },
                 enabled = exampleSubjects.isNotEmpty()
             ) {
@@ -180,7 +188,7 @@ private fun SubjectReviewHeader(subject: String, onReview: () -> Unit) {
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.primary
         )
-        Button(
+        PrimaryButton(
             onClick = onReview,
             modifier = Modifier.semantics { contentDescription = reviewDescription }
         ) {
@@ -211,14 +219,14 @@ internal fun FlashcardForm(
             Column(Modifier.verticalScroll(rememberScrollState())) {
 
                 if (editSubject) {
-                    OutlinedTextField(subject, { subject = it }, enabled = !action.saving,
-                        label = { Text(stringResource(R.string.sync_field_subject)) })
+                    StudyTextField(subject, { subject = it }, enabled = !action.saving,
+                        label = stringResource(R.string.sync_field_subject))
                 }
 
-                OutlinedTextField(question, { question = it }, enabled = !action.saving,
-                    label = { Text(stringResource(R.string.flashcard_question_label)) })
-                OutlinedTextField(answer, { answer = it }, enabled = !action.saving,
-                    label = { Text(stringResource(R.string.flashcard_answer_label)) })
+                StudyTextField(question, { question = it }, enabled = !action.saving,
+                    label = stringResource(R.string.flashcard_question_label))
+                StudyTextField(answer, { answer = it }, enabled = !action.saving,
+                    label = stringResource(R.string.flashcard_answer_label))
                 LocalSaveFeedback(action, R.string.study_change_save_error)
             }
         },

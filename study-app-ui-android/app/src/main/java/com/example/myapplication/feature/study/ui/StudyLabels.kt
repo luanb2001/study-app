@@ -7,11 +7,16 @@ import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import com.example.myapplication.feature.study.domain.StudyShelf
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
-import com.example.myapplication.ui.components.BookMarker
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+
+/** Review stages of a subject: one per interval of [SpacedRepetitionSchedule]. */
+const val BOOK_STAGES = 4
+
+/** Whether a subject's review is due today, overdue or neither. */
+enum class BookMarker { NONE, DUE, OVERDUE }
 
 private const val MINUTES_PER_HOUR = 60
 private const val MONTHS_WITHOUT_YEAR = 10L

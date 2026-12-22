@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.components
 
+import com.example.myapplication.ui.theme.StudyTextStyles
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -34,7 +35,7 @@ fun TextLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
             .semantics { if (description != null) contentDescription = description }
             .heightIn(min = 48.dp)
             .wrapContentHeight(),
-        style = MaterialTheme.typography.labelLarge,
+        style = StudyTextStyles.button,
         color = MaterialTheme.colorScheme.primary
     )
 }
