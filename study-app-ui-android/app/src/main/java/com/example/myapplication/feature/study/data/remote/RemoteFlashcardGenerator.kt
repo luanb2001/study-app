@@ -58,7 +58,8 @@ internal class RemoteFlashcardGenerator(
         this@RemoteFlashcardGenerator.generationMutex.withLock {
             try {
                 Result.success(
-                    this@RemoteFlashcardGenerator.withAuthenticatedSession { accessToken ->
+                    // An optional extra never ends the session: a server without this route may answer 401.
+                    this@RemoteFlashcardGenerator.withAuthenticatedSession(signsOutWhenRejected = false) { accessToken ->
                         this@RemoteFlashcardGenerator.flashcardApiClient.completeWrongOptions(
                             accessToken, subject, cards, studies
                         )
@@ -124,7 +125,7 @@ internal class RemoteFlashcardGenerator(
 
     private suspend fun <T> notionRequest(request: (String) -> T): Result<T> = withContext(Dispatchers.IO) {
         try {
-            Result.success(this@RemoteFlashcardGenerator.withAuthenticatedSession(request))
+            Result.success(this@RemoteFlashcardGenerator.withAuthenticatedSession(request = request))
         } catch (failure: CancellationException) {
             throw failure
         } catch (failure: StudyApiException) {
@@ -140,7 +141,10 @@ internal class RemoteFlashcardGenerator(
         }
     }
 
-    private suspend fun <T> withAuthenticatedSession(request: (String) -> T): T {
+    private suspend fun <T> withAuthenticatedSession(
+        signsOutWhenRejected: Boolean = true,
+        request: (String) -> T
+    ): T {
         val session = this.loadSession()
         val result = try {
             request(session.accessToken)
@@ -155,7 +159,9 @@ internal class RemoteFlashcardGenerator(
                 request(refreshed.accessToken)
             } catch (retryFailure: StudyApiException) {
 
-                if (retryFailure.statusCode == 401) this.accountSessionStore.requireNewLogin(refreshed)
+                if (retryFailure.statusCode == 401 && signsOutWhenRejected) {
+                    this.accountSessionStore.requireNewLogin(refreshed)
+                }
 
                 throw retryFailure
             }

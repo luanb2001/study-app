@@ -1,5 +1,6 @@
 package com.studyapp.backend.security;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -22,6 +23,9 @@ public class SecurityConfiguration {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        // The error page keeps the original status. Without this a missing route answers 401,
+                        // and the app would take it as an expired session and sign the user out.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/notion/oauth/callback").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/account/deletion-status").permitAll()

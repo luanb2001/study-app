@@ -3517,4 +3517,27 @@ uma alternativa "do mesmo tipo".
   chave nesta máquina): `GEMINI_FREE_ENABLED=true GEMINI_API_KEY=… mvn test
   -Dtest=GeminiFreeLiveIT -Dt20.live=true`.
 
-**Estado: implementado e validado localmente; sem commit.**
+### Correção depois do teste no aparelho
+
+- **Sintoma:** ao abrir a revisão, nada de múltipla escolha, e o app saía da conta
+  e pedia para entrar de novo.
+- **Causa:** o app de debug usa o servidor publicado, que não tinha sido
+  atualizado (`autoDeployTrigger: "off"`) e não tem a rota `wrong-options`. Num
+  servidor real, uma rota inexistente vai para a página de erro, e o Spring
+  Security exigia autenticação nela: a resposta virava 401. O app tomava o 401
+  como sessão expirada, renovava, recebia 401 de novo e pedia login.
+- **Backend:** a página de erro (`DispatcherType.ERROR`) passa a ser liberada, e
+  uma rota inexistente responde 404 (ou 405 quando o caminho casa com outra rota
+  sem esse método). Isso vale para qualquer rota, não só para esta. Novo
+  `MissingRouteHttpTest`, com servidor numa porta aleatória: antes da correção
+  falhava com 401.
+- **Android:** o pedido de alternativas nunca desconecta a conta, mesmo recebendo
+  401 depois de renovar a sessão; só falha, e o cartão continua com "Revelar
+  resposta".
+- Sem atualizar o servidor publicado, a múltipla escolha continua sem aparecer
+  nos cartões antigos.
+- Validação: backend `mvn test` 86 testes, 0 falhas; Android unitários, lint e
+  build sem falhas.
+
+**Estado: implementado e validado localmente; correção sem commit. Falta
+publicar o backend.**
