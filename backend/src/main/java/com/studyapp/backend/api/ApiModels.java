@@ -1,11 +1,14 @@
 package com.studyapp.backend.api;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -16,7 +19,11 @@ import jakarta.validation.constraints.Size;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 
 public final class ApiModels {
 
@@ -27,6 +34,8 @@ public final class ApiModels {
     public static final int MAX_DESCRIPTION_LENGTH = 2_000;
     public static final int MAX_STUDY_MINUTES = 1_440;
     public static final int MAX_NOTION_PAGES = 5;
+    public static final int WRONG_OPTION_COUNT = 3;
+    public static final int MAX_OPTION_LENGTH = 300;
     private static final String UUID_PATTERN =
             "(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
@@ -145,13 +154,63 @@ public final class ApiModels {
 
     public record NotionConnectionResponse(String id, String workspaceName, String ownerName, String ownerEmail) {}
 
-    public record Flashcard(String question, String answer) {}
+    /** [wrongOptions] holds the three wrong choices of a multiple-choice question, or none. */
+    public record Flashcard(String question, String answer,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions) {
+        public Flashcard {
+            wrongOptions = wrongOptions == null ? List.of() : List.copyOf(wrongOptions);
+        }
 
+        public Flashcard(String question, String answer) {
+            this(question, answer, List.of());
+        }
+    }
+
+    /** Cards saved before multiple choice have no wrong options; their payload keeps the old shape. */
     public record SaveFlashcardRequest(
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
             @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String question,
-            @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer
-    ) {}
+            @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY)
+            @JsonDeserialize(contentUsing = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            List<@NotBlank @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String> wrongOptions
+    ) {
+        public SaveFlashcardRequest {
+            wrongOptions = wrongOptions == null ? List.of() : wrongOptions;
+        }
+
+        public SaveFlashcardRequest(String subject, String question, String answer) {
+            this(subject, question, answer, List.of());
+        }
+
+        /** None, or three different choices that also differ from the right answer. */
+        @JsonIgnore
+        @AssertTrue(message = "Informe nenhuma ou três alternativas erradas, diferentes entre si e da resposta.")
+        public boolean isWrongOptionsValid() {
+
+            if (this.wrongOptions.isEmpty()) {
+                return true;
+            }
+
+            if (this.wrongOptions.size() != WRONG_OPTION_COUNT || this.answer == null
+                    || this.wrongOptions.stream().anyMatch(Objects::isNull)) {
+                return false;
+            }
+
+            Set<String> choices = new HashSet<>();
+            choices.add(this.answer.strip().toLowerCase(Locale.ROOT));
+
+            for (String option : this.wrongOptions) {
+
+                if (!choices.add(option.strip().toLowerCase(Locale.ROOT))) {
+                    return false;
+                }
+
+            }
+
+            return true;
+        }
+    }
 
     public record FlashcardReviewRequest(@NotNull ReviewDifficulty difficulty) {}
 

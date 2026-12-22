@@ -20,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -35,6 +37,9 @@ internal fun AccountDeletionDialog(
     onDismiss: () -> Unit
 ) {
     var password by remember { mutableStateOf("") }
+    var typedWord by remember { mutableStateOf("") }
+    val confirmationWord = stringResource(R.string.account_delete_word)
+    val wordMatches = isDeletionWordTyped(typedWord, confirmationWord)
     AlertDialog(
         onDismissRequest = { if (!submitting) onDismiss() },
         title = { Text(stringResource(R.string.account_delete)) },
@@ -44,6 +49,22 @@ internal fun AccountDeletionDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(stringResource(R.string.account_delete_warning, email))
+                Text(
+                    text = stringResource(R.string.account_delete_type_word_instructions, confirmationWord),
+                    fontWeight = FontWeight.SemiBold
+                )
+                StudyTextField(
+                    value = typedWord,
+                    onValueChange = { typedWord = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = stringResource(R.string.account_delete_word_label, confirmationWord),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        autoCorrectEnabled = false
+                    ),
+                    singleLine = true,
+                    enabled = !submitting
+                )
                 StudyTextField(
                     value = password,
                     onValueChange = {
@@ -62,7 +83,7 @@ internal fun AccountDeletionDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = !submitting && password.isNotBlank() && password.length in 8..72 &&
+                enabled = !submitting && wordMatches && password.isNotBlank() && password.length in 8..72 &&
                     password.toByteArray(Charsets.UTF_8).size <= 72,
                 onClick = {
                     onConfirm(password)
@@ -71,7 +92,7 @@ internal fun AccountDeletionDialog(
             ) {
                 Text(
                     stringResource(if (submitting) R.string.account_deleting else R.string.account_delete_confirm),
-                    color = if (submitting) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                    color = if (submitting || !wordMatches) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
                 )
             }
         },
@@ -82,3 +103,6 @@ internal fun AccountDeletionDialog(
         }
     )
 }
+
+internal fun isDeletionWordTyped(typed: String, word: String): Boolean =
+    typed.trim().equals(word, ignoreCase = true)

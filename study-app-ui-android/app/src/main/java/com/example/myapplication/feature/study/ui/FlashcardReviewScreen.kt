@@ -47,10 +47,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 
-private val cardsSaver = listSaver<List<StoredFlashcard>, String>(
-    save = { cards -> cards.flatMap { listOf(it.subject, it.question, it.answer, it.id) } },
+private val cardsSaver = listSaver<List<StoredFlashcard>, Any>(
+    save = { cards -> cards.flatMap { listOf(it.subject, it.question, it.answer, it.id, ArrayList(it.wrongOptions)) } },
     restore = { values ->
-        values.chunked(4).map { (subject, question, answer, id) -> StoredFlashcard(subject, question, answer, id) }
+        values.chunked(5).map { (subject, question, answer, id, wrongOptions) ->
+            @Suppress("UNCHECKED_CAST")
+            StoredFlashcard(subject as String, question as String, answer as String, id as String,
+                wrongOptions as List<String>)
+        }
     }
 )
 
@@ -177,7 +181,7 @@ internal fun FlashcardReviewScreen(
 
         if (ratings.size < cards.size) {
             FlashcardSessionContent(
-                cards = cards.map { Flashcard(it.question, it.answer) },
+                cards = cards.map { Flashcard(it.question, it.answer, it.wrongOptions) },
                 currentCardIndex = ratings.size,
                 isAnswerRevealed = isAnswerRevealed,
                 onRevealAnswer = { isAnswerRevealed = true },
@@ -193,7 +197,8 @@ internal fun FlashcardReviewScreen(
                     message != 0 && messagePosition == ratings.size -> stringResource(message)
                     else -> null
                 },
-                onDeleteCard = { deletingId = cards[ratings.size].id }
+                onDeleteCard = { deletingId = cards[ratings.size].id },
+                choiceSeed = sessionId.hashCode()
             )
         } else {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {

@@ -58,6 +58,46 @@ class FlashcardSyncTest {
     }
 
     @Test
+    fun upgradingV6KeepsCardsAndStoresWrongOptionsInThePayload() {
+        val name = UUID.randomUUID().toString()
+        val owner = "owner"
+
+        try {
+            StudyDatabase(this.context, name).use { db ->
+                db.writableDatabase.execSQL("DROP TABLE flashcards")
+                db.writableDatabase.execSQL("""
+                    CREATE TABLE flashcards (
+                        account_id TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL,
+                        question TEXT NOT NULL, answer TEXT NOT NULL, PRIMARY KEY (account_id, id)
+                    )
+                """.trimIndent())
+                db.writableDatabase.execSQL(
+                    "INSERT INTO flashcards VALUES (?, ?, ?, ?, ?)",
+                    arrayOf(owner, this.card.id, this.card.subject, this.card.question, this.card.answer)
+                )
+                db.writableDatabase.version = 6
+            }
+
+            val choice = this.card.copy(wrongOptions = listOf("Pascal", "Joule", "Watt"))
+
+            StudyDatabase(this.context, name).use { db ->
+                assertEquals(listOf(this.card), db.loadFlashcards(owner))
+                assertTrue(db.saveFlashcard(owner, choice, false))
+                assertTrue(db.saveFlashcard(owner, this.card.copy(id = UUID.randomUUID().toString()), true))
+            }
+
+            StudyDatabase(this.context, name).use { db ->
+                assertEquals(choice, db.loadFlashcards(owner).single { it.id == choice.id })
+                val payloads = db.pendingChanges(owner, 10).map { checkNotNull(it.payload) }
+                assertEquals("Joule", payloads.first().getJSONArray("wrongOptions").getString(1))
+                assertFalse(payloads.last().has("wrongOptions"))
+            }
+        } finally {
+            this.context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun offlineChangesAreAtomicAndSurviveReopeningAndClaimingTheTrial() {
         val name = UUID.randomUUID().toString()
         val trial = "installation"

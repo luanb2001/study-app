@@ -134,8 +134,11 @@ private fun ConflictFields(entityType: String, payload: JSONObject) {
         StudyDatabase.FLASHCARD -> listOf(
             stringResource(R.string.sync_field_subject) to payload.optString("subject"),
             stringResource(R.string.flashcard_question_label) to payload.optString("question"),
-            stringResource(R.string.flashcard_answer_label) to payload.optString("answer")
-        )
+            stringResource(R.string.flashcard_answer_label) to payload.optString("answer"),
+            stringResource(R.string.flashcard_choices_label) to payload.optJSONArray("wrongOptions")
+                ?.let { options -> (0 until options.length()).joinToString(" · ") { options.optString(it) } }
+                .orEmpty()
+        ).filter { it.second.isNotEmpty() }
         StudyDatabase.REVIEW -> listOf(
             stringResource(R.string.sync_field_subject) to payload.optString("subject"),
             stringResource(R.string.sync_field_due_date) to payload.optString("dueDate"),

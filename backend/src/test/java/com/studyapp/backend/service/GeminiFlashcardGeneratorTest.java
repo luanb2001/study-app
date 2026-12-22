@@ -46,7 +46,7 @@ class GeminiFlashcardGeneratorTest {
     private static final FlashcardGenerationRequest INPUT = new FlashcardGenerationRequest("Astro de teste",
             List.of("No catálogo fictício, Lumera tem sete luas."), null, null);
     private static final String CARDS = """
-            [{"question":" Quantas luas tem Lumera? ","answer":"Sete."}]
+            [{"question":" Quantas luas tem Lumera? ","answer":"Sete.","wrongOptions":[" Duas. ","Cinco.","Nove."]}]
             """;
     private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
     private final Clock clock = mock(Clock.class);
@@ -100,7 +100,8 @@ class GeminiFlashcardGeneratorTest {
             } finally {
                 release.countDown();
             }
-            assertThat(first.get(5, TimeUnit.SECONDS)).containsExactly(new Flashcard("Quantas luas tem Lumera?", "Sete."));
+            assertThat(first.get(5, TimeUnit.SECONDS)).containsExactly(new Flashcard("Quantas luas tem Lumera?", "Sete.",
+                    List.of("Duas.", "Cinco.", "Nove.")));
         }
 
         JsonNode body = this.received.get();
@@ -108,7 +109,12 @@ class GeminiFlashcardGeneratorTest {
         assertThat(material).isEqualTo(this.objectMapper.valueToTree(INPUT));
         assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("flashcards").doesNotContain("Lumera");
         assertThat(body.at("/generationConfig/responseMimeType").textValue()).isEqualTo("application/json");
-        assertThat(body.at("/generationConfig/responseJsonSchema/items/required").toString()).contains("question", "answer");
+        assertThat(body.at("/generationConfig/responseJsonSchema/items/required").toString())
+                .contains("question", "answer", "wrongOptions");
+        assertThat(body.at("/generationConfig/responseJsonSchema/items/properties/wrongOptions/minItems").asInt())
+                .isEqualTo(3);
+        assertThat(body.at("/generationConfig/responseJsonSchema/items/properties/wrongOptions/maxItems").asInt())
+                .isEqualTo(3);
         assertThat(body.toString()).doesNotContain("conta-A", "chave-sintetica");
         assertThat(this.receivedKey.get()).isEqualTo("chave-sintetica");
         assertThat(this.calls.get()).isOne();
@@ -141,8 +147,8 @@ class GeminiFlashcardGeneratorTest {
 
     @Test
     void generatesTheRequestedCountAndDropsRepeatedQuestions() throws Exception {
-        var cards = IntStream.rangeClosed(1, 20).mapToObj(i -> new Flashcard("Pergunta " + i, "R")).toList();
-        var repeated = List.of(new Flashcard(" já usada ", "R"), new Flashcard("Nova", "R"), new Flashcard("NOVA", "R"));
+        var cards = IntStream.rangeClosed(1, 20).mapToObj(i -> this.card("Pergunta " + i)).toList();
+        var repeated = List.of(this.card(" já usada "), this.card("Nova"), this.card("NOVA"));
         var bodies = List.of(this.envelope(this.objectMapper.writeValueAsString(cards), "STOP"),
                 this.envelope(this.objectMapper.writeValueAsString(repeated), "STOP"),
                 this.envelope(this.objectMapper.writeValueAsString(repeated.subList(0, 1)), "STOP"));
@@ -150,7 +156,7 @@ class GeminiFlashcardGeneratorTest {
         var request = new FlashcardGenerationRequest("Astro", List.of(), 20, List.of("Já usada"));
 
         assertThat(this.geminiFlashcardGenerator.generate("a", request)).isEqualTo(cards);
-        assertThat(this.geminiFlashcardGenerator.generate("b", request)).containsExactly(new Flashcard("Nova", "R"));
+        assertThat(this.geminiFlashcardGenerator.generate("b", request)).containsExactly(this.card("Nova"));
         assertThat(catchThrowableOfType(FlashcardGenerationException.class,
                 () -> this.geminiFlashcardGenerator.generate("c", request)).reason()).isEqualTo(Reason.PROVIDER_FAILURE);
     }
@@ -239,7 +245,15 @@ class GeminiFlashcardGeneratorTest {
             "[{\"question\":\"q\",\"answer\":\" \"}]",
             "[{\"question\":\"q\",\"question\":\"p\",\"answer\":\"a\"}]",
             "[{\"question\":\"q\",\"answer\":\"a\",\"extra\":0}]",
-            "[{\"question\":\"q\",\"answer\":\"a\"}] {}"})
+            "[{\"question\":\"q\",\"answer\":\"a\"}] {}",
+            "[{\"question\":\"q\",\"answer\":\"a\"}]",
+            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\"]}]",
+            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\"d\",\"e\"]}]",
+            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",1]}]",
+            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\" \"]}]",
+            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\" A \"]}]",
+            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"B\",\"c\"]}]",
+            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":\"b, c, d\"}]"})
     void rejectsInvalidGeneratedJsonWithoutPartialResults(String cards) throws Exception {
         byte[] body = this.envelope(cards, "STOP");
         this.listen(exchange -> this.reply(exchange, 200, body), Duration.ofSeconds(5));
@@ -252,6 +266,10 @@ class GeminiFlashcardGeneratorTest {
         var bodies = List.of(
                 this.envelope(CARDS, "MAX_TOKENS"),
                 this.envelope(this.objectMapper.writeValueAsString(List.of(new Flashcard("Q", "x".repeat(2_001)))), "STOP"),
+                this.envelope(this.objectMapper.writeValueAsString(List.of(new Flashcard("Q", "x".repeat(301),
+                        List.of("a", "b", "c")))), "STOP"),
+                this.envelope(this.objectMapper.writeValueAsString(List.of(new Flashcard("Q", "a",
+                        List.of("x".repeat(301), "b", "c")))), "STOP"),
                 this.envelope("[{},{},{},{}]", "STOP"),
                 new byte[0], new byte[65_537],
                 "{\"promptFeedback\":{\"blockReason\":\"SAFETY\"}}".getBytes(StandardCharsets.UTF_8));
@@ -262,6 +280,10 @@ class GeminiFlashcardGeneratorTest {
         }
 
         assertThat(this.calls.get()).isEqualTo(bodies.size());
+    }
+
+    private Flashcard card(String question) {
+        return new Flashcard(question, "R", List.of("S", "T", "U"));
     }
 
     private void listen(HttpHandler handler, Duration timeout) throws IOException {

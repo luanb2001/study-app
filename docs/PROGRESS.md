@@ -3345,3 +3345,116 @@ números dos indicadores e título do aviso do Perfil em 20 sp, sequência do Pe
 `DesignScreenshotsTest`, `BookshelfUiTest` e `FlashcardReviewUiTest` OK.
 
 **Estado: implementado e validado localmente; sem commit.**
+
+## T36 — Revisar flashcards por múltipla escolha
+
+Em 2026-12-22 o usuário pediu, na branch `melhorias-fluxo-flashcards`, que os
+flashcards fossem de múltipla escolha, com 4 alternativas e uma certa. Antes do
+código foram mostradas quatro telas de fluxo numa página de opções (artifact
+"Flashcards de múltipla escolha — opções"). O usuário escolheu a **D**, que junta
+a B e a C: escolher, poder trocar, confirmar; ao acertar, "Acertei com dúvida"
+(Difícil) ou "Foi fácil" (Fácil); ao errar, "Próxima" (Errei). Também decidiu que as
+alternativas erradas são **geradas pelo Gemini** junto com cada cartão.
+
+- **Backend:** `V8__flashcard_wrong_options.sql` acrescenta `wrong_options`
+  (lista JSON, padrão `[]`). `SaveFlashcardRequest`, `Flashcard` e `StoredFlashcard`
+  ganharam `wrongOptions`: nenhuma ou exatamente 3, cada uma com até 300
+  caracteres, diferentes entre si e da resposta (sem diferenciar maiúsculas). O
+  campo só aparece no JSON quando há alternativas, então cartões e payloads
+  antigos continuam com o formato anterior. A sincronização aceita payload com ou
+  sem `wrongOptions`. O prompt passou para `flashcards-v2.txt` e o esquema do
+  Gemini exige 3 alternativas erradas; uma resposta fora das regras é recusada
+  inteira, como antes.
+- **Android:** banco local na versão 7 com a coluna `wrong_options` (verifica se ela
+  já existe antes de criar); payload, API e carregador levam as alternativas.
+  `FlashcardChoiceBuilder` embaralha as 4 opções de forma estável durante a
+  revisão (semente da sessão). Cartões sem alternativas próprias usam respostas de
+  outros cartões do assunto e, sem 3 diferentes, mantêm o "Revelar resposta". O
+  formulário do cartão tem 3 campos opcionais de alternativa errada; as listas
+  mostram as erradas. O diálogo de mudança recusada preserva as alternativas.
+- **Diferença da página de opções:** não há explicação depois de confirmar, só
+  "Certa!" ou "Resposta certa: X) …" (não existe um campo de explicação no cartão).
+- **Acessibilidade:** a letra é só visual. O leitor de tela lê a alternativa e,
+  depois de confirmar, "Alternativa certa" ou "Sua resposta, errada". Ícones de
+  ✓ e ✗ marcam a certa e a errada, então não se depende só da cor.
+
+### Validação
+
+- Backend `mvn test`: 76 testes, 0 falhas (inclui o novo
+  `savesAndSyncsWrongOptionsAndKeepsOlderCardsWithout` no H2 e os casos novos do
+  `GeminiFlashcardGeneratorTest`). **Pendente:** `FlashcardPostgresIT` e a
+  migração V8 no PostgreSQL real, porque não há `pg_ctl` nesta máquina (o
+  script `backend/scripts/test-postgres-summary.sh` precisa dele).
+- Android `:app:testDebugUnitTest :app:lintDebug`: 38 testes, 0 falhas (novo
+  `FlashcardChoicesTest`); lint sem erros.
+- Instrumentados no `emulator-5554`, rede desligada, uma classe por vez com
+  `pm clear` e permissão de notificação concedida: `FlashcardReviewUiTest` (10,
+  inclui o novo `answersMultipleChoiceQuestionsAndRatesByTheChoice`),
+  `FlashcardSyncTest` (4, inclui `upgradingV6KeepsCardsAndStoresWrongOptionsInThePayload`;
+  o teste com dois clientes foi pulado por exigir backend), `GeneratedFlashcardsUiTest`
+  (3), `FlashcardOfflineUiTest` (1) e `GeneratedFlashcardCollectionUiTest` (1): OK.
+  Sem a permissão concedida, o pedido de notificação do Android cobre a tela e
+  esses testes falham. A suíte instrumentada completa não foi rodada.
+- Não validado: geração real pelo Gemini Free com o prompt novo (exige a chave e
+  gasta cota).
+
+**Estado: implementado e validado localmente; sem commit.** Próximo passo
+recomendado: rodar `FlashcardPostgresIT` com PostgreSQL e testar uma geração real.
+
+## T37 — Confirmar saída e exclusão da conta
+
+### Mudanças
+
+- **Sair da conta:** o botão nas configurações do Perfil abre "Sair da conta?" com
+  o e-mail da conta e os botões Cancelar e Sair. Só "Sair" chama a saída.
+- **Excluir conta:** o diálogo explica que a conta será excluída para sempre e o
+  que é apagado (estudos, revisões, flashcards e histórico, no servidor e no
+  aparelho, inclusive o que não sincronizou). Pede a palavra EXCLUIR num campo
+  próprio, além da senha atual que o servidor já exigia. "Excluir definitivamente"
+  só fica ativo com a palavra certa (sem diferenciar maiúsculas e ignorando
+  espaços nas pontas) e uma senha válida. Regra em `isDeletionWordTyped`.
+- Testes instrumentados de saída (`AccountAccessOfflineTest`,
+  `AccountSessionLifecycleTest`) passam a tocar em "Sair" no diálogo; o de
+  exclusão digita a palavra e confere que o botão fica desativado só com a senha.
+
+### Validação
+
+- `:app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest`: unitários
+  sem falhas (novo `AccountDeletionWordTest`, 2 testes); lint sem erros e sem avisos
+  novos nos arquivos alterados.
+- `emulator-5554`, rede desligada: `AccountAccessOfflineTest` OK (2), incluindo a
+  confirmação de saída. Em `AccountDeletionUiTest` com `-e t16RemoteFailure
+  offline`, o cancelamento, o texto, o botão desativado sem a palavra e o envio
+  com a palavra funcionaram; o teste falhou depois, esperando o erro de conexão,
+  porque o `ServerWakeUp` (T35) tenta o servidor por até 150 s e o teste espera
+  5 s. Essa falha não vinha desta tarefa e foi corrigida na T38.
+- Não rodados: `AccountSessionLifecycleTest` e os casos reais de exclusão, que
+  exigem o backend e a senha de teste.
+
+**Estado: implementado e validado localmente; sem commit.**
+
+## T38 — Mostrar logo o erro sem rede
+
+### Mudanças
+
+- `ServerWakeUp` confere a rede do aparelho antes de cada tentativa de acordar o
+  servidor (`ConnectivityManager`, rede ativa com internet). Sem rede, desiste na
+  hora com `NoNetworkException` (uma `IOException`), e as telas mostram o erro de
+  conexão de sempre. Antes, tentava por até 150 s.
+- Com rede, nada muda: o servidor dormindo continua sendo esperado até 150 s.
+- `MainActivity` liga a verificação ao abrir. Os workers de sincronização já só
+  rodam com rede (`NetworkType.CONNECTED`).
+
+### Validação
+
+- `:app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest`: sem
+  falhas; lint sem erros e sem avisos novos nos arquivos alterados.
+- `emulator-5554`, rede desligada:
+  `AccountDeletionUiTest#confirmationAndRemoteFailurePreserveTheSessionAndPendingChanges`
+  com `-e t16RemoteFailure offline` OK (cerca de 15 s o teste inteiro);
+  `AccountAccessOfflineTest` (2), `FlashcardOfflineUiTest` (1) e
+  `GeneratedFlashcardsUiTest` (3) OK.
+- Não rodado: o caminho com rede e servidor dormindo (exige o servidor publicado);
+  o código desse caminho não mudou.
+
+**Estado: implementado e validado localmente; sem commit.**

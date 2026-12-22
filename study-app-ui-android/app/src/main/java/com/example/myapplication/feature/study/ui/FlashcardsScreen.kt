@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.Flashcard
+import com.example.myapplication.feature.study.domain.FlashcardChoiceBuilder
 import com.example.myapplication.feature.study.domain.studyNotesRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
@@ -213,10 +214,18 @@ internal fun FlashcardSessionContent(
     onRateCard: (ReviewDifficulty) -> Unit,
     modifier: Modifier = Modifier,
     notice: String? = null,
-    onDeleteCard: (() -> Unit)? = null
+    onDeleteCard: (() -> Unit)? = null,
+    choiceSeed: Int = 0
 ) {
     val currentCard = cards[currentCardIndex]
     val scrollState = key(currentCardIndex, currentCard) { rememberScrollState() }
+    // Built once per question, so cards added to the deck meanwhile do not change the choices on screen.
+    val choices = remember(currentCardIndex, currentCard, choiceSeed) {
+        FlashcardChoiceBuilder.build(currentCard, cards, choiceSeed)
+    }
+    // The text, not the position, so a pick survives choices rebuilt after the screen is recreated.
+    var savedChoice by rememberSaveable(currentCardIndex, currentCard.question) { mutableStateOf<String?>(null) }
+    val selectedChoice = savedChoice?.takeIf { choices?.options?.contains(it) == true }
     Column(modifier = modifier) {
         Text(
             text = stringResource(
@@ -245,15 +254,25 @@ internal fun FlashcardSessionContent(
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
             }
 
-            FlashcardCard(card = currentCard, isAnswerRevealed = isAnswerRevealed)
+            FlashcardCard(card = currentCard, isAnswerRevealed = isAnswerRevealed && choices == null)
+
+            if (choices != null) {
+                Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
+                FlashcardChoiceList(choices, selectedChoice, confirmed = isAnswerRevealed) { savedChoice = it }
+            }
 
             if (isAnswerRevealed) {
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
-                Text(
-                    text = stringResource(R.string.flashcard_difficulty_help),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+
+                if (choices != null) {
+                    FlashcardChoiceFeedback(choices, selectedChoice)
+                } else {
+                    Text(
+                        text = stringResource(R.string.flashcard_difficulty_help),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 if (onDeleteCard != null) {
                     TextButton(
@@ -268,7 +287,9 @@ internal fun FlashcardSessionContent(
         }
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
-        if (isAnswerRevealed) {
+        if (choices != null) {
+            FlashcardChoiceActions(choices, selectedChoice, isAnswerRevealed, onRevealAnswer, onRateCard)
+        } else if (isAnswerRevealed) {
             FlashcardDifficultyOptions(onRateCard)
         } else {
             PrimaryButton(onClick = onRevealAnswer, modifier = Modifier.fillMaxWidth()) {

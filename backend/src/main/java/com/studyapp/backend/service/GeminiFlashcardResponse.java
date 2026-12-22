@@ -17,6 +17,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import static com.studyapp.backend.api.ApiModels.MAX_OPTION_LENGTH;
+import static com.studyapp.backend.api.ApiModels.WRONG_OPTION_COUNT;
+
 final class GeminiFlashcardResponse {
     private final ObjectReader jsonReader;
     private final Validator validator;
@@ -91,15 +94,18 @@ final class GeminiFlashcardResponse {
         for (JsonNode item : array) {
             String question = item.path("question").textValue();
             String answer = item.path("answer").textValue();
+            List<String> wrongOptions = this.wrongOptions(item.path("wrongOptions"));
 
-            if (!item.isObject() || item.size() != 2
-                    || !this.validator.validate(new SaveFlashcardRequest(subject, question, answer)).isEmpty()) {
+            if (!item.isObject() || item.size() != 3 || answer == null || answer.length() > MAX_OPTION_LENGTH
+                    || !this.validator.validate(new SaveFlashcardRequest(subject, question, answer, wrongOptions))
+                            .isEmpty()) {
                 throw this.invalid();
             }
 
             // One repeated question does not justify discarding the batch and spending more quota.
             if (questions.add(this.questionKey(question))) {
-                cards.add(new Flashcard(question.strip(), answer.strip()));
+                cards.add(new Flashcard(question.strip(), answer.strip(),
+                        wrongOptions.stream().map(String::strip).toList()));
             }
 
         }
@@ -109,6 +115,27 @@ final class GeminiFlashcardResponse {
         }
 
         return List.copyOf(cards);
+    }
+
+    /** Exactly three texts; anything else makes the card invalid. */
+    private List<String> wrongOptions(JsonNode options) {
+
+        if (!options.isArray() || options.size() != WRONG_OPTION_COUNT) {
+            throw this.invalid();
+        }
+
+        List<String> texts = new ArrayList<>();
+
+        for (JsonNode option : options) {
+
+            if (!option.isTextual()) {
+                throw this.invalid();
+            }
+
+            texts.add(option.textValue());
+        }
+
+        return texts;
     }
 
     private String questionKey(String question) {

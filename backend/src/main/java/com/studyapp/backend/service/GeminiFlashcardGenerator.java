@@ -28,13 +28,17 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import static com.studyapp.backend.api.ApiModels.WRONG_OPTION_COUNT;
+
 @Service
 public class GeminiFlashcardGenerator {
     private static final URI ENDPOINT = URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
             + "gemini-3.1-flash-lite:generateContent");
     private static final Map<String, Object> CARD_SCHEMA = Map.of("type", "object", "properties", Map.of(
-            "question", Map.of("type", "string"), "answer", Map.of("type", "string")),
-            "required", List.of("question", "answer"), "additionalProperties", false);
+            "question", Map.of("type", "string"), "answer", Map.of("type", "string"),
+            "wrongOptions", Map.of("type", "array", "items", Map.of("type", "string"),
+                    "minItems", WRONG_OPTION_COUNT, "maxItems", WRONG_OPTION_COUNT)),
+            "required", List.of("question", "answer", "wrongOptions"), "additionalProperties", false);
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -62,7 +66,7 @@ public class GeminiFlashcardGenerator {
         this.endpoint = endpoint;
         this.timeout = timeout;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        this.prompt = new ClassPathResource("prompts/flashcards-v1.txt").getContentAsString(StandardCharsets.UTF_8);
+        this.prompt = new ClassPathResource("prompts/flashcards-v2.txt").getContentAsString(StandardCharsets.UTF_8);
     }
 
     public List<Flashcard> generate(String accountId, FlashcardGenerationRequest request) {

@@ -197,7 +197,8 @@ public class SyncService {
         if (change.entityType() == SyncEntityType.FLASHCARD) {
             return this.flashcardRepository.find(userId, UUID.fromString(change.entityId()))
                     .<JsonNode>map(card -> this.objectMapper.valueToTree(
-                            new SaveFlashcardRequest(card.subject(), card.question(), card.answer())))
+                            new SaveFlashcardRequest(card.subject(), card.question(), card.answer(),
+                                    card.wrongOptions())))
                     .orElse(null);
         }
 
@@ -217,15 +218,19 @@ public class SyncService {
     private void upsertFlashcard(String userId, SyncChange change) {
         JsonNode payload = change.payload();
 
-        if (!payload.isObject() || payload.size() != 3 || !payload.path("subject").isTextual()
-                || !payload.path("question").isTextual() || !payload.path("answer").isTextual()) {
+        // Wrong options are optional, so payloads from cards made before multiple choice stay valid.
+        int fields = payload.has("wrongOptions") ? 4 : 3;
+
+        if (!payload.isObject() || payload.size() != fields || !payload.path("subject").isTextual()
+                || !payload.path("question").isTextual() || !payload.path("answer").isTextual()
+                || (fields == 4 && !payload.path("wrongOptions").isArray())) {
             throw new IllegalArgumentException("Informe assunto, pergunta e resposta em texto.");
         }
 
         SaveFlashcardRequest request = this.readPayload(payload, SaveFlashcardRequest.class);
         this.validatePayload(request);
         var card = new StoredFlashcard(UUID.fromString(change.entityId()), request.subject(),
-                request.question(), request.answer());
+                request.question(), request.answer(), request.wrongOptions());
 
         if (!this.flashcardRepository.update(userId, card)) {
             try {

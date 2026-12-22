@@ -74,7 +74,9 @@ internal class FlashcardReviewLoader(
             if (knownQuestions.any { FlashcardSimilarity.isSameQuestion(it, question) }) return@mapNotNull null
 
             knownQuestions += question
-            StoredFlashcard(subject.trim(), question, card.answer.trim())
+            StoredFlashcard(
+                subject.trim(), question, card.answer.trim(), wrongOptions = card.wrongOptions.map { it.trim() }
+            )
         }
     }
 

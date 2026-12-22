@@ -92,6 +92,7 @@ class AccountAccessOfflineTest : OfflineStudyUiTest() {
                 val rotated = second.copy(accessToken = UUID.randomUUID().toString())
                 requireNotNull(this.sessionStore.ifCurrent(second) {
                     this.click(this.context.getString(R.string.account_sign_out))
+                    this.click(this.context.getString(R.string.account_sign_out_confirm))
                     this.awaitVisible(this.context.getString(R.string.account_signing_out))
                     this.sessionStore.save(rotated)
                 })

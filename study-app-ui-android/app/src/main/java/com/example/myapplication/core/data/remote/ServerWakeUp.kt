@@ -1,5 +1,8 @@
 package com.example.myapplication.core.data.remote
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.SystemClock
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -10,6 +13,7 @@ import java.net.URL
  * first request then waits for the server to start. This object asks `/health`
  * until the server answers, so the real request is sent only once, to a server
  * that is already up. Requests that would not be safe to repeat are never retried.
+ * Without a network there is nothing to wait for, so it gives up at once.
  */
 internal object ServerWakeUp {
     private const val HEALTH_PATH = "/health"
@@ -22,6 +26,22 @@ internal object ServerWakeUp {
 
     private val lock = Any()
     private val lastAnswerByServer = mutableMapOf<String, Long>()
+
+    // Until a context is given, every attempt runs, as before.
+    @Volatile
+    private var hasNetwork: () -> Boolean = { true }
+
+    /** Lets the wake-up stop waiting as soon as the device has no network. */
+    fun watchNetwork(context: Context) {
+        val connectivityManager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+            ?: return
+
+        this.hasNetwork = {
+            val network = connectivityManager.activeNetwork
+            val capabilities = network?.let { connectivityManager.getNetworkCapabilities(it) }
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        }
+    }
 
     /** Any answer from the server, even an error, proves that it is awake. */
     fun markAwake(baseUrl: String) {
@@ -64,6 +84,9 @@ internal object ServerWakeUp {
         var lastFailure: IOException? = null
 
         while (SystemClock.elapsedRealtime() < deadline) {
+
+            if (!this.hasNetwork()) throw NoNetworkException(lastFailure)
+
             try {
 
                 if (this.askHealth(baseUrl)) {
@@ -104,3 +127,7 @@ internal object ServerWakeUp {
 /** The server did not wake up in time. The request was not sent. */
 class ServerUnavailableException(cause: Throwable?) :
     IOException("The study server did not wake up in time.", cause)
+
+/** The device has no network, so the server was not tried again. The request was not sent. */
+class NoNetworkException(cause: Throwable?) :
+    IOException("The device has no network connection.", cause)

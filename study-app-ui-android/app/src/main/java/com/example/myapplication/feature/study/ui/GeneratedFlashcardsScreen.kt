@@ -56,13 +56,17 @@ internal fun GeneratedFlashcardsScreen(
         save = { drafts ->
             // Keep an empty, edited batch distinct from a generation that has yet to run.
             listOf(drafts.size) + drafts.flatMap {
-                listOf(it.card.id, it.card.question, it.card.answer, it.selected)
+                listOf(it.card.id, it.card.question, it.card.answer, it.selected, ArrayList(it.card.wrongOptions))
             }
         },
         restore = { values ->
-            values.drop(1).chunked(4).map { (id, question, answer, selected) ->
-                FlashcardDraft(StoredFlashcard(subject, question as String, answer as String, id as String),
-                    selected as Boolean)
+            values.drop(1).chunked(5).map { (id, question, answer, selected, wrongOptions) ->
+                @Suppress("UNCHECKED_CAST")
+                FlashcardDraft(
+                    StoredFlashcard(subject, question as String, answer as String, id as String,
+                        wrongOptions as List<String>),
+                    selected as Boolean
+                )
             }
         }
     )
@@ -82,7 +86,12 @@ internal fun GeneratedFlashcardsScreen(
         if (!generated) {
             FlashcardGenerationContent(request, flashcardGenerator, restartOnRecreation) { cards ->
                 LaunchedEffect(cards) {
-                    drafts = cards.map { FlashcardDraft(StoredFlashcard(subject, it.question.trim(), it.answer.trim())) }
+                    drafts = cards.map { card ->
+                        FlashcardDraft(
+                            StoredFlashcard(subject, card.question.trim(), card.answer.trim(),
+                                wrongOptions = card.wrongOptions.map { it.trim() })
+                        )
+                    }
                     generated = true
                 }
             }
@@ -160,6 +169,7 @@ private fun FlashcardDraftItem(
         ) {
             Text(draft.card.question, style = MaterialTheme.typography.titleMedium)
             Text(draft.card.answer)
+            WrongOptionsSummary(draft.card.wrongOptions)
             Row(
                 modifier = Modifier.fillMaxWidth()
                     .toggleable(

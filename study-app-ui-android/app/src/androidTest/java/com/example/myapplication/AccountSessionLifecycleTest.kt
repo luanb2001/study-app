@@ -307,6 +307,7 @@ class AccountSessionLifecycleTest {
                     tap(R.string.nav_profile)
                     tap(R.string.profile_settings)
                     tap(R.string.account_sign_out)
+                    tap(R.string.account_sign_out_confirm)
                     this.awaitNode(this.context.getString(R.string.trial_expired_preserved))
                     scenario.recreate()
                     this.awaitNode(this.context.getString(R.string.trial_expired_preserved))
