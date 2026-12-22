@@ -6,6 +6,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.studyapp.backend.api.ApiModels.Flashcard;
+import com.studyapp.backend.api.ApiModels.FlashcardWithoutOptions;
+import com.studyapp.backend.api.ApiModels.FlashcardWrongOptionsRequest;
 import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
 import jakarta.validation.Validator;
 import com.studyapp.backend.service.FlashcardGenerationException.Reason;
@@ -32,24 +34,65 @@ final class GeminiFlashcardResponse {
 
     List<Flashcard> parse(byte[] body, String subject, int cardCount, List<String> previousQuestions) {
         try {
-            JsonNode envelope = this.jsonReader.readTree(body);
-            JsonNode candidates = envelope.path("candidates");
-
-            if (!candidates.isArray() || candidates.size() != 1 || envelope.path("promptFeedback").has("blockReason")) {
-                throw this.invalid();
-            }
-
-            JsonNode candidate = candidates.get(0);
-
-            if (!"STOP".equals(candidate.path("finishReason").textValue())) {
-                throw this.invalid();
-            }
-
-            return this.cards(this.answerText(candidate.path("content").path("parts")), subject, cardCount,
-                    previousQuestions);
+            return this.cards(this.text(body), subject, cardCount, previousQuestions);
         } catch (IOException exception) {
             throw this.invalid();
         }
+    }
+
+    /** The saved cards that got valid options, in the order of the request. */
+    List<Flashcard> parseWrongOptions(byte[] body, FlashcardWrongOptionsRequest request) {
+        try {
+            JsonNode array = this.jsonReader.readTree(this.text(body));
+
+            if (!array.isArray() || array.size() != request.cards().size()) {
+                throw this.invalid();
+            }
+
+            List<Flashcard> cards = new ArrayList<>();
+
+            for (int index = 0; index < array.size(); index++) {
+                FlashcardWithoutOptions card = request.cards().get(index);
+                JsonNode item = array.get(index);
+
+                // A reordered item would give one question the options of another; it is left out.
+                if (!item.isObject() || item.size() != 3 || !item.path("answerKind").isTextual()
+                        || !item.path("question").isTextual()
+                        || !this.sameText(item.get("question").textValue(), card.question())) {
+                    continue;
+                }
+
+                List<String> wrongOptions = this.optionalWrongOptions(item.path("wrongOptions"));
+
+                if (wrongOptions != null && this.isFair(request.subject(), card.question(), card.answer(), wrongOptions)) {
+                    cards.add(new Flashcard(card.question().strip(), card.answer().strip(),
+                            wrongOptions.stream().map(String::strip).toList()));
+                }
+
+            }
+
+            return List.copyOf(cards);
+        } catch (IOException exception) {
+            throw this.invalid();
+        }
+    }
+
+    /** The JSON text Gemini wrote, from a single finished candidate. */
+    private String text(byte[] body) throws IOException {
+        JsonNode envelope = this.jsonReader.readTree(body);
+        JsonNode candidates = envelope.path("candidates");
+
+        if (!candidates.isArray() || candidates.size() != 1 || envelope.path("promptFeedback").has("blockReason")) {
+            throw this.invalid();
+        }
+
+        JsonNode candidate = candidates.get(0);
+
+        if (!"STOP".equals(candidate.path("finishReason").textValue())) {
+            throw this.invalid();
+        }
+
+        return this.answerText(candidate.path("content").path("parts"));
     }
 
     private String answerText(JsonNode parts) {
@@ -96,14 +139,16 @@ final class GeminiFlashcardResponse {
             String answer = item.path("answer").textValue();
             List<String> wrongOptions = this.wrongOptions(item.path("wrongOptions"));
 
-            if (!item.isObject() || item.size() != 3 || answer == null || answer.length() > MAX_OPTION_LENGTH
+            if (!item.isObject() || item.size() != 4 || !item.path("answerKind").isTextual() || answer == null
+                    || answer.length() > MAX_OPTION_LENGTH
                     || !this.validator.validate(new SaveFlashcardRequest(subject, question, answer, wrongOptions))
                             .isEmpty()) {
                 throw this.invalid();
             }
 
-            // One repeated question does not justify discarding the batch and spending more quota.
-            if (questions.add(this.questionKey(question))) {
+            // One repeated question, or one whose length gives the answer away, does not justify
+            // discarding the batch and spending more quota.
+            if (!this.givesAnswerAway(answer, wrongOptions) && questions.add(this.questionKey(question))) {
                 cards.add(new Flashcard(question.strip(), answer.strip(),
                         wrongOptions.stream().map(String::strip).toList()));
             }
@@ -115,6 +160,31 @@ final class GeminiFlashcardResponse {
         }
 
         return List.copyOf(cards);
+    }
+
+    private boolean isFair(String subject, String question, String answer, List<String> wrongOptions) {
+        return this.validator.validate(new SaveFlashcardRequest(subject, question, answer, wrongOptions)).isEmpty()
+                && !this.givesAnswerAway(answer, wrongOptions);
+    }
+
+    /** A right answer far longer than every wrong one is chosen by its length alone. */
+    boolean givesAnswerAway(String answer, List<String> wrongOptions) {
+        int right = answer.strip().length();
+        int longestWrong = wrongOptions.stream().mapToInt(option -> option.strip().length()).max().orElse(0);
+
+        return right > longestWrong * 2 && right - longestWrong > 40;
+    }
+
+    private List<String> optionalWrongOptions(JsonNode options) {
+        try {
+            return this.wrongOptions(options);
+        } catch (FlashcardGenerationException exception) {
+            return null;
+        }
+    }
+
+    private boolean sameText(String first, String second) {
+        return this.questionKey(first).replaceAll("\\s+", " ").equals(this.questionKey(second).replaceAll("\\s+", " "));
     }
 
     /** Exactly three texts; anything else makes the card invalid. */

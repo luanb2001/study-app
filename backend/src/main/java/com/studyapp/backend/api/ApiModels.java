@@ -212,6 +212,26 @@ public final class ApiModels {
         }
     }
 
+    /** Saved cards that still have no wrong options, and the studies that explain them. */
+    public record FlashcardWrongOptionsRequest(
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
+            @NotEmpty @Size(max = MAX_GENERATED_FLASHCARDS) List<@NotNull @Valid FlashcardWithoutOptions> cards,
+            @Size(max = 100) List<@NotNull @Valid FlashcardStudyMetadata> studies
+    ) {
+        public FlashcardWrongOptionsRequest {
+            studies = studies == null ? List.of() : studies;
+        }
+    }
+
+    /** Only short answers become a choice, so [answer] has the limit of an option. */
+    public record FlashcardWithoutOptions(
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String question,
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotBlank @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String answer
+    ) {}
+
     public record FlashcardReviewRequest(@NotNull ReviewDifficulty difficulty) {}
 
     public enum ReviewDifficulty {

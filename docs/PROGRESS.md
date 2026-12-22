@@ -3458,3 +3458,86 @@ recomendado: rodar `FlashcardPostgresIT` com PostgreSQL e testar uma geração r
   o código desse caminho não mudou.
 
 **Estado: implementado e validado localmente; sem commit.**
+
+## T39 — Alternativas coerentes nos flashcards
+
+Branch `t39-coesao-alternativas`, criada a partir do commit da T36 a T38.
+
+### Problema
+
+As alternativas erradas muitas vezes não respondiam à pergunta: numa pergunta
+sobre x, três alternativas eram sobre y e a certa ficava óbvia. A causa principal
+eram os cartões antigos, sem alternativas próprias, que pegavam emprestadas as
+respostas de outras perguntas do assunto. O prompt também não dizia o que era
+uma alternativa "do mesmo tipo".
+
+### Mudanças
+
+- **Sem empréstimo:** `FlashcardChoiceBuilder` usa só as alternativas do próprio
+  cartão. Sem elas, o cartão segue com "Revelar resposta". As opções de uma
+  pergunta ficam fixas enquanto ela está na tela, mesmo que as alternativas
+  cheguem nesse meio-tempo.
+- **Prompt `flashcards-v3.txt`:** as erradas precisam responder à mesma pergunta
+  e ser do mesmo tipo da certa (ano com ano, causa com causa), vir de confusões
+  sobre o mesmo ponto e ter tamanho e estilo parecidos. Inclui exemplos ruins e
+  bons.
+- **Esquema:** cada cartão traz `answerKind` (o tipo da resposta) antes de
+  `answer` e `wrongOptions`, na ordem do esquema, para o modelo definir o tipo
+  antes de escrever as alternativas. O campo não é salvo nem enviado ao app.
+- **Descarte pelo tamanho:** cartão em que a certa tem mais que o dobro do
+  tamanho da maior errada e 40 caracteres a mais é descartado, sem recusar o lote.
+- **Cartões antigos:** nova rota `POST /api/flashcards/wrong-options` (prompt
+  `flashcard-wrong-options-v1.txt`) recebe até 20 cartões (resposta de até 300
+  caracteres) e os estudos do assunto, e devolve só os cartões que receberam 3
+  alternativas válidas. Itens fora de ordem ou com pergunta diferente ficam de
+  fora. A rota não salva nada. Usa o limite diário do servidor, mas tem a sua
+  própria espera de 60 s por conta, para não bater com a geração da mesma
+  revisão.
+- **Android:** ao abrir a revisão, o carregador pede as alternativas dos cartões
+  sem elas, confere-as, salva no cartão e enfileira a sincronização, então cada
+  cartão pede uma única vez. Um cartão editado ou apagado no meio do pedido não
+  é sobrescrito. Uma falha não aparece para o usuário: o cartão só continua com
+  "Revelar resposta". O aviso de preparo virou "Preparando as perguntas. Você já
+  pode começar.".
+
+### Validação
+
+- Backend `mvn test`: 85 testes, 0 falhas (novos: descarte pelo tamanho, rota de
+  alternativas com resposta fora de ordem, repetida ou inválida, lista que não
+  bate com os cartões, espera separada da geração, validação e autenticação da
+  rota). Novo caso real em `GeminiFreeLiveIT`, só com `-Dt20.live=true` e chave.
+- Android `:app:testDebugUnitTest :app:lintDebug :app:assembleDebugAndroidTest`:
+  sem falhas; lint sem erros e sem avisos nos arquivos alterados.
+- `emulator-5554`, rede desligada: `FlashcardReviewUiTest` (11, inclui o novo
+  `olderCardsGetTheirOwnWrongOptionsOnceAndTheOthersKeepRevealing`),
+  `FlashcardSyncTest` (4), `GeneratedFlashcardsUiTest` (3),
+  `GeneratedFlashcardCollectionUiTest` (1), `FlashcardOfflineUiTest` (1) e
+  `NotionConnectionsUiTest` (3): OK.
+- **Pendente:** geração real pelo Gemini Free com o prompt v3 e a rota nova (não há
+  chave nesta máquina): `GEMINI_FREE_ENABLED=true GEMINI_API_KEY=… mvn test
+  -Dtest=GeminiFreeLiveIT -Dt20.live=true`.
+
+### Correção depois do teste no aparelho
+
+- **Sintoma:** ao abrir a revisão, nada de múltipla escolha, e o app saía da conta
+  e pedia para entrar de novo.
+- **Causa:** o app de debug usa o servidor publicado, que não tinha sido
+  atualizado (`autoDeployTrigger: "off"`) e não tem a rota `wrong-options`. Num
+  servidor real, uma rota inexistente vai para a página de erro, e o Spring
+  Security exigia autenticação nela: a resposta virava 401. O app tomava o 401
+  como sessão expirada, renovava, recebia 401 de novo e pedia login.
+- **Backend:** a página de erro (`DispatcherType.ERROR`) passa a ser liberada, e
+  uma rota inexistente responde 404 (ou 405 quando o caminho casa com outra rota
+  sem esse método). Isso vale para qualquer rota, não só para esta. Novo
+  `MissingRouteHttpTest`, com servidor numa porta aleatória: antes da correção
+  falhava com 401.
+- **Android:** o pedido de alternativas nunca desconecta a conta, mesmo recebendo
+  401 depois de renovar a sessão; só falha, e o cartão continua com "Revelar
+  resposta".
+- Sem atualizar o servidor publicado, a múltipla escolha continua sem aparecer
+  nos cartões antigos.
+- Validação: backend `mvn test` 86 testes, 0 falhas; Android unitários, lint e
+  build sem falhas.
+
+**Estado: implementado e validado localmente; correção sem commit. Falta
+publicar o backend.**

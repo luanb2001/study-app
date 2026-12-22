@@ -219,9 +219,9 @@ internal fun FlashcardSessionContent(
 ) {
     val currentCard = cards[currentCardIndex]
     val scrollState = key(currentCardIndex, currentCard) { rememberScrollState() }
-    // Built once per question, so cards added to the deck meanwhile do not change the choices on screen.
-    val choices = remember(currentCardIndex, currentCard, choiceSeed) {
-        FlashcardChoiceBuilder.build(currentCard, cards, choiceSeed)
+    // Built once per question: options that arrive while it is on screen are used from the next question on.
+    val choices = remember(currentCardIndex, currentCard.question, choiceSeed) {
+        FlashcardChoiceBuilder.build(currentCard, choiceSeed)
     }
     // The text, not the position, so a pick survives choices rebuilt after the screen is recreated.
     var savedChoice by rememberSaveable(currentCardIndex, currentCard.question) { mutableStateOf<String?>(null) }

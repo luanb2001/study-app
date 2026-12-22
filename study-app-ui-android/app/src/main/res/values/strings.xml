@@ -243,7 +243,7 @@
     <string name="flashcards_privacy_accept">Permitir e revisar</string>
     <string name="flashcards_privacy_close">Entendi</string>
     <string name="flashcards_use_saved_only">Usar só os salvos</string>
-    <string name="flashcards_preparing_more">Preparando mais perguntas. Você já pode começar.</string>
+    <string name="flashcards_preparing_more">Preparando as perguntas. Você já pode começar.</string>
     <string name="flashcards_continue_without_new">Continuar sem perguntas novas</string>
     <string name="flashcards_exit_title">Sair da revisão?</string>
     <string name="flashcards_exit_message">As respostas desta revisão serão descartadas, e a data da próxima revisão não mudará.</string>

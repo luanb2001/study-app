@@ -7,6 +7,8 @@ import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardStudyMetadata;
+import com.studyapp.backend.api.ApiModels.FlashcardWithoutOptions;
+import com.studyapp.backend.api.ApiModels.FlashcardWrongOptionsRequest;
 import com.studyapp.backend.api.ApiModels.NotionSource;
 import com.sun.net.httpserver.HttpExchange;
 import com.studyapp.backend.service.FlashcardGenerationException.Reason;
@@ -28,6 +30,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -46,7 +49,7 @@ class GeminiFlashcardGeneratorTest {
     private static final FlashcardGenerationRequest INPUT = new FlashcardGenerationRequest("Astro de teste",
             List.of("No catálogo fictício, Lumera tem sete luas."), null, null);
     private static final String CARDS = """
-            [{"question":" Quantas luas tem Lumera? ","answer":"Sete.","wrongOptions":[" Duas. ","Cinco.","Nove."]}]
+            [{"question":" Quantas luas tem Lumera? ","answerKind":"um número","answer":"Sete.","wrongOptions":[" Duas. ","Cinco.","Nove."]}]
             """;
     private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
     private final Clock clock = mock(Clock.class);
@@ -110,7 +113,10 @@ class GeminiFlashcardGeneratorTest {
         assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("flashcards").doesNotContain("Lumera");
         assertThat(body.at("/generationConfig/responseMimeType").textValue()).isEqualTo("application/json");
         assertThat(body.at("/generationConfig/responseJsonSchema/items/required").toString())
-                .contains("question", "answer", "wrongOptions");
+                .isEqualTo("[\"question\",\"answerKind\",\"answer\",\"wrongOptions\"]");
+        assertThat(body.at("/generationConfig/responseJsonSchema/items/properties").fieldNames())
+                .toIterable().containsExactly("question", "answerKind", "answer", "wrongOptions");
+        assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("answerKind");
         assertThat(body.at("/generationConfig/responseJsonSchema/items/properties/wrongOptions/minItems").asInt())
                 .isEqualTo(3);
         assertThat(body.at("/generationConfig/responseJsonSchema/items/properties/wrongOptions/maxItems").asInt())
@@ -149,9 +155,9 @@ class GeminiFlashcardGeneratorTest {
     void generatesTheRequestedCountAndDropsRepeatedQuestions() throws Exception {
         var cards = IntStream.rangeClosed(1, 20).mapToObj(i -> this.card("Pergunta " + i)).toList();
         var repeated = List.of(this.card(" já usada "), this.card("Nova"), this.card("NOVA"));
-        var bodies = List.of(this.envelope(this.objectMapper.writeValueAsString(cards), "STOP"),
-                this.envelope(this.objectMapper.writeValueAsString(repeated), "STOP"),
-                this.envelope(this.objectMapper.writeValueAsString(repeated.subList(0, 1)), "STOP"));
+        var bodies = List.of(this.envelope(this.generated(cards), "STOP"),
+                this.envelope(this.generated(repeated), "STOP"),
+                this.envelope(this.generated(repeated.subList(0, 1)), "STOP"));
         this.listen(exchange -> this.reply(exchange, 200, bodies.get(this.calls.get() - 1)), Duration.ofSeconds(5));
         var request = new FlashcardGenerationRequest("Astro", List.of(), 20, List.of("Já usada"));
 
@@ -247,13 +253,15 @@ class GeminiFlashcardGeneratorTest {
             "[{\"question\":\"q\",\"answer\":\"a\",\"extra\":0}]",
             "[{\"question\":\"q\",\"answer\":\"a\"}] {}",
             "[{\"question\":\"q\",\"answer\":\"a\"}]",
-            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\"]}]",
-            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\"d\",\"e\"]}]",
-            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",1]}]",
-            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\" \"]}]",
-            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\" A \"]}]",
-            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"B\",\"c\"]}]",
-            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":\"b, c, d\"}]"})
+            "[{\"question\":\"q\",\"answerKind\":\"k\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\"]}]",
+            "[{\"question\":\"q\",\"answerKind\":\"k\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\"d\",\"e\"]}]",
+            "[{\"question\":\"q\",\"answerKind\":\"k\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",1]}]",
+            "[{\"question\":\"q\",\"answerKind\":\"k\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\" \"]}]",
+            "[{\"question\":\"q\",\"answerKind\":\"k\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\" A \"]}]",
+            "[{\"question\":\"q\",\"answerKind\":\"k\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"B\",\"c\"]}]",
+            "[{\"question\":\"q\",\"answerKind\":\"k\",\"answer\":\"a\",\"wrongOptions\":\"b, c, d\"}]",
+            "[{\"question\":\"q\",\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\"d\"]}]",
+            "[{\"question\":\"q\",\"answerKind\":1,\"answer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\"d\"]}]"})
     void rejectsInvalidGeneratedJsonWithoutPartialResults(String cards) throws Exception {
         byte[] body = this.envelope(cards, "STOP");
         this.listen(exchange -> this.reply(exchange, 200, body), Duration.ofSeconds(5));
@@ -265,10 +273,10 @@ class GeminiFlashcardGeneratorTest {
     void rejectsIncompleteOversizedAndBlockedResponses() throws Exception {
         var bodies = List.of(
                 this.envelope(CARDS, "MAX_TOKENS"),
-                this.envelope(this.objectMapper.writeValueAsString(List.of(new Flashcard("Q", "x".repeat(2_001)))), "STOP"),
-                this.envelope(this.objectMapper.writeValueAsString(List.of(new Flashcard("Q", "x".repeat(301),
+                this.envelope(this.generated(List.of(new Flashcard("Q", "x".repeat(2_001)))), "STOP"),
+                this.envelope(this.generated(List.of(new Flashcard("Q", "x".repeat(301),
                         List.of("a", "b", "c")))), "STOP"),
-                this.envelope(this.objectMapper.writeValueAsString(List.of(new Flashcard("Q", "a",
+                this.envelope(this.generated(List.of(new Flashcard("Q", "a",
                         List.of("x".repeat(301), "b", "c")))), "STOP"),
                 this.envelope("[{},{},{},{}]", "STOP"),
                 new byte[0], new byte[65_537],
@@ -282,8 +290,85 @@ class GeminiFlashcardGeneratorTest {
         assertThat(this.calls.get()).isEqualTo(bodies.size());
     }
 
+    @Test
+    void dropsCardsWhoseRightAnswerIsGivenAwayByItsLength() throws Exception {
+        var fair = new Flashcard("Justa", "Produz ATP, a energia da célula",
+                List.of("Produz proteínas a partir do RNA", "Produz glicose com a luz", "Guarda o DNA da célula"));
+        var obvious = new Flashcard("Óbvia", "A mitocôndria produz ATP, a molécula que guarda a energia usada pela célula",
+                List.of("Núcleo", "Mitose", "DNA"));
+        this.listen(exchange -> this.reply(exchange, 200, this.envelope(this.generated(List.of(obvious, fair)), "STOP")),
+                Duration.ofSeconds(5));
+
+        assertThat(this.geminiFlashcardGenerator.generate("conta", new FlashcardGenerationRequest("Célula",
+                List.of("Organelas."), 2, List.of()))).containsExactly(fair);
+    }
+
+    @Test
+    void completesWrongOptionsOfSavedCardsAndLeavesOutTheOnesItGotWrong() throws Exception {
+        var request = new FlashcardWrongOptionsRequest("Astro", List.of(
+                new FlashcardWithoutOptions("Quantas luas tem Lumera?", "Sete"),
+                new FlashcardWithoutOptions("Qual é a cor de Lumera?", "Azul"),
+                new FlashcardWithoutOptions("Quem descobriu Lumera?", "Ana Sol"),
+                new FlashcardWithoutOptions("Em que ano?", "1901")),
+                List.of(new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), "Lumera tem sete luas.", 30, 1)));
+        String items = """
+                [{"question":"  quantas luas tem  Lumera? ","answerKind":"um número","wrongOptions":["Duas"," Cinco ","Nove"]},
+                 {"question":"Quem descobriu Lumera?","answerKind":"uma pessoa","wrongOptions":["Rui Lua","Eva Mar","Iara"]},
+                 {"question":"Quem descobriu Lumera?","answerKind":"uma pessoa","wrongOptions":["Rui Lua","Eva Mar","Iara"]},
+                 {"question":"Em que ano?","answerKind":"um ano","wrongOptions":["1902","1902","1890"]}]
+                """;
+        byte[] cards = this.envelope(CARDS, "STOP");
+        byte[] options = this.envelope(items, "STOP");
+        this.listen(exchange -> this.reply(exchange, 200, this.calls.get() == 1 ? cards : options),
+                Duration.ofSeconds(5));
+
+        // The review asks for options right after generating; the per-account wait does not block it.
+        this.geminiFlashcardGenerator.generate("conta", INPUT);
+        assertThat(this.geminiFlashcardGenerator.completeWrongOptions("conta", request)).containsExactly(
+                new Flashcard("Quantas luas tem Lumera?", "Sete", List.of("Duas", "Cinco", "Nove")),
+                new Flashcard("Quem descobriu Lumera?", "Ana Sol", List.of("Rui Lua", "Eva Mar", "Iara")));
+
+        JsonNode body = this.received.get();
+        JsonNode material = this.objectMapper.readTree(body.at("/contents/0/parts/0/text").textValue());
+        assertThat(material).isEqualTo(this.objectMapper.valueToTree(Map.of("subject", "Astro",
+                "cards", request.cards(), "studies", request.studies())));
+        assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("alternativas erradas");
+        assertThat(body.at("/generationConfig/responseJsonSchema/minItems").asInt()).isEqualTo(4);
+        assertThat(body.at("/generationConfig/responseJsonSchema/maxItems").asInt()).isEqualTo(4);
+        assertThat(body.at("/generationConfig/responseJsonSchema/items/properties").fieldNames())
+                .toIterable().containsExactly("question", "answerKind", "wrongOptions");
+        assertThat(catchThrowableOfType(FlashcardGenerationException.class,
+                () -> this.geminiFlashcardGenerator.completeWrongOptions("conta", request)).reason())
+                .isEqualTo(Reason.QUOTA);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[]", "{}", "texto",
+            "[{\"question\":\"Q\",\"answerKind\":\"k\",\"wrongOptions\":[\"b\",\"c\",\"d\"]}]"})
+    void rejectsWrongOptionsWhenTheListDoesNotMatchTheCards(String items) throws Exception {
+        this.listen(exchange -> this.reply(exchange, 200, this.envelope(items, "STOP")), Duration.ofSeconds(5));
+        var request = new FlashcardWrongOptionsRequest("Astro", List.of(new FlashcardWithoutOptions("Q", "a"),
+                new FlashcardWithoutOptions("P", "z")), null);
+
+        assertThat(catchThrowableOfType(FlashcardGenerationException.class,
+                () -> this.geminiFlashcardGenerator.completeWrongOptions("conta", request)).reason())
+                .isEqualTo(Reason.PROVIDER_FAILURE);
+    }
+
     private Flashcard card(String question) {
         return new Flashcard(question, "R", List.of("S", "T", "U"));
+    }
+
+    /** The cards as Gemini writes them, with the kind of answer before it. */
+    private String generated(List<Flashcard> cards) throws IOException {
+        return this.objectMapper.writeValueAsString(cards.stream().map(card -> {
+            var item = new LinkedHashMap<String, Object>();
+            item.put("question", card.question());
+            item.put("answerKind", "um tipo");
+            item.put("answer", card.answer());
+            item.put("wrongOptions", card.wrongOptions());
+            return item;
+        }).toList());
     }
 
     private void listen(HttpHandler handler, Duration timeout) throws IOException {

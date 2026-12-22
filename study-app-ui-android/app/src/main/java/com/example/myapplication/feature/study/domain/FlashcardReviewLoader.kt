@@ -1,6 +1,9 @@
 package com.example.myapplication.feature.study.domain
 
 import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENGTH
+import com.example.myapplication.feature.study.domain.model.MAX_OPTION_LENGTH
+import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
+import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import kotlinx.coroutines.NonCancellable
@@ -27,19 +30,72 @@ internal class FlashcardReviewLoader(
         val selected = FlashcardReviewPlanner.select(state)
         val missing = state.settings.cardCount - selected.size
 
-        if (missing <= 0 || this.flashcardGenerator == null) {
+        if (this.flashcardGenerator == null) {
+            return FlashcardReviewDeck(FlashcardReviewPlanner.fill(state, selected), failure = null)
+        }
+
+        if (missing <= 0 && selected.none { this.needsWrongOptions(it) }) {
             return FlashcardReviewDeck(FlashcardReviewPlanner.fill(state, selected), failure = null)
         }
 
         onSelected(state, selected)
 
-        // Keep cards that already used the quota, even if the screen closes while they are being prepared.
-        val generated = withContext(NonCancellable) {
-            this@FlashcardReviewLoader.generateAndSave(subject, state, missing)
-        }
-        val cards = FlashcardReviewPlanner.separateRelated(selected, generated.getOrDefault(emptyList()))
+        // Keep what already used the quota, even if the screen closes while it is being prepared.
+        return withContext(NonCancellable) {
+            val generated = if (missing > 0) {
+                this@FlashcardReviewLoader.generateAndSave(subject, state, missing)
+            } else {
+                Result.success(emptyList())
+            }
+            val cards = FlashcardReviewPlanner.fill(
+                state, FlashcardReviewPlanner.separateRelated(selected, generated.getOrDefault(emptyList()))
+            )
 
-        return FlashcardReviewDeck(FlashcardReviewPlanner.fill(state, cards), generated.exceptionOrNull())
+            FlashcardReviewDeck(
+                this@FlashcardReviewLoader.withWrongOptions(subject, cards), generated.exceptionOrNull()
+            )
+        }
+    }
+
+    /** Cards saved before multiple choice, whose answer is short enough to be one of the choices. */
+    private fun needsWrongOptions(card: StoredFlashcard) =
+        card.wrongOptions.isEmpty() && card.answer.trim().length <= MAX_OPTION_LENGTH
+
+    /**
+     * Asks the wrong options of the [cards] that have none and saves them, so each card asks only once. A card
+     * that does not get them, or a failed request, keeps the card as it was.
+     */
+    private suspend fun withWrongOptions(subject: String, cards: List<StoredFlashcard>): List<StoredFlashcard> {
+        val pending = cards.filter { this.needsWrongOptions(it) }.take(MAX_FLASHCARD_COUNT)
+
+        if (pending.isEmpty()) return cards
+
+        val studies = prepareStudyFlashcardRequest(subject, this.studyRepository.forSubject(subject)).request.studies
+        val completed = checkNotNull(this.flashcardGenerator)
+            .completeWrongOptions(subject.trim(), pending.map { Flashcard(it.question.trim(), it.answer.trim()) }, studies)
+            .getOrElse { return cards }
+        val updated = mutableMapOf<String, StoredFlashcard>()
+        // A card edited or deleted while the options were written keeps the user's change.
+        val current = this.studyRepository.flashcardReviewState(subject).cards.associateBy { it.id }
+
+        for (card in pending) {
+
+            if (current[card.id] != card) continue
+
+            val options = completed
+                .firstOrNull { it.question.trim() == card.question.trim() && it.answer.trim() == card.answer.trim() }
+                ?.wrongOptions
+                ?.map { it.trim() }
+                ?: continue
+
+            if (options.size != WRONG_OPTION_COUNT || !areValidWrongOptions(card.answer.trim(), options)) continue
+
+            val withOptions = card.copy(wrongOptions = options)
+
+            if (this.studyRepository.saveFlashcard(withOptions, creating = false)) updated[card.id] = withOptions
+        }
+
+        return cards.map { updated[it.id] ?: it }
     }
 
     private suspend fun generateAndSave(

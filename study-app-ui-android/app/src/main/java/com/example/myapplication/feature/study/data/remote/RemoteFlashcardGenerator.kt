@@ -10,6 +10,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionConnection
@@ -47,6 +48,28 @@ internal class RemoteFlashcardGenerator(
                 Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.CONNECTION))
             } catch (_: JSONException) {
                 Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.REMOTE))
+            }
+        }
+    }
+
+    override suspend fun completeWrongOptions(
+        subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+    ) = withContext(Dispatchers.IO) {
+        this@RemoteFlashcardGenerator.generationMutex.withLock {
+            try {
+                Result.success(
+                    // An optional extra never ends the session: a server without this route may answer 401.
+                    this@RemoteFlashcardGenerator.withAuthenticatedSession(signsOutWhenRejected = false) { accessToken ->
+                        this@RemoteFlashcardGenerator.flashcardApiClient.completeWrongOptions(
+                            accessToken, subject, cards, studies
+                        )
+                    }
+                )
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                // Without options the card is still reviewed, so a failure here never blocks generation.
+                Result.failure(failure)
             }
         }
     }
@@ -102,7 +125,7 @@ internal class RemoteFlashcardGenerator(
 
     private suspend fun <T> notionRequest(request: (String) -> T): Result<T> = withContext(Dispatchers.IO) {
         try {
-            Result.success(this@RemoteFlashcardGenerator.withAuthenticatedSession(request))
+            Result.success(this@RemoteFlashcardGenerator.withAuthenticatedSession(request = request))
         } catch (failure: CancellationException) {
             throw failure
         } catch (failure: StudyApiException) {
@@ -118,7 +141,10 @@ internal class RemoteFlashcardGenerator(
         }
     }
 
-    private suspend fun <T> withAuthenticatedSession(request: (String) -> T): T {
+    private suspend fun <T> withAuthenticatedSession(
+        signsOutWhenRejected: Boolean = true,
+        request: (String) -> T
+    ): T {
         val session = this.loadSession()
         val result = try {
             request(session.accessToken)
@@ -133,7 +159,9 @@ internal class RemoteFlashcardGenerator(
                 request(refreshed.accessToken)
             } catch (retryFailure: StudyApiException) {
 
-                if (retryFailure.statusCode == 401) this.accountSessionStore.requireNewLogin(refreshed)
+                if (retryFailure.statusCode == 401 && signsOutWhenRejected) {
+                    this.accountSessionStore.requireNewLogin(refreshed)
+                }
 
                 throw retryFailure
             }

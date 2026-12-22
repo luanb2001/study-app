@@ -79,6 +79,14 @@ interface NotionPageSourceProvider {
 
 interface FlashcardGenerator {
     suspend fun generate(request: FlashcardGenerationRequest): Result<List<Flashcard>>
+
+    /**
+     * Writes three wrong options for saved [cards] that have none. The result holds only the cards that got
+     * them; the others keep being reviewed by revealing the answer.
+     */
+    suspend fun completeWrongOptions(
+        subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+    ): Result<List<Flashcard>> = Result.failure(UnsupportedOperationException("Sem geração de alternativas."))
 }
 
 internal enum class FlashcardGenerationError {
