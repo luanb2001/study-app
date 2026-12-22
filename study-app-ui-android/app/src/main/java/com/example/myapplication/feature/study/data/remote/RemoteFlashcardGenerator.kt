@@ -10,6 +10,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionConnection
@@ -47,6 +48,27 @@ internal class RemoteFlashcardGenerator(
                 Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.CONNECTION))
             } catch (_: JSONException) {
                 Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.REMOTE))
+            }
+        }
+    }
+
+    override suspend fun completeWrongOptions(
+        subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+    ) = withContext(Dispatchers.IO) {
+        this@RemoteFlashcardGenerator.generationMutex.withLock {
+            try {
+                Result.success(
+                    this@RemoteFlashcardGenerator.withAuthenticatedSession { accessToken ->
+                        this@RemoteFlashcardGenerator.flashcardApiClient.completeWrongOptions(
+                            accessToken, subject, cards, studies
+                        )
+                    }
+                )
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                // Without options the card is still reviewed, so a failure here never blocks generation.
+                Result.failure(failure)
             }
         }
     }

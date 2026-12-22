@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardWrongOptionsRequest;
 import com.studyapp.backend.api.ApiModels.NotionSource;
 import jakarta.annotation.PreDestroy;
 import jakarta.validation.Validator;
@@ -22,6 +23,7 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -34,17 +36,19 @@ import static com.studyapp.backend.api.ApiModels.WRONG_OPTION_COUNT;
 public class GeminiFlashcardGenerator {
     private static final URI ENDPOINT = URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
             + "gemini-3.1-flash-lite:generateContent");
-    private static final Map<String, Object> CARD_SCHEMA = Map.of("type", "object", "properties", Map.of(
-            "question", Map.of("type", "string"), "answer", Map.of("type", "string"),
-            "wrongOptions", Map.of("type", "array", "items", Map.of("type", "string"),
-                    "minItems", WRONG_OPTION_COUNT, "maxItems", WRONG_OPTION_COUNT)),
-            "required", List.of("question", "answer", "wrongOptions"), "additionalProperties", false);
+    private static final Map<String, Object> WRONG_OPTIONS_SCHEMA = Map.of("type", "array",
+            "items", Map.of("type", "string"), "minItems", WRONG_OPTION_COUNT, "maxItems", WRONG_OPTION_COUNT);
+    // Gemini writes the properties in this order. Naming the kind of answer first keeps the four choices alike.
+    private static final Map<String, Object> CARD_SCHEMA = schema(
+            "question", "answerKind", "answer", "wrongOptions");
+    private static final Map<String, Object> OPTIONS_SCHEMA = schema("question", "answerKind", "wrongOptions");
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
     private final GeminiFlashcardResponse geminiFlashcardResponse;
     private final FlashcardGenerationQuota flashcardGenerationQuota;
     private final String prompt;
+    private final String wrongOptionsPrompt;
     private final String apiKey;
     private final URI endpoint;
     private final Duration timeout;
@@ -66,7 +70,20 @@ public class GeminiFlashcardGenerator {
         this.endpoint = endpoint;
         this.timeout = timeout;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        this.prompt = new ClassPathResource("prompts/flashcards-v2.txt").getContentAsString(StandardCharsets.UTF_8);
+        this.prompt = new ClassPathResource("prompts/flashcards-v3.txt").getContentAsString(StandardCharsets.UTF_8);
+        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v1.txt")
+                .getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private static Map<String, Object> schema(String... names) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+
+        for (String name : names) {
+            properties.put(name, "wrongOptions".equals(name) ? WRONG_OPTIONS_SCHEMA : Map.of("type", "string"));
+        }
+
+        return Map.of("type", "object", "properties", properties,
+                "required", List.of(names), "additionalProperties", false);
     }
 
     public List<Flashcard> generate(String accountId, FlashcardGenerationRequest request) {
@@ -104,6 +121,36 @@ public class GeminiFlashcardGenerator {
     private List<Flashcard> generate(String accountId, String subject, Object studyMaterial, int length,
             int maximumLength, int cardCount, List<String> previousQuestions) {
 
+        byte[] body = this.call(accountId, accountId, this.prompt, studyMaterial, length, maximumLength,
+                Map.of("type", "array", "minItems", 1, "maxItems", cardCount, "items", CARD_SCHEMA));
+
+        return this.geminiFlashcardResponse.parse(body, subject, cardCount, previousQuestions);
+    }
+
+    /**
+     * Writes three wrong options for saved cards that have none. A card whose options Gemini did not write
+     * properly comes back without them, so the review keeps revealing its answer.
+     */
+    public List<Flashcard> completeWrongOptions(String accountId, FlashcardWrongOptionsRequest request) {
+
+        int length = request.studies().stream().mapToInt(study -> study.description().length()).sum()
+                + request.cards().stream().mapToInt(card -> card.question().length() + card.answer().length()).sum();
+
+        Map<String, Object> studyMaterial = Map.of(
+                "subject", request.subject(),
+                "cards", request.cards(),
+                "studies", request.studies());
+        int count = request.cards().size();
+        // Its own wait between requests: the review asks for these right after generating new cards.
+        byte[] body = this.call(accountId, accountId + "#wrong-options", this.wrongOptionsPrompt, studyMaterial,
+                length, 20_000, Map.of("type", "array", "minItems", count, "maxItems", count, "items", OPTIONS_SCHEMA));
+
+        return this.geminiFlashcardResponse.parseWrongOptions(body, request);
+    }
+
+    private byte[] call(String accountId, String quotaKey, String prompt, Object studyMaterial, int length,
+            int maximumLength, Map<String, Object> responseSchema) {
+
         if (length > maximumLength) {
             throw new IllegalArgumentException("O conteúdo selecionado para geração excede o limite permitido.");
         }
@@ -112,8 +159,8 @@ public class GeminiFlashcardGenerator {
             throw new FlashcardGenerationException(Reason.UNAVAILABLE, "Geração pelo Gemini Free desativada.");
         }
 
-        HttpRequest httpRequest = this.request(studyMaterial, cardCount);
-        this.flashcardGenerationQuota.reserve(accountId);
+        HttpRequest httpRequest = this.request(prompt, studyMaterial, responseSchema);
+        this.flashcardGenerationQuota.reserve(quotaKey);
         HttpResponse<byte[]> response = this.send(httpRequest);
 
         if (response.statusCode() == 429) {
@@ -124,18 +171,17 @@ public class GeminiFlashcardGenerator {
             throw new FlashcardGenerationException(Reason.PROVIDER_FAILURE, "Gemini Free indisponível para geração.");
         }
 
-        return this.geminiFlashcardResponse.parse(response.body(), subject, cardCount, previousQuestions);
+        return response.body();
     }
 
-    private HttpRequest request(Object studyMaterial, int cardCount) {
+    private HttpRequest request(String prompt, Object studyMaterial, Map<String, Object> responseSchema) {
         try {
             var body = Map.of(
-                    "systemInstruction", Map.of("parts", List.of(Map.of("text", this.prompt))),
+                    "systemInstruction", Map.of("parts", List.of(Map.of("text", prompt))),
                     "contents", List.of(Map.of("role", "user", "parts", List.of(
                             Map.of("text", this.objectMapper.writeValueAsString(studyMaterial))))),
-                    "generationConfig", Map.of("responseMimeType", "application/json", "responseJsonSchema",
-                            Map.of("type", "array", "minItems", 1, "maxItems", cardCount, "items", CARD_SCHEMA),
-                            "maxOutputTokens", 8192));
+                    "generationConfig", Map.of("responseMimeType", "application/json",
+                            "responseJsonSchema", responseSchema, "maxOutputTokens", 8192));
             return HttpRequest.newBuilder(this.endpoint)
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", this.apiKey)

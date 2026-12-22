@@ -19,6 +19,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.FlashcardReviewLoader
 import com.example.myapplication.feature.study.domain.FlashcardReviewSettings
+import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
@@ -192,6 +193,47 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
 
         val ratings = this.studyDatabase.loadFlashcardReviewState(this.owner, this.subject).ratings
         assertEquals(listOf(ReviewDifficulty.AGAIN, ReviewDifficulty.HARD), ratings.values.map { it.difficulty }.sorted())
+    }
+
+    @Test
+    fun olderCardsGetTheirOwnWrongOptionsOnceAndTheOthersKeepRevealing() {
+        val long = "x".repeat(301)
+        val old = listOf(
+            StoredFlashcard(this.subject, "Unidade de força?", "Newton"),
+            StoredFlashcard(this.subject, "Unidade de energia?", "Joule"),
+            StoredFlashcard(this.subject, "Explique a inércia.", long)
+        )
+        runBlocking { assertTrue(this@FlashcardReviewUiTest.studyRepository.saveGeneratedFlashcards(old)) }
+        this.generator.failure = FlashcardGenerationError.REMOTE
+        this.generator.wrongOptions["Unidade de força?"] = listOf("Pascal", "Watt", "Volt")
+        // Options that repeat the answer are refused, and the card keeps revealing its answer.
+        this.generator.wrongOptions["Unidade de energia?"] = listOf("joule ", "Watt", "Volt")
+
+        val deck = runBlocking { this@FlashcardReviewUiTest.loader().load(this@FlashcardReviewUiTest.subject) }
+
+        val asked = this.generator.optionRequests.single()
+        assertEquals(listOf("Unidade de força?", "Unidade de energia?"), asked.map { it.question })
+        assertEquals("Forças e movimento.", this.generator.optionStudies.single().single().description)
+        val saved = this.studyDatabase.loadFlashcards(this.owner).associateBy { it.question }
+        assertEquals(listOf("Pascal", "Watt", "Volt"), saved.getValue("Unidade de força?").wrongOptions)
+        assertTrue(saved.getValue("Unidade de energia?").wrongOptions.isEmpty())
+        assertTrue(saved.getValue("Explique a inércia.").wrongOptions.isEmpty())
+        assertEquals(
+            listOf("Pascal", "Watt", "Volt"), deck.cards.single { it.question == "Unidade de força?" }.wrongOptions
+        )
+        assertTrue(
+            this.studyDatabase.pendingChanges(this.owner, 50).any { change ->
+                change.payload?.optJSONArray("wrongOptions")?.getString(0) == "Pascal"
+            }
+        )
+
+        runBlocking { this@FlashcardReviewUiTest.loader().load(this@FlashcardReviewUiTest.subject) }
+        assertEquals(listOf("Unidade de energia?"), this.generator.optionRequests.last().map { it.question })
+
+        this.launch {
+            this.awaitVisible(this.context.getString(R.string.flashcard_progress, 1, 3))
+            this.awaitVisible(this.context.getString(R.string.flashcard_confirm_choice), scroll = true)
+        }
     }
 
     @Test
@@ -382,6 +424,20 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         @Volatile var failure: FlashcardGenerationError? = null
         @Volatile var notionFailure: FlashcardGenerationError? = null
         private var created = 0
+        val wrongOptions = mutableMapOf<String, List<String>>()
+        val optionRequests = mutableListOf<List<Flashcard>>()
+        val optionStudies = mutableListOf<List<FlashcardStudyMetadata>>()
+
+        override suspend fun completeWrongOptions(
+            subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+        ): Result<List<Flashcard>> {
+            this.optionRequests += cards
+            this.optionStudies += studies
+
+            return Result.success(cards.mapNotNull { card ->
+                this.wrongOptions[card.question]?.let { card.copy(wrongOptions = it) }
+            })
+        }
 
         override suspend fun generate(request: FlashcardGenerationRequest): Result<List<Flashcard>> {
             this.requests += request

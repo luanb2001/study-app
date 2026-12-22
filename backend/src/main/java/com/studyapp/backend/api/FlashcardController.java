@@ -3,6 +3,7 @@ package com.studyapp.backend.api;
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardWrongOptionsRequest;
 import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
 import com.studyapp.backend.domain.StoredFlashcard;
 import com.studyapp.backend.security.AccountPrincipal;
@@ -67,6 +68,13 @@ public class FlashcardController {
     public List<Flashcard> generate(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardGenerationRequest request) {
         return this.flashcardService.generate(principal.id(), request);
+    }
+
+    /** Turns saved cards without wrong options into multiple-choice questions. Nothing is saved here. */
+    @PostMapping("/wrong-options")
+    public List<Flashcard> completeWrongOptions(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody FlashcardWrongOptionsRequest request) {
+        return this.flashcardService.completeWrongOptions(principal.id(), request);
     }
 
     @PostMapping("/generate-from-studies")

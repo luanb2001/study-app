@@ -46,4 +46,29 @@ class GeminiFreeLiveIT {
                 .andExpect(response -> assertThat(this.objectMapper.readTree(response.getResponse().getContentAsByteArray()).size())
                         .isZero());
     }
+
+    /** The wrong options of a question about a year must be years too. */
+    @Test
+    void completesWrongOptionsOfTheSameKindAsTheAnswer() throws Exception {
+        String token = PostgresTestAccount.createToken(this.jdbcTemplate, this.jwtTokenService, UUID.randomUUID().toString());
+        var result = this.mockMvc.perform(post("/api/flashcards/wrong-options").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"subject":"História","cards":[
+                                  {"question":"Em que ano começou a Revolução Francesa?","answer":"1789"},
+                                  {"question":"Qual organela produz ATP na célula?","answer":"Mitocôndria"}]}
+                                """))
+                .andExpect(status().isOk()).andReturn();
+
+        JsonNode cards = this.objectMapper.readTree(result.getResponse().getContentAsByteArray());
+        assertThat(cards.size()).isBetween(1, 2);
+
+        for (JsonNode card : cards) {
+            assertThat(card.path("wrongOptions").size()).isEqualTo(3);
+
+            if (card.path("answer").asText().equals("1789")) {
+                card.path("wrongOptions").forEach(option -> assertThat(option.asText()).matches("\\d{4}"));
+            }
+
+        }
+    }
 }

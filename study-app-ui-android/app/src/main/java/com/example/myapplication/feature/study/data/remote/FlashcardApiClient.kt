@@ -4,6 +4,7 @@ import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.study.domain.Flashcard
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_COUNT
 import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
@@ -19,19 +20,7 @@ import org.json.JSONObject
 
 internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient = StudyHttpClient()) {
     fun generateFlashcards(accessToken: String, request: FlashcardGenerationRequest): List<Flashcard> {
-        val studyMetadata = JSONArray().apply {
-
-            request.studies.forEach { study ->
-                put(
-                    JSONObject()
-                        .put("date", study.date.toString())
-                        .put("description", study.description)
-                        .put("durationMinutes", study.durationMinutes)
-                        .put("sessionCount", study.sessionCount)
-                )
-            }
-
-        }
+        val studyMetadata = this.studiesJson(request.studies)
         val usesSavedStudies = request.studies.isNotEmpty()
         val payload = if (usesSavedStudies) {
             JSONObject()
@@ -56,12 +45,46 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
         } else {
             "/api/flashcards/generate"
         }
-        val response = JSONArray(
-            this.studyHttpClient.request(
-                "POST", path, payload, accessToken,
-                expectedStatus = HttpURLConnection.HTTP_OK
+        return this.cards(
+            JSONArray(this.studyHttpClient.request("POST", path, payload, accessToken, expectedStatus = HttpURLConnection.HTTP_OK))
+        )
+    }
+
+    fun completeWrongOptions(
+        accessToken: String, subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+    ): List<Flashcard> {
+        val payload = JSONObject()
+            .put("subject", subject)
+            .put("cards", JSONArray().apply {
+                cards.forEach { put(JSONObject().put("question", it.question).put("answer", it.answer)) }
+            })
+            .put("studies", this.studiesJson(studies))
+
+        return this.cards(
+            JSONArray(
+                this.studyHttpClient.request(
+                    "POST", "/api/flashcards/wrong-options", payload, accessToken,
+                    expectedStatus = HttpURLConnection.HTTP_OK
+                )
             )
         )
+    }
+
+    private fun studiesJson(studies: List<FlashcardStudyMetadata>) = JSONArray().apply {
+
+        studies.forEach { study ->
+            put(
+                JSONObject()
+                    .put("date", study.date.toString())
+                    .put("description", study.description)
+                    .put("durationMinutes", study.durationMinutes)
+                    .put("sessionCount", study.sessionCount)
+            )
+        }
+
+    }
+
+    private fun cards(response: JSONArray): List<Flashcard> {
 
         if (response.length() > MAX_FLASHCARD_COUNT) throw JSONException("Too many flashcards.")
 

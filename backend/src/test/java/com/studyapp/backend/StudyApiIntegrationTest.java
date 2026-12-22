@@ -274,6 +274,41 @@ class StudyApiIntegrationTest {
     }
 
     @Test
+    void wrongOptionsRequireAuthenticationAndValidateCardsBeforeUsingQuota() throws Exception {
+        String route = "/api/flashcards/wrong-options";
+        String token = this.bearer(this.registerAccount());
+        String valid = """
+                {"subject":"Astro","cards":[{"question":"Quantas luas tem Lumera?","answer":"Sete"}]}
+                """;
+        this.mockMvc.perform(post(route).contentType(MediaType.APPLICATION_JSON).content(valid))
+                .andExpect(status().isUnauthorized());
+
+        String card = "{\"question\":\"Q\",\"answer\":\"a\"}";
+        var invalidRequests = List.of(
+                "{\"subject\":\"Astro\",\"cards\":[]}",
+                "{\"subject\":\"Astro\"}",
+                "{\"subject\":\" \",\"cards\":[" + card + "]}",
+                "{\"subject\":123,\"cards\":[" + card + "]}",
+                "{\"subject\":\"Astro\",\"cards\":[" + String.join(",", Collections.nCopies(21, card)) + "]}",
+                "{\"subject\":\"Astro\",\"cards\":[{\"question\":\" \",\"answer\":\"a\"}]}",
+                "{\"subject\":\"Astro\",\"cards\":[{\"question\":\"Q\",\"answer\":\"" + "x".repeat(301) + "\"}]}",
+                "{\"subject\":\"Astro\",\"cards\":[{\"question\":\"Q\",\"answer\":true}]}",
+                "{\"subject\":\"Astro\",\"cards\":[null]}",
+                "{\"subject\":\"Astro\",\"cards\":[" + card + "],\"studies\":[{\"date\":\"2026-12-16\"}]}");
+
+        for (String invalid : invalidRequests) {
+            this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                            .content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+
+        this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(valid))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.detail").value("Geração pelo Gemini Free desativada."));
+    }
+
+    @Test
     void protectsDataAndIsolatesAccounts() throws Exception {
         mockMvc.perform(get("/api/studies")).andExpect(status().isUnauthorized());
 
