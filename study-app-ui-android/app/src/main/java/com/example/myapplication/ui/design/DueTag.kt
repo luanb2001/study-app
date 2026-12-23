@@ -9,8 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.StudyTextStyles
+import com.example.myapplication.ui.theme.studyColors
 
-enum class DueTagKind { TODAY, OVERDUE, NEUTRAL }
+enum class DueTagKind { TODAY, OVERDUE, NEUTRAL, ATTENTION }
 
 /**
  * Etiqueta em pílula pequena: "hoje" em tom suave, "atrasada" no fundo de atrasada.
@@ -23,6 +24,7 @@ fun DueTag(text: String, kind: DueTagKind, modifier: Modifier = Modifier) {
         DueTagKind.TODAY -> colors.primaryContainer to colors.onPrimaryContainer
         DueTagKind.OVERDUE -> colors.errorContainer to colors.error
         DueTagKind.NEUTRAL -> colors.surfaceContainerHigh to colors.onSurfaceVariant
+        DueTagKind.ATTENTION -> MaterialTheme.studyColors.attentionContainer to MaterialTheme.studyColors.attention
     }
 
     Text(

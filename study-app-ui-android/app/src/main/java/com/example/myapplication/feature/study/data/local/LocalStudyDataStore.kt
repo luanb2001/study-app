@@ -3,6 +3,7 @@ package com.example.myapplication.feature.study.data.local
 import android.content.Context
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
+import com.example.myapplication.feature.study.domain.FlashcardRefreshChange
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
@@ -27,6 +28,9 @@ class LocalStudyDataStore(
         this.studyDatabase.saveGeneratedFlashcards(this.accountId, cards)
 
     fun deleteFlashcard(id: String) = this.studyDatabase.deleteFlashcard(this.accountId, id)
+
+    fun applyFlashcardRefresh(changes: List<FlashcardRefreshChange>) =
+        this.studyDatabase.applyFlashcardRefresh(this.accountId, changes)
 
     fun flashcardReviewState(subject: String) =
         this.studyDatabase.loadFlashcardReviewState(this.accountId, subject)

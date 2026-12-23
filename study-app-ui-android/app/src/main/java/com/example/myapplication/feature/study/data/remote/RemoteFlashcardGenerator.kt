@@ -6,6 +6,7 @@ import com.example.myapplication.feature.account.data.remote.StudyApiClient
 import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.domain.Flashcard
+import com.example.myapplication.feature.study.domain.FlashcardRefresh
 import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
@@ -18,6 +19,10 @@ import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageReference
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
+import com.example.myapplication.feature.study.domain.NotionPageStatus
+import com.example.myapplication.feature.study.domain.NotionPageStatusCache
+import com.example.myapplication.feature.study.domain.MAX_NOTION_STATUS_PAGES
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +43,8 @@ internal class RemoteFlashcardGenerator(
     // Kept in memory only, for this account; nothing about Notion is written to the device.
     @Volatile private var lastNotionConnections: List<NotionConnection>? = null
     private var retryAtMillis = 0L
+    private var refreshRetryAtMillis = 0L
+    private val notionPageStatusCache = NotionPageStatusCache(SystemClock::elapsedRealtime)
 
     override suspend fun generate(request: FlashcardGenerationRequest) = withContext(Dispatchers.IO) {
         this@RemoteFlashcardGenerator.generationMutex.withLock {
@@ -74,6 +81,52 @@ internal class RemoteFlashcardGenerator(
             } catch (failure: Exception) {
                 // Without options the card is still reviewed, so a failure here never blocks generation.
                 Result.failure(failure)
+            }
+        }
+    }
+
+    /** Pages checked within the hour are answered from memory; only the others go to the server. */
+    override suspend fun notionPageStatus(pages: List<NotionPageLink>): Result<List<NotionPageStatus>> {
+        val fresh = this.notionPageStatusCache.fresh(pages)
+        val missing = pages.filterNot { it in fresh }.distinct().take(MAX_NOTION_STATUS_PAGES)
+
+        if (missing.isEmpty()) return Result.success(pages.mapNotNull { fresh[it] })
+
+        return this.notionRequest { accessToken ->
+            this.flashcardApiClient.notionPageStatus(accessToken, missing)
+        }.map { checked ->
+            this.notionPageStatusCache.remember(checked)
+            fresh.values.toList() + checked
+        }
+    }
+
+    override suspend fun refreshFlashcards(
+        subject: String, page: NotionPageLink, cards: List<StoredFlashcard>
+    ): Result<FlashcardRefresh> = withContext(Dispatchers.IO) {
+        this@RemoteFlashcardGenerator.generationMutex.withLock {
+            val deadline = this@RemoteFlashcardGenerator.refreshRetryAtMillis
+
+            if (SystemClock.elapsedRealtime() < deadline) {
+                return@withLock Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.QUOTA, deadline))
+            }
+
+            try {
+                val refresh = this@RemoteFlashcardGenerator.withAuthenticatedSession { accessToken ->
+                    this@RemoteFlashcardGenerator.flashcardApiClient.refreshFlashcards(accessToken, subject, page, cards)
+                }
+                this@RemoteFlashcardGenerator.notionPageStatusCache.pageRead(page, refresh.pageEditedAt)
+                Result.success(refresh)
+            } catch (failure: StudyApiException) {
+                Result.failure(this@RemoteFlashcardGenerator.refreshFailure(failure))
+            } catch (failure: FlashcardGenerationFailure) {
+                Result.failure(failure)
+            } catch (_: IOException) {
+                Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.CONNECTION))
+            } catch (_: JSONException) {
+                Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.REMOTE))
+            } catch (_: IllegalArgumentException) {
+                // An unknown action or a malformed time in the answer.
+                Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.REMOTE))
             }
         }
     }
@@ -205,6 +258,17 @@ internal class RemoteFlashcardGenerator(
         404 -> FlashcardGenerationError.NOTION_MISSING
         409 -> FlashcardGenerationError.NOTION_RECONNECT
         else -> FlashcardGenerationError.REMOTE
+    }
+
+    private fun refreshFailure(failure: StudyApiException): FlashcardGenerationFailure {
+
+        if (failure.statusCode == 429) {
+            val seconds = failure.retryAfter?.toIntOrNull()?.takeIf { it >= 0 } ?: 60
+            this.refreshRetryAtMillis = SystemClock.elapsedRealtime() + seconds * 1_000L
+            return FlashcardGenerationFailure(FlashcardGenerationError.QUOTA, this.refreshRetryAtMillis)
+        }
+
+        return FlashcardGenerationFailure(this.notionReason(failure.statusCode))
     }
 
     private fun generationFailure(

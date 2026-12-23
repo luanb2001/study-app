@@ -292,6 +292,39 @@
     <string name="flashcards_notion_link_error">Não foi possível salvar. Cada assunto aceita até %1$d páginas do Notion.</string>
     <string name="flashcards_cards_heading">Cartões</string>
     <string name="flashcards_card_due_tag">Para hoje</string>
+    <string name="flashcards_source_changed_tag">A página mudou</string>
+    <string name="flashcards_source_no_access_tag">Sem acesso à página</string>
+    <plurals name="flashcards_refresh_notice">
+        <item quantity="one">%d cartão veio de uma página que mudou</item>
+        <item quantity="other">%d cartões vieram de uma página que mudou</item>
+    </plurals>
+    <string name="flashcards_refresh_notice_help">%1$s. A IA lê a página de novo e você confere antes de salvar.</string>
+    <plurals name="flashcards_refresh_button">
+        <item quantity="one">Atualizar %d cartão</item>
+        <item quantity="other">Atualizar %d cartões</item>
+    </plurals>
+    <string name="flashcards_refresh_title">Conferir atualização</string>
+    <string name="flashcards_refresh_reading">Lendo a página do Notion de novo…</string>
+    <string name="flashcards_refresh_help">Página %1$s, lida agora. Os cartões corrigidos mantêm o histórico de revisão.</string>
+    <string name="flashcards_refresh_update">Corrigir</string>
+    <string name="flashcards_refresh_remove">Remover</string>
+    <string name="flashcards_refresh_before">Antes</string>
+    <string name="flashcards_refresh_after">Depois</string>
+    <string name="flashcards_refresh_removed_label">A página não fala mais disso</string>
+    <plurals name="flashcards_refresh_kept">
+        <item quantity="one">%d cartão continua certo</item>
+        <item quantity="other">%d cartões continuam certos</item>
+    </plurals>
+    <plurals name="flashcards_refresh_apply">
+        <item quantity="one">Aplicar %d alteração</item>
+        <item quantity="other">Aplicar %d alterações</item>
+    </plurals>
+    <string name="flashcards_refresh_confirm">Confirmar</string>
+    <string name="flashcards_refresh_quota_today">A cota gratuita do Gemini acabou por hoje. Tente amanhã; os cartões continuam marcados.</string>
+    <string name="flashcards_refresh_quota_soon">Aguarde um minuto e tente de novo; os cartões continuam marcados.</string>
+    <string name="flashcards_refresh_offline">Sem conexão. Os cartões continuam marcados para atualizar depois.</string>
+    <string name="flashcards_refresh_no_access">Sem acesso à página. Os cartões ficam como estão.</string>
+    <string name="flashcards_refresh_failed">Não foi possível atualizar agora. Os cartões continuam marcados.</string>
     <string name="flashcards_generate_examples_help">Feitos no aparelho com as descrições dos estudos, sem internet.</string>
     <string name="expanded_state">aberto</string>
     <string name="collapsed_state">fechado</string>

@@ -2,6 +2,8 @@ package com.studyapp.backend.service;
 
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardWrongOptionsRequest;
 import com.studyapp.backend.api.ApiModels.NotionSource;
@@ -49,6 +51,10 @@ public class FlashcardService {
     public List<Flashcard> generateFromStudies(String userId, FlashcardStudiesGenerationRequest request,
             List<NotionSource> notionSources) {
         return this.geminiFlashcardGenerator.generate(userId, request, notionSources);
+    }
+
+    public FlashcardRefreshResponse refresh(String userId, FlashcardRefreshRequest request, NotionSource page) {
+        return this.geminiFlashcardGenerator.refresh(userId, request, page);
     }
 
     @Transactional
@@ -105,14 +111,15 @@ public class FlashcardService {
 
     private void publishFlashcard(String userId, StoredFlashcard flashcard) {
         var payload = new SaveFlashcardRequest(flashcard.subject(), flashcard.question(), flashcard.answer(),
-                flashcard.wrongOptions(), flashcard.shortAnswer());
+                flashcard.wrongOptions(), flashcard.shortAnswer(), flashcard.sourcePageId(),
+                flashcard.sourceEditedAt());
         this.syncService.publishDirectChange(userId, SyncEntityType.FLASHCARD, flashcard.id().toString(),
                 SyncOperation.UPSERT, payload);
     }
 
     private StoredFlashcard flashcard(UUID id, SaveFlashcardRequest request) {
         return new StoredFlashcard(id, request.subject(), request.question(), request.answer(),
-                request.wrongOptions(), request.shortAnswer());
+                request.wrongOptions(), request.shortAnswer(), request.sourcePageId(), request.sourceEditedAt());
     }
 
     private ResourceNotFoundException notFound() {

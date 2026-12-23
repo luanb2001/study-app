@@ -5,6 +5,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshAction;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshResult;
+import com.studyapp.backend.api.ApiModels.FlashcardToRefresh;
+import com.studyapp.backend.api.ApiModels.NotionPageReference;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardStudyMetadata;
 import com.studyapp.backend.api.ApiModels.FlashcardWithoutOptions;
@@ -373,6 +378,75 @@ class GeminiFlashcardGeneratorTest {
         var tooMuch = List.of(new NotionSource("Planetas", "y".repeat(15_000)));
         assertThatThrownBy(() -> this.geminiFlashcardGenerator.completeWrongOptions("conta", request, tooMuch))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void cardsFromNotionPagesKeepTheirPageAndItsLastEditWithoutSendingIdsToGemini() throws Exception {
+        String pageA = "11111111-1111-4111-8111-111111111111";
+        String pageB = "22222222-2222-4222-8222-222222222222";
+        Instant editedA = Instant.parse("2026-12-20T10:00:00Z");
+        var sources = List.of(new NotionSource("Luas", "Lumera tem sete luas.", pageA, editedA),
+                new NotionSource("Anéis", "Lumera tem dois anéis.", pageB, Instant.parse("2026-12-21T10:00:00Z")));
+        var request = new FlashcardStudiesGenerationRequest("Astro", List.of(), null, null, 4, null);
+        String items = """
+                [{"question":"Quantas luas?","answerKind":"um número","answer":"Sete","wrongOptions":["Duas","Cinco","Nove"],"notionSource":1},
+                 {"question":"Quantos anéis?","answerKind":"um número","answer":"Dois","wrongOptions":["Um","Três","Seis"],"notionSource":0},
+                 {"question":"Qual a cor?","answerKind":"uma cor","answer":"Azul","wrongOptions":["Verde","Roxa","Cinza"],"notionSource":9}]
+                """;
+        byte[] response = this.envelope(items, "STOP");
+        this.listen(exchange -> this.reply(exchange, 200, response), Duration.ofSeconds(5));
+
+        var cards = this.geminiFlashcardGenerator.generate("conta", request, sources);
+
+        assertThat(cards).extracting(Flashcard::sourcePageId).containsExactly(pageA, null, null);
+        assertThat(cards.getFirst().sourceEditedAt()).isEqualTo(editedA);
+        assertThat(cards.get(1).sourceEditedAt()).isNull();
+        JsonNode body = this.received.get();
+        String material = body.at("/contents/0/parts/0/text").textValue();
+        // Gemini only sees the number of each page.
+        assertThat(material).doesNotContain(pageA).doesNotContain(pageB).doesNotContain("2026-12-20");
+        assertThat(this.objectMapper.readTree(material).at("/notionSources/1/source").intValue()).isEqualTo(2);
+        assertThat(body.at("/generationConfig/responseJsonSchema/items/properties").fieldNames()).toIterable()
+                .containsExactly("question", "answerKind", "answer", "wrongOptions", "notionSource");
+    }
+
+    @Test
+    void refreshKeepsCorrectsOrRemovesEachCardAndLeavesOutWhatCameBackWrong() throws Exception {
+        var ids = IntStream.range(0, 5).mapToObj(index -> "0000000%d-0000-4000-8000-000000000000".formatted(index))
+                .toList();
+        var request = new FlashcardRefreshRequest("Astro",
+                new NotionPageReference("33333333-3333-4333-8333-333333333333", "11111111-1111-4111-8111-111111111111"),
+                List.of(new FlashcardToRefresh(ids.get(0), "Quantas luas?", "Sete"),
+                        new FlashcardToRefresh(ids.get(1), "Quantos anéis?", "Dois"),
+                        new FlashcardToRefresh(ids.get(2), "Qual a cor?", "Azul"),
+                        new FlashcardToRefresh(ids.get(3), "Qual o tamanho?", "Grande"),
+                        new FlashcardToRefresh(ids.get(4), "Qual a órbita?", "Elíptica")));
+        Instant edited = Instant.parse("2026-12-22T09:00:00Z");
+        var page = new NotionSource("Lumera", "Lumera tem oito luas e não tem anéis.", ids.get(0), edited);
+        String blank = "\"newQuestion\":\"\",\"answerKind\":\"\",\"answer\":\"\",\"shortAnswer\":\"\",\"wrongOptions\":[\"\",\"\",\"\"]";
+        String items = """
+                [{"question":"Quantas luas?","action":"UPDATE","newQuestion":"Quantas luas tem Lumera?","answerKind":"um número","answer":"Oito","shortAnswer":"","wrongOptions":["Sete","Dez","Doze"]},
+                 {"question":"Quantos anéis?","action":"REMOVE",%1$s},
+                 {"question":"Qual a cor?","action":"KEEP",%1$s},
+                 {"question":"Outra pergunta","action":"KEEP",%1$s},
+                 {"question":"Qual a órbita?","action":"UPDATE","newQuestion":"Qual a órbita?","answerKind":"uma forma","answer":"Oito","shortAnswer":"","wrongOptions":["Oito","Circular","Reta"]}]
+                """.formatted(blank);
+        byte[] response = this.envelope(items, "STOP");
+        this.listen(exchange -> this.reply(exchange, 200, response), Duration.ofSeconds(5));
+
+        var refreshed = this.geminiFlashcardGenerator.refresh("conta", request, page);
+
+        assertThat(refreshed.pageEditedAt()).isEqualTo(edited);
+        // The fourth echoed another question and the fifth repeated its answer among the wrong ones.
+        assertThat(refreshed.cards()).containsExactly(
+                new FlashcardRefreshResult(ids.get(0), FlashcardRefreshAction.UPDATE, "Quantas luas tem Lumera?",
+                        "Oito", List.of("Sete", "Dez", "Doze"), null),
+                new FlashcardRefreshResult(ids.get(1), FlashcardRefreshAction.REMOVE, null, null, List.of(), null),
+                new FlashcardRefreshResult(ids.get(2), FlashcardRefreshAction.KEEP, null, null, List.of(), null));
+        JsonNode body = this.received.get();
+        assertThat(body.at("/contents/0/parts/0/text").textValue()).doesNotContain(ids.get(0))
+                .contains("oito luas");
+        assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("KEEP", "UPDATE", "REMOVE");
     }
 
     @Test

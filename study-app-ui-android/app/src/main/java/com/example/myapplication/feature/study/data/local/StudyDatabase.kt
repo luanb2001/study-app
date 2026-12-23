@@ -12,6 +12,7 @@ import com.example.myapplication.feature.study.data.sync.PendingSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
 import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
 import com.example.myapplication.feature.study.domain.FlashcardRating
+import com.example.myapplication.feature.study.domain.FlashcardRefreshChange
 import com.example.myapplication.feature.study.domain.FlashcardReviewPlanner
 import com.example.myapplication.feature.study.domain.FlashcardReviewResult
 import com.example.myapplication.feature.study.domain.FlashcardReviewSettings
@@ -19,6 +20,7 @@ import com.example.myapplication.feature.study.domain.FlashcardReviewState
 import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.isValidNotionSource
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
@@ -26,6 +28,7 @@ import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
 import com.example.myapplication.feature.study.domain.MAX_NOTION_FLASHCARD_PAGES
 import com.example.myapplication.feature.study.domain.model.stableReviewId
 import com.example.myapplication.feature.study.domain.model.studySubjectKey
+import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
 import org.json.JSONArray
@@ -209,6 +212,11 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             this.moveDeviceNotionSources(db)
         }
 
+        if (oldVersion < 10 && !this.hasColumn(db, "flashcards", "source_page_id")) {
+            db.execSQL("ALTER TABLE flashcards ADD COLUMN source_page_id TEXT")
+            db.execSQL("ALTER TABLE flashcards ADD COLUMN source_edited_at TEXT")
+        }
+
     }
 
     private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
@@ -222,6 +230,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             CREATE TABLE flashcards (
                 account_id TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL,
                 question TEXT NOT NULL, answer TEXT NOT NULL, wrong_options TEXT NOT NULL DEFAULT '[]', short_answer TEXT,
+                source_page_id TEXT, source_edited_at TEXT,
                 PRIMARY KEY (account_id, id)
             )
         """.trimIndent())
@@ -530,8 +539,8 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
     }
 
     fun loadFlashcards(accountId: String): List<StoredFlashcard> = super.readableDatabase.rawQuery(
-        "SELECT subject, question, answer, id, wrong_options, short_answer FROM flashcards " +
-            "WHERE account_id = ? ORDER BY subject, id",
+        "SELECT subject, question, answer, id, wrong_options, short_answer, source_page_id, source_edited_at " +
+            "FROM flashcards WHERE account_id = ? ORDER BY subject, id",
         arrayOf(accountId)
     ).use { cursor ->
         buildList {
@@ -541,7 +550,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
                     StoredFlashcard(
                         cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
                         this@StudyDatabase.wrongOptions(JSONArray(cursor.getString(4))),
-                        cursor.getString(5)
+                        cursor.getString(5), cursor.getString(6), cursor.getString(7)?.let(Instant::parse)
                     )
                 )
             }
@@ -583,6 +592,35 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         return true
     }
 
+    /**
+     * Saves the confirmed result of a refresh at once. A card changed since the check, by hand or on another
+     * device, is left as it is. Returns false when no card could be applied.
+     */
+    fun applyFlashcardRefresh(accountId: String, changes: List<FlashcardRefreshChange>): Boolean = this.inTransaction {
+        require(changes.isNotEmpty())
+        val current = this.loadFlashcards(accountId).associateBy { it.id }
+        var applied = false
+
+        for (change in changes) {
+
+            if (current[change.original.id] != change.original) continue
+
+            val replacement = change.replacement
+
+            if (replacement == null) {
+                super.writableDatabase.delete("flashcards", "account_id = ? AND id = ?", arrayOf(accountId, change.original.id))
+                this.enqueueChange(accountId, FLASHCARD, change.original.id, DELETE, null)
+            } else {
+                require(replacement.id == change.original.id)
+                this.writeFlashcard(accountId, replacement, creating = false)
+            }
+
+            applied = true
+        }
+
+        applied
+    }
+
     fun deleteFlashcard(accountId: String, id: String): Boolean = this.inTransaction {
         val removed = super.writableDatabase.delete("flashcards", "account_id = ? AND id = ?", arrayOf(accountId, id))
 
@@ -593,12 +631,18 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         removed > 0
     }
 
-    /** Cards without wrong options or a short answer keep the payload of older cards. */
+    /** Cards without wrong options, a short answer or a source keep the payload of older cards. */
     private fun StoredFlashcard.toPayload() = JSONObject()
         .put("subject", this.subject).put("question", this.question).put("answer", this.answer)
         .apply {
             if (wrongOptions.isNotEmpty()) put("wrongOptions", JSONArray(wrongOptions))
             shortAnswer?.let { put("shortAnswer", it) }
+
+            if (hasNotionSource) {
+                put("sourcePageId", sourcePageId)
+                put("sourceEditedAt", sourceEditedAt.toString())
+            }
+
         }
 
     private fun flashcardValues(accountId: String, id: String, payload: JSONObject) = ContentValues().apply {
@@ -610,6 +654,16 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         put("wrong_options", JSONArray(wrongOptions(payload.optJSONArray("wrongOptions") ?: JSONArray())).toString())
         // optString would turn a missing short answer into an empty text.
         put("short_answer", if (payload.isNull("shortAnswer")) null else payload.getString("shortAnswer"))
+        // Both or neither: a source half received could never be checked.
+        val sourcePageId = if (payload.isNull("sourcePageId")) null else payload.getString("sourcePageId")
+        val sourceEditedAt = if (payload.isNull("sourceEditedAt")) {
+            null
+        } else {
+            runCatching { Instant.parse(payload.getString("sourceEditedAt")) }.getOrNull()
+        }
+        val hasSource = isValidNotionSource(sourcePageId, sourceEditedAt) && sourcePageId != null
+        put("source_page_id", sourcePageId.takeIf { hasSource })
+        put("source_edited_at", sourceEditedAt?.takeIf { hasSource }?.toString())
     }
 
     private fun wrongOptions(options: JSONArray): List<String> = (0 until options.length()).map { options.getString(it) }
@@ -1685,7 +1739,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         const val UPSERT = "UPSERT"
         const val DELETE = "DELETE"
         private const val DATABASE_NAME = "study_app.db"
-        private const val DATABASE_VERSION = 9
+        private const val DATABASE_VERSION = 10
         private const val LEGACY_MIGRATION_KEY = "legacy_data_migrated_to_sqlite"
         private const val LEGACY_STUDIES_KEY = "user_study_entries"
         private const val LEGACY_SCHEDULED_KEY = "user_scheduled_studies"

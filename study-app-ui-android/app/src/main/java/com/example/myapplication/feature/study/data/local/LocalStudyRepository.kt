@@ -8,6 +8,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
+import com.example.myapplication.feature.study.domain.FlashcardRefreshChange
 import com.example.myapplication.feature.study.domain.FlashcardReviewResult
 import com.example.myapplication.feature.study.domain.FlashcardReviewState
 import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
@@ -53,6 +54,10 @@ class LocalStudyRepository(
 
     override suspend fun deleteFlashcard(id: String) = this.saveLocalChange {
         this.studyDataStore.deleteFlashcard(id)
+    }
+
+    override suspend fun applyFlashcardRefresh(changes: List<FlashcardRefreshChange>) = this.saveLocalChange {
+        this.studyDataStore.applyFlashcardRefresh(changes)
     }
 
     override suspend fun flashcardReviewState(subject: String): FlashcardReviewState = withContext(Dispatchers.IO) {

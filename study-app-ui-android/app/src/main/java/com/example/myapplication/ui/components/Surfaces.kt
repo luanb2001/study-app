@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.spacing
 import com.example.myapplication.ui.theme.StudyTextStyles
 import com.example.myapplication.ui.theme.tabularNumbers
+import com.example.myapplication.ui.theme.studyColors
 
 /** How much a [SurfaceCard] stands out from the page. */
 /** Espaço interno dos cartões: 16 a 20 dp pelo design system. */
@@ -39,7 +40,10 @@ enum class SurfaceTone {
     RAISED,
 
     /** Tom suave: um aviso ou resumo que apoia o conteúdo principal. */
-    TONAL
+    TONAL,
+
+    /** Atenção: algo a conferir que não é erro, como cartões de uma página do Notion que mudou. */
+    ATTENTION
 }
 
 /**
@@ -55,15 +59,14 @@ fun SurfaceCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val colors = CardDefaults.cardColors(
-        containerColor = if (tone == SurfaceTone.TONAL) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainer
+        containerColor = when (tone) {
+            SurfaceTone.TONAL -> MaterialTheme.colorScheme.primaryContainer
+            SurfaceTone.ATTENTION -> MaterialTheme.studyColors.attentionContainer
+            SurfaceTone.RAISED -> MaterialTheme.colorScheme.surfaceContainer
         },
-        contentColor = if (tone == SurfaceTone.TONAL) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
+        contentColor = when (tone) {
+            SurfaceTone.TONAL -> MaterialTheme.colorScheme.onPrimaryContainer
+            SurfaceTone.ATTENTION, SurfaceTone.RAISED -> MaterialTheme.colorScheme.onSurface
         }
     )
     val inner: @Composable ColumnScope.() -> Unit = {

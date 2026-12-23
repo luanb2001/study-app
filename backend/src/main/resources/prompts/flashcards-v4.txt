@@ -13,6 +13,7 @@ Para cada cartão, siga esta ordem:
 2. Em answerKind, diga em poucas palavras que tipo de coisa responde a pergunta, por exemplo "um ano", "uma pessoa", "uma causa do fenômeno", "uma etapa do processo", "um valor em reais".
 3. Em answer, escreva a alternativa correta: curta, correta e compreensível sem contexto adicional.
 4. Em wrongOptions, escreva exatamente três alternativas erradas para essa mesma pergunta.
+5. Quando houver fontes do Notion, em notionSource escreva o número (campo source) da fonte do Notion de onde vem a resposta. Use 0 quando a resposta vier dos estudos ou de mais de uma fonte.
 
 Regras das alternativas erradas:
 - Cada uma precisa ser uma resposta possível para a pergunta feita e do mesmo answerKind da correta. Se a pergunta pede um ano, as quatro são anos; se pede uma causa, as quatro são causas do mesmo fenômeno.

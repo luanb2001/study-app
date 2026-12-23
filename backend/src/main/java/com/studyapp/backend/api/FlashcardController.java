@@ -2,6 +2,8 @@ package com.studyapp.backend.api;
 
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardWrongOptionsRequest;
 import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
@@ -76,6 +78,14 @@ public class FlashcardController {
             @Valid @RequestBody FlashcardWrongOptionsRequest request) {
         var notionSources = this.notionService.loadSources(principal.id(), request.notionPages());
         return this.flashcardService.completeWrongOptions(principal.id(), request, notionSources);
+    }
+
+    /** Checks cards made from a page that changed; the app shows the result and saves only what is confirmed. */
+    @PostMapping("/refresh")
+    public FlashcardRefreshResponse refresh(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody FlashcardRefreshRequest request) {
+        var page = this.notionService.loadPage(principal.id(), request.page());
+        return this.flashcardService.refresh(principal.id(), request, page);
     }
 
     @PostMapping("/generate-from-studies")

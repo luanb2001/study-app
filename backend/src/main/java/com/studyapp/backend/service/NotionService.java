@@ -2,13 +2,16 @@ package com.studyapp.backend.service;
 
 import com.studyapp.backend.api.ApiModels.NotionPagePreview;
 import com.studyapp.backend.api.ApiModels.NotionPageReference;
+import com.studyapp.backend.api.ApiModels.NotionPageStatus;
 import com.studyapp.backend.api.ApiModels.NotionPageSummary;
 import com.studyapp.backend.api.ApiModels.NotionSource;
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -52,7 +55,8 @@ public class NotionService {
             String content = preview.content().substring(0, contentLength);
             boolean truncated = preview.truncated() || titleLength < preview.title().length()
                     || contentLength < preview.content().length();
-            previews.add(new NotionPagePreview(preview.pageId(), title, preview.url(), content, truncated));
+            previews.add(new NotionPagePreview(preview.pageId(), title, preview.url(), content, truncated,
+                    preview.lastEditedTime()));
             remainingCharacters -= titleLength + contentLength;
         }
 
@@ -72,7 +76,7 @@ public class NotionService {
 
         return this.previewPages(userId, connectionId, pageIds).stream()
                 .filter(preview -> !preview.content().isBlank())
-                .map(preview -> new NotionSource(preview.title(), preview.content()))
+                .map(this::source)
                 .toList();
 
     }
@@ -109,13 +113,55 @@ public class NotionService {
                 remainingCharacters -= preview.title().length() + preview.content().length();
 
                 if (!preview.content().isBlank()) {
-                    sources.add(new NotionSource(preview.title(), preview.content()));
+                    sources.add(this.source(preview));
                 }
 
             }
         }
 
         return List.copyOf(sources);
+    }
+
+    /** The current text of one page, read again to bring the cards made from it up to date. */
+    public NotionSource loadPage(String userId, NotionPageReference page) {
+        NotionPagePreview preview = this.previewPages(userId, page.connectionId(), List.of(page.pageId())).getFirst();
+
+        if (preview.content().isBlank()) {
+            throw new IllegalArgumentException("A página do Notion está vazia.");
+        }
+
+        return this.source(preview);
+    }
+
+    /**
+     * When each page was last edited. A page that was removed, is no longer shared, or whose account was
+     * disconnected or needs a new authorization comes back unavailable instead of failing the others.
+     */
+    public List<NotionPageStatus> pageStatus(String userId, List<NotionPageReference> pages) {
+        List<NotionPageStatus> statuses = new ArrayList<>();
+
+        for (NotionPageReference page : pages) {
+            String connectionId = this.normalizedId(page.connectionId());
+            String pageId = this.normalizedId(page.pageId());
+            Optional<Instant> lastEditedTime;
+
+            try {
+                lastEditedTime = this.notionOAuthService.withAccessToken(userId, connectionId,
+                        accessToken -> this.notionApiClient.lastEditedTime(accessToken, pageId));
+            } catch (ResourceNotFoundException | NotionReconnectRequiredException exception) {
+                lastEditedTime = Optional.empty();
+            }
+
+            statuses.add(new NotionPageStatus(connectionId, pageId, lastEditedTime.isPresent(),
+                    lastEditedTime.orElse(null)));
+        }
+
+        return List.copyOf(statuses);
+    }
+
+    private NotionSource source(NotionPagePreview preview) {
+        return new NotionSource(preview.title(), preview.content(), this.normalizedId(preview.pageId()),
+                preview.lastEditedTime());
     }
 
     private List<String> uniquePageIds(List<String> pageIds) {

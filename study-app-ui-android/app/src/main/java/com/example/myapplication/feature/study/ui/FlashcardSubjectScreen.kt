@@ -43,9 +43,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.ui.components.BackTitleHeader
+import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.FlashcardSourceCheck
+import com.example.myapplication.feature.study.domain.FlashcardSourceState
 import com.example.myapplication.feature.study.domain.FlashcardSubjects
 import com.example.myapplication.feature.study.domain.MAX_NOTION_FLASHCARD_PAGES
 import com.example.myapplication.feature.study.domain.NotionConnection
+import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
@@ -75,6 +79,7 @@ internal fun FlashcardSubjectScreen(
     studyRepository: StudyRepository,
     notionPageSourceProvider: NotionPageSourceProvider?,
     onBack: () -> Unit,
+    flashcardGenerator: FlashcardGenerator? = null,
     onReview: () -> Unit,
     onGenerateFromStudies: (() -> Unit)?,
     onGenerateFromText: (() -> Unit)?,
@@ -88,6 +93,44 @@ internal fun FlashcardSubjectScreen(
         this.value = FlashcardSubjects.dueCards(studyRepository.flashcardReviewState(subject)).map { it.id }.toSet()
     }
     var linking by rememberSaveable { mutableStateOf(false) }
+    // Frozen when the button is tapped, so nothing recomposed later can call Gemini again.
+    var refreshTarget by remember { mutableStateOf<List<Pair<NotionPageLink, List<StoredFlashcard>>>?>(null) }
+    var refreshMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    // Only generated cards with a source are checked, and only against pages linked to the subject. Offline the
+    // check fails quietly and nothing is marked.
+    val sourceStates by produceState(emptyMap<String, FlashcardSourceState>(), cards, sources, notionPageSourceProvider) {
+        val pages = FlashcardSourceCheck.pagesToCheck(cards, sources)
+
+        if (notionPageSourceProvider == null || pages.isEmpty()) {
+            this.value = emptyMap()
+            return@produceState
+        }
+
+        notionPageSourceProvider.notionPageStatus(pages).onSuccess { statuses ->
+            this.value = FlashcardSourceCheck.states(cards, sources, statuses)
+        }
+    }
+    val refreshBatches = FlashcardSourceCheck.refreshBatches(cards, sources, sourceStates)
+    val outdatedCount = refreshBatches.sumOf { it.second.size }
+
+    val target = refreshTarget
+
+    if (target != null && flashcardGenerator != null) {
+        FlashcardRefreshScreen(
+            subject = subject,
+            batches = target,
+            pageTitles = sources.associate { it.pageId to it.pageTitle },
+            flashcardGenerator = flashcardGenerator,
+            onApply = studyRepository::applyFlashcardRefresh,
+            onFailure = { message ->
+                refreshMessage = message
+                refreshTarget = null
+            },
+            onClose = { refreshTarget = null }
+        )
+        return
+    }
+
     // Account names, and which links lost their account; unknown while offline.
     val connections by produceState<List<NotionConnection>?>(null, notionPageSourceProvider, linking) {
         this.value = notionPageSourceProvider?.notionConnections()?.getOrNull()
@@ -138,6 +181,23 @@ internal fun FlashcardSubjectScreen(
                 onBack = onBack,
                 overline = stringResource(R.string.flashcards_title)
             )
+        }
+
+        if (outdatedCount > 0 || refreshMessage != null) {
+            item(key = "refresh") {
+                RefreshNotice(
+                    outdatedCount = outdatedCount,
+                    pageTitles = refreshBatches.map { (page, _) ->
+                        sources.firstOrNull { it.pageId == page.pageId }?.pageTitle.orEmpty()
+                    }.filter { it.isNotBlank() }.distinct(),
+                    message = refreshMessage,
+                    canRefresh = flashcardGenerator != null,
+                    onRefresh = {
+                        refreshMessage = null
+                        refreshTarget = refreshBatches
+                    }
+                )
+            }
         }
 
         item(key = "review") {
@@ -231,6 +291,7 @@ internal fun FlashcardSubjectScreen(
                         FlashcardLine(
                             card = card,
                             due = card.id in dueIds,
+                            sourceState = sourceStates[card.id],
                             open = openCard == card.id,
                             onToggle = { openCard = if (openCard == card.id) null else card.id },
                             onEdit = {
@@ -243,6 +304,49 @@ internal fun FlashcardSubjectScreen(
 
                 }
             }
+        }
+    }
+}
+
+/** Cards from a page edited since they were made; refreshing them always asks for confirmation first. */
+@Composable
+private fun RefreshNotice(
+    outdatedCount: Int,
+    pageTitles: List<String>,
+    message: String?,
+    canRefresh: Boolean,
+    onRefresh: () -> Unit
+) {
+    SurfaceCard(modifier = Modifier.fillMaxWidth(), tone = SurfaceTone.ATTENTION) {
+        Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+
+            if (outdatedCount > 0) {
+                Text(
+                    pluralStringResource(R.plurals.flashcards_refresh_notice, outdatedCount, outdatedCount),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    stringResource(
+                        R.string.flashcards_refresh_notice_help,
+                        pageTitles.joinToString().ifBlank { stringResource(R.string.flashcards_notion_untitled) }
+                    ),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
+            if (message != null) {
+                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+            }
+
+            if (outdatedCount > 0 && canRefresh) {
+                PrimaryButton(
+                    text = pluralStringResource(R.plurals.flashcards_refresh_button, outdatedCount, outdatedCount),
+                    onClick = onRefresh,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
         }
     }
 }
@@ -401,6 +505,7 @@ private fun NotionSourceLine(
 private fun FlashcardLine(
     card: StoredFlashcard,
     due: Boolean,
+    sourceState: FlashcardSourceState?,
     open: Boolean,
     onToggle: () -> Unit,
     onEdit: () -> Unit,
@@ -426,7 +531,19 @@ private fun FlashcardLine(
                 fontWeight = FontWeight.SemiBold
             )
 
-            if (due) DueTag(stringResource(R.string.flashcards_card_due_tag), DueTagKind.TODAY)
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+
+                if (due) DueTag(stringResource(R.string.flashcards_card_due_tag), DueTagKind.TODAY)
+
+                when (sourceState) {
+                    FlashcardSourceState.PAGE_CHANGED ->
+                        DueTag(stringResource(R.string.flashcards_source_changed_tag), DueTagKind.ATTENTION)
+                    FlashcardSourceState.NO_ACCESS ->
+                        DueTag(stringResource(R.string.flashcards_source_no_access_tag), DueTagKind.NEUTRAL)
+                    else -> Unit
+                }
+
+            }
 
         }
 

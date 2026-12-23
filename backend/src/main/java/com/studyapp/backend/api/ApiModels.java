@@ -18,6 +18,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
@@ -37,6 +38,7 @@ public final class ApiModels {
     public static final int MAX_NOTION_PAGE_TITLE_LENGTH = 200;
     public static final int WRONG_OPTION_COUNT = 3;
     public static final int MAX_OPTION_LENGTH = 300;
+    public static final int MAX_STATUS_PAGES = 20;
     private static final String UUID_PATTERN =
             "(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
@@ -195,9 +197,32 @@ public final class ApiModels {
 
     public record NotionPageSummary(String pageId, String title, String url, String lastEditedTime) {}
 
-    public record NotionPagePreview(String pageId, String title, String url, String content, boolean truncated) {}
+    public record NotionPagePreview(String pageId, String title, String url, String content, boolean truncated,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant lastEditedTime) {
+        public NotionPagePreview(String pageId, String title, String url, String content, boolean truncated) {
+            this(pageId, title, url, content, truncated, null);
+        }
+    }
 
-    public record NotionSource(String title, String content) {}
+    /**
+     * Text of a page as Gemini reads it. The page and its last edit stay on the server: Gemini gets no IDs or
+     * links, only the number of the source, and answers with that number.
+     */
+    public record NotionSource(String title, String content,
+            @JsonIgnore String pageId, @JsonIgnore Instant lastEditedTime) {
+        public NotionSource(String title, String content) {
+            this(title, content, null, null);
+        }
+    }
+
+    /** Pages whose last edit the app wants to know, to see whether cards made from them are outdated. */
+    public record NotionPagesStatusRequest(
+            @NotEmpty @Size(max = MAX_STATUS_PAGES) List<@NotNull @Valid NotionPageReference> pages
+    ) {}
+
+    /** [available] is false when the page was removed, its access was taken back or its account is gone. */
+    public record NotionPageStatus(String connectionId, String pageId, boolean available,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant lastEditedTime) {}
 
     public record NotionAuthorizationResponse(String authorizationUrl, String state) {}
 
@@ -209,11 +234,18 @@ public final class ApiModels {
      * [wrongOptions] holds the three wrong choices of a multiple-choice question, or none. [shortAnswer] is the
      * right choice when [answer] is too long to be one.
      */
+    /** A generated card; one made from a Notion page says which page and when it had last been edited. */
     public record Flashcard(String question, String answer,
             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String sourcePageId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant sourceEditedAt) {
         public Flashcard {
             wrongOptions = wrongOptions == null ? List.of() : List.copyOf(wrongOptions);
+        }
+
+        public Flashcard(String question, String answer, List<String> wrongOptions, String shortAnswer) {
+            this(question, answer, wrongOptions, shortAnswer, null, null);
         }
 
         public Flashcard(String question, String answer, List<String> wrongOptions) {
@@ -235,10 +267,19 @@ public final class ApiModels {
             List<@NotBlank @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String> wrongOptions,
             @JsonInclude(JsonInclude.Include.NON_NULL)
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
-            @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String shortAnswer
+            @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String shortAnswer,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @Pattern(regexp = UUID_PATTERN) String sourcePageId,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant sourceEditedAt
     ) {
         public SaveFlashcardRequest {
             wrongOptions = wrongOptions == null ? List.of() : wrongOptions;
+        }
+
+        public SaveFlashcardRequest(String subject, String question, String answer, List<String> wrongOptions,
+                String shortAnswer) {
+            this(subject, question, answer, wrongOptions, shortAnswer, null, null);
         }
 
         public SaveFlashcardRequest(String subject, String question, String answer, List<String> wrongOptions) {
@@ -247,6 +288,13 @@ public final class ApiModels {
 
         public SaveFlashcardRequest(String subject, String question, String answer) {
             this(subject, question, answer, List.of());
+        }
+
+        /** The page of a generated card comes with the time of its last edit, or neither comes. */
+        @JsonIgnore
+        @AssertTrue(message = "Informe a página de origem junto da data da última edição.")
+        public boolean isSourceValid() {
+            return (this.sourcePageId == null) == (this.sourceEditedAt == null);
         }
 
         /** Absent, or a real text: a blank one would be an empty choice. */
@@ -316,6 +364,44 @@ public final class ApiModels {
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer
     ) {}
+
+    /** Cards made from one Notion page that changed since, to be checked against its current text. */
+    public record FlashcardRefreshRequest(
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
+            @NotNull @Valid NotionPageReference page,
+            @NotEmpty @Size(max = MAX_GENERATED_FLASHCARDS) List<@NotNull @Valid FlashcardToRefresh> cards
+    ) {
+        @JsonIgnore
+        @AssertTrue(message = "Envie cada cartão uma única vez.")
+        public boolean isEachCardOnce() {
+            return this.cards == null || this.cards.stream().map(FlashcardToRefresh::id)
+                    .filter(Objects::nonNull).map(id -> id.toLowerCase(Locale.ROOT)).distinct().count()
+                    == this.cards.size();
+        }
+    }
+
+    public record FlashcardToRefresh(
+            @NotBlank @Pattern(regexp = UUID_PATTERN) String id,
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String question,
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer
+    ) {}
+
+    /** What to do with each card; a card missing here could not be checked and stays as it was. */
+    public record FlashcardRefreshResponse(Instant pageEditedAt, List<FlashcardRefreshResult> cards) {}
+
+    /** [question], [answer] and the choices are the corrected card, present only when [action] is UPDATE. */
+    public record FlashcardRefreshResult(String id, FlashcardRefreshAction action,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String question,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String answer,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer) {}
+
+    public enum FlashcardRefreshAction {
+        KEEP, UPDATE, REMOVE
+    }
 
     public record FlashcardReviewRequest(@NotNull ReviewDifficulty difficulty) {}
 

@@ -333,11 +333,14 @@ internal fun FlashcardForm(
     // All three blank means a card without its own choices; one or two filled is not valid.
     val chosenOptions = wrongOptions.map { it.trim() }.takeUnless { options -> options.all { it.isEmpty() } }.orEmpty()
     val isLongAnswer = answer.trim().length > MAX_OPTION_LENGTH
-    // Only an answer too long to be a choice keeps a short version.
+    // Only an answer too long to be a choice keeps a short version. A card changed by hand loses its Notion
+    // source, so a later edit of the page never marks or replaces it; saving it unchanged keeps the source.
     val card = StoredFlashcard(
         subject.trim(), question.trim(), answer.trim(), id, chosenOptions,
         shortAnswer.trim().takeIf { isLongAnswer && it.isNotEmpty() }
-    )
+    ).let { edited ->
+        if (original != null && edited == original.copy(sourcePageId = null, sourceEditedAt = null)) original else edited
+    }
     val action = rememberLocalSaveAction(save = { onSave(card) }, onSaved = onDismiss)
 
     AlertDialog(

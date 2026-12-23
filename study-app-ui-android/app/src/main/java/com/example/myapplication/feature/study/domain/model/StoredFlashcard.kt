@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.domain.model
 
+import java.time.Instant
 import java.util.Locale
 import java.util.UUID
 
@@ -9,6 +10,8 @@ const val MAX_OPTION_LENGTH = 300
 /**
  * [wrongOptions] holds the three wrong choices of a multiple-choice question, or none for older cards.
  * [shortAnswer] stands for an [answer] too long to be a choice; the full answer is shown after choosing.
+ * [sourcePageId] and [sourceEditedAt] name the Notion page a generated card came from and when that page had
+ * last been edited. A card written or edited by hand has neither, so it is never marked or replaced.
  */
 data class StoredFlashcard(
     val subject: String,
@@ -16,13 +19,26 @@ data class StoredFlashcard(
     val answer: String,
     val id: String = UUID.randomUUID().toString(),
     val wrongOptions: List<String> = emptyList(),
-    val shortAnswer: String? = null
+    val shortAnswer: String? = null,
+    val sourcePageId: String? = null,
+    val sourceEditedAt: Instant? = null
 ) {
+    /** True for a card generated from a Notion page, whose page can be checked for later edits. */
+    val hasNotionSource: Boolean get() = this.sourcePageId != null && this.sourceEditedAt != null
+
     fun isValid(): Boolean = isValidStudySubject(this.subject) && this.question.isNotBlank() &&
         this.question.length <= 500 && this.answer.isNotBlank() && this.answer.length <= 2000 &&
         listOf(this.subject, this.question, this.answer).none { '\u0000' in it } &&
         isValidShortAnswer(this.shortAnswer) &&
-        areValidWrongOptions(this.answer, this.wrongOptions, this.shortAnswer)
+        areValidWrongOptions(this.answer, this.wrongOptions, this.shortAnswer) &&
+        isValidNotionSource(this.sourcePageId, this.sourceEditedAt)
+}
+
+/** None, or a page ID with the time the page had last been edited. */
+fun isValidNotionSource(pageId: String?, editedAt: Instant?): Boolean = when {
+    pageId == null && editedAt == null -> true
+    pageId == null || editedAt == null -> false
+    else -> runCatching { UUID.fromString(pageId).toString() == pageId }.getOrDefault(false)
 }
 
 /** Absent, or a real text that fits among the choices. */
