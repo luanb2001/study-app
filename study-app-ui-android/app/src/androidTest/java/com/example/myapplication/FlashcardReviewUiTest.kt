@@ -13,6 +13,7 @@ import com.example.myapplication.feature.study.data.local.LocalStudyRepository
 import com.example.myapplication.feature.study.data.local.ReviewScheduleStore
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.domain.Flashcard
+import com.example.myapplication.feature.study.domain.FlashcardChoiceBuilder
 import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
@@ -208,16 +209,24 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         this.generator.wrongOptions["Unidade de força?"] = listOf("Pascal", "Watt", "Volt")
         // Options that repeat the answer are refused, and the card keeps revealing its answer.
         this.generator.wrongOptions["Unidade de energia?"] = listOf("joule ", "Watt", "Volt")
+        // A long answer comes back with a short version, which stands among the choices.
+        this.generator.wrongOptions["Explique a inércia."] = listOf("Atrito", "Gravidade", "Empuxo")
+        this.generator.shortAnswers["Explique a inércia."] = " Tendência de manter o movimento "
 
         val deck = runBlocking { this@FlashcardReviewUiTest.loader().load(this@FlashcardReviewUiTest.subject) }
 
         val asked = this.generator.optionRequests.single()
-        assertEquals(listOf("Unidade de força?", "Unidade de energia?"), asked.map { it.question })
+        // The review keeps related questions apart, so the order may change.
+        assertEquals(
+            setOf("Unidade de força?", "Unidade de energia?", "Explique a inércia."), asked.map { it.question }.toSet()
+        )
         assertEquals("Forças e movimento.", this.generator.optionStudies.single().single().description)
         val saved = this.studyDatabase.loadFlashcards(this.owner).associateBy { it.question }
         assertEquals(listOf("Pascal", "Watt", "Volt"), saved.getValue("Unidade de força?").wrongOptions)
         assertTrue(saved.getValue("Unidade de energia?").wrongOptions.isEmpty())
-        assertTrue(saved.getValue("Explique a inércia.").wrongOptions.isEmpty())
+        assertEquals(listOf("Atrito", "Gravidade", "Empuxo"), saved.getValue("Explique a inércia.").wrongOptions)
+        assertEquals("Tendência de manter o movimento", saved.getValue("Explique a inércia.").shortAnswer)
+        assertNull(saved.getValue("Unidade de força?").shortAnswer)
         assertEquals(
             listOf("Pascal", "Watt", "Volt"), deck.cards.single { it.question == "Unidade de força?" }.wrongOptions
         )
@@ -227,12 +236,41 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
             }
         )
 
-        runBlocking { this@FlashcardReviewUiTest.loader().load(this@FlashcardReviewUiTest.subject) }
+        val next = runBlocking { this@FlashcardReviewUiTest.loader().load(this@FlashcardReviewUiTest.subject) }
         assertEquals(listOf("Unidade de energia?"), this.generator.optionRequests.last().map { it.question })
 
+        // Whatever the order of the review, only the card without valid options keeps revealing its answer.
+        val withChoices = next.cards.associate { card ->
+            card.question to (FlashcardChoiceBuilder.build(
+                Flashcard(card.question, card.answer, card.wrongOptions, card.shortAnswer), seed = 1
+            ) != null)
+        }
+        assertEquals(
+            mapOf("Unidade de força?" to true, "Unidade de energia?" to false, "Explique a inércia." to true),
+            withChoices
+        )
+    }
+
+    @Test
+    fun aLongAnswerIsChosenByItsSummaryAndShownInFullAfterConfirming() {
+        val full = "Inércia é a tendência de um corpo manter seu estado de repouso ou de movimento. ".repeat(4).trim()
+        val card = StoredFlashcard(
+            this.subject, "O que é inércia?", full, wrongOptions = listOf("Atrito", "Gravidade", "Empuxo"),
+            shortAnswer = "Tendência de manter o movimento"
+        )
+        runBlocking { assertTrue(this@FlashcardReviewUiTest.studyRepository.saveGeneratedFlashcards(listOf(card))) }
+        this.generator.failure = FlashcardGenerationError.REMOTE
+
         this.launch {
-            this.awaitVisible(this.context.getString(R.string.flashcard_progress, 1, 3))
-            this.awaitVisible(this.context.getString(R.string.flashcard_confirm_choice), scroll = true)
+            this.awaitVisible(this.context.getString(R.string.flashcard_progress, 1, 1))
+            this.assertNotVisible(full)
+            this.click("Tendência de manter o movimento", scroll = true)
+            this.click(this.context.getString(R.string.flashcard_confirm_choice))
+            this.awaitVisible(this.context.getString(R.string.flashcard_choice_right), scroll = true)
+            this.awaitVisible(this.context.getString(R.string.flashcard_full_answer), scroll = true)
+            this.awaitVisible(full, scroll = true)
+            this.click(this.context.getString(R.string.flashcard_choice_easy), scroll = true)
+            this.awaitVisible(this.context.getString(R.string.flashcards_completed_title))
         }
     }
 
@@ -425,6 +463,7 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         @Volatile var notionFailure: FlashcardGenerationError? = null
         private var created = 0
         val wrongOptions = mutableMapOf<String, List<String>>()
+        val shortAnswers = mutableMapOf<String, String>()
         val optionRequests = mutableListOf<List<Flashcard>>()
         val optionStudies = mutableListOf<List<FlashcardStudyMetadata>>()
 
@@ -435,7 +474,9 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
             this.optionStudies += studies
 
             return Result.success(cards.mapNotNull { card ->
-                this.wrongOptions[card.question]?.let { card.copy(wrongOptions = it) }
+                this.wrongOptions[card.question]?.let {
+                    card.copy(wrongOptions = it, shortAnswer = this.shortAnswers[card.question])
+                }
             })
         }
 

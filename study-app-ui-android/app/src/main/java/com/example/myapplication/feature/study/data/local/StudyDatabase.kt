@@ -197,6 +197,10 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             db.execSQL("ALTER TABLE flashcards ADD COLUMN wrong_options TEXT NOT NULL DEFAULT '[]'")
         }
 
+        if (oldVersion < 8 && !this.hasColumn(db, "flashcards", "short_answer")) {
+            db.execSQL("ALTER TABLE flashcards ADD COLUMN short_answer TEXT")
+        }
+
     }
 
     private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
@@ -209,7 +213,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         db.execSQL("""
             CREATE TABLE flashcards (
                 account_id TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL,
-                question TEXT NOT NULL, answer TEXT NOT NULL, wrong_options TEXT NOT NULL DEFAULT '[]',
+                question TEXT NOT NULL, answer TEXT NOT NULL, wrong_options TEXT NOT NULL DEFAULT '[]', short_answer TEXT,
                 PRIMARY KEY (account_id, id)
             )
         """.trimIndent())
@@ -355,7 +359,8 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
     }
 
     fun loadFlashcards(accountId: String): List<StoredFlashcard> = super.readableDatabase.rawQuery(
-        "SELECT subject, question, answer, id, wrong_options FROM flashcards WHERE account_id = ? ORDER BY subject, id",
+        "SELECT subject, question, answer, id, wrong_options, short_answer FROM flashcards " +
+            "WHERE account_id = ? ORDER BY subject, id",
         arrayOf(accountId)
     ).use { cursor ->
         buildList {
@@ -364,7 +369,8 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
                 add(
                     StoredFlashcard(
                         cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
-                        this@StudyDatabase.wrongOptions(JSONArray(cursor.getString(4)))
+                        this@StudyDatabase.wrongOptions(JSONArray(cursor.getString(4))),
+                        cursor.getString(5)
                     )
                 )
             }
@@ -416,10 +422,13 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         removed > 0
     }
 
-    /** Cards without wrong options keep the payload of the cards made before multiple choice. */
+    /** Cards without wrong options or a short answer keep the payload of older cards. */
     private fun StoredFlashcard.toPayload() = JSONObject()
         .put("subject", this.subject).put("question", this.question).put("answer", this.answer)
-        .apply { if (wrongOptions.isNotEmpty()) put("wrongOptions", JSONArray(wrongOptions)) }
+        .apply {
+            if (wrongOptions.isNotEmpty()) put("wrongOptions", JSONArray(wrongOptions))
+            shortAnswer?.let { put("shortAnswer", it) }
+        }
 
     private fun flashcardValues(accountId: String, id: String, payload: JSONObject) = ContentValues().apply {
         put("account_id", accountId)
@@ -428,6 +437,8 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         put("question", payload.getString("question"))
         put("answer", payload.getString("answer"))
         put("wrong_options", JSONArray(wrongOptions(payload.optJSONArray("wrongOptions") ?: JSONArray())).toString())
+        // optString would turn a missing short answer into an empty text.
+        put("short_answer", if (payload.isNull("shortAnswer")) null else payload.getString("shortAnswer"))
     }
 
     private fun wrongOptions(options: JSONArray): List<String> = (0 until options.length()).map { options.getString(it) }
@@ -1491,7 +1502,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         const val UPSERT = "UPSERT"
         const val DELETE = "DELETE"
         private const val DATABASE_NAME = "study_app.db"
-        private const val DATABASE_VERSION = 7
+        private const val DATABASE_VERSION = 8
         private const val LEGACY_MIGRATION_KEY = "legacy_data_migrated_to_sqlite"
         private const val LEGACY_STUDIES_KEY = "user_study_entries"
         private const val LEGACY_SCHEDULED_KEY = "user_scheduled_studies"

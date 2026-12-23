@@ -26,11 +26,15 @@ data class FlashcardStudyMetadata(
     val sessionCount: Int
 )
 
-/** [wrongOptions] are the three wrong choices of a multiple-choice question, when the card has them. */
+/**
+ * [wrongOptions] are the three wrong choices of a multiple-choice question, when the card has them.
+ * [shortAnswer] is the right choice when [answer] is too long to be one.
+ */
 data class Flashcard(
     val question: String,
     val answer: String,
-    val wrongOptions: List<String> = emptyList()
+    val wrongOptions: List<String> = emptyList(),
+    val shortAnswer: String? = null
 )
 
 data class NotionConnection(

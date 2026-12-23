@@ -135,7 +135,7 @@ private fun FlashcardChoiceRow(letter: String, text: String, look: ChoiceLook, e
 
 /** Says whether the pick was right and, when it was not, which choice was. */
 @Composable
-internal fun FlashcardChoiceFeedback(choices: FlashcardChoices, selected: String?) {
+internal fun FlashcardChoiceFeedback(choices: FlashcardChoices, selected: String?, fullAnswer: String? = null) {
     val right = selected == choices.options[choices.correctIndex]
     val colors = MaterialTheme.colorScheme
     val container = if (right) colors.primaryContainer else colors.errorContainer
@@ -162,6 +162,18 @@ internal fun FlashcardChoiceFeedback(choices: FlashcardChoices, selected: String
         if (!right) {
             Text(stringResource(R.string.flashcard_choice_wrong_help), style = MaterialTheme.typography.bodyMedium,
                 color = content)
+        }
+
+        // The right choice was a short version; the card's own answer comes after choosing.
+        fullAnswer?.let { answer ->
+            Text(
+                stringResource(R.string.flashcard_full_answer),
+                modifier = Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = content
+            )
+            Text(answer, style = MaterialTheme.typography.bodyMedium, color = content)
         }
 
     }

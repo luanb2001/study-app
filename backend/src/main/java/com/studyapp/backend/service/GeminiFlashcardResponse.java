@@ -56,17 +56,21 @@ final class GeminiFlashcardResponse {
                 JsonNode item = array.get(index);
 
                 // A reordered item would give one question the options of another; it is left out.
-                if (!item.isObject() || item.size() != 3 || !item.path("answerKind").isTextual()
-                        || !item.path("question").isTextual()
+                if (!item.isObject() || item.size() != 4 || !item.path("answerKind").isTextual()
+                        || !item.path("question").isTextual() || !item.path("shortAnswer").isTextual()
                         || !this.sameText(item.get("question").textValue(), card.question())) {
                     continue;
                 }
 
                 List<String> wrongOptions = this.optionalWrongOptions(item.path("wrongOptions"));
+                // An answer that fits among the choices is shown as it is.
+                String shortAnswer = card.answer().strip().length() > MAX_OPTION_LENGTH
+                        ? item.get("shortAnswer").textValue().strip() : null;
 
-                if (wrongOptions != null && this.isFair(request.subject(), card.question(), card.answer(), wrongOptions)) {
+                if (wrongOptions != null && (shortAnswer == null || !shortAnswer.isEmpty())
+                        && this.isFair(request.subject(), card, wrongOptions, shortAnswer)) {
                     cards.add(new Flashcard(card.question().strip(), card.answer().strip(),
-                            wrongOptions.stream().map(String::strip).toList()));
+                            wrongOptions.stream().map(String::strip).toList(), shortAnswer));
                 }
 
             }
@@ -162,9 +166,12 @@ final class GeminiFlashcardResponse {
         return List.copyOf(cards);
     }
 
-    private boolean isFair(String subject, String question, String answer, List<String> wrongOptions) {
-        return this.validator.validate(new SaveFlashcardRequest(subject, question, answer, wrongOptions)).isEmpty()
-                && !this.givesAnswerAway(answer, wrongOptions);
+    private boolean isFair(String subject, FlashcardWithoutOptions card, List<String> wrongOptions,
+            String shortAnswer) {
+        var saved = new SaveFlashcardRequest(subject, card.question(), card.answer(), wrongOptions, shortAnswer);
+
+        return this.validator.validate(saved).isEmpty()
+                && !this.givesAnswerAway(shortAnswer == null ? card.answer() : shortAnswer, wrongOptions);
     }
 
     /** A right answer far longer than every wrong one is chosen by its length alone. */

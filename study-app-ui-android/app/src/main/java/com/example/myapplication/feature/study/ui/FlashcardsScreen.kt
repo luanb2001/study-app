@@ -265,7 +265,10 @@ internal fun FlashcardSessionContent(
                 Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
 
                 if (choices != null) {
-                    FlashcardChoiceFeedback(choices, selectedChoice)
+                    FlashcardChoiceFeedback(
+                        choices, selectedChoice,
+                        fullAnswer = currentCard.answer.trim().takeIf { it != choices.options[choices.correctIndex] }
+                    )
                 } else {
                     Text(
                         text = stringResource(R.string.flashcard_difficulty_help),

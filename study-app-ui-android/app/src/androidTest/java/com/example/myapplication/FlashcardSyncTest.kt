@@ -79,18 +79,27 @@ class FlashcardSyncTest {
             }
 
             val choice = this.card.copy(wrongOptions = listOf("Pascal", "Joule", "Watt"))
+            val summarized = this.card.copy(
+                id = UUID.randomUUID().toString(), answer = "Força é massa vezes aceleração. ".repeat(10).trim(),
+                wrongOptions = listOf("Pascal", "Joule", "Watt"), shortAnswer = "Massa vezes aceleração"
+            )
 
             StudyDatabase(this.context, name).use { db ->
                 assertEquals(listOf(this.card), db.loadFlashcards(owner))
                 assertTrue(db.saveFlashcard(owner, choice, false))
+                assertTrue(db.saveFlashcard(owner, summarized, true))
                 assertTrue(db.saveFlashcard(owner, this.card.copy(id = UUID.randomUUID().toString()), true))
             }
 
             StudyDatabase(this.context, name).use { db ->
                 assertEquals(choice, db.loadFlashcards(owner).single { it.id == choice.id })
+                assertEquals(summarized, db.loadFlashcards(owner).single { it.id == summarized.id })
                 val payloads = db.pendingChanges(owner, 10).map { checkNotNull(it.payload) }
                 assertEquals("Joule", payloads.first().getJSONArray("wrongOptions").getString(1))
+                assertFalse(payloads.first().has("shortAnswer"))
+                assertEquals("Massa vezes aceleração", payloads[1].getString("shortAnswer"))
                 assertFalse(payloads.last().has("wrongOptions"))
+                assertFalse(payloads.last().has("shortAnswer"))
             }
         } finally {
             this.context.deleteDatabase(name)

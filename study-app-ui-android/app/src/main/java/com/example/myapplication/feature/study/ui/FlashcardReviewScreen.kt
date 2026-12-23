@@ -48,12 +48,17 @@ import java.util.Locale
 import java.util.UUID
 
 private val cardsSaver = listSaver<List<StoredFlashcard>, Any>(
-    save = { cards -> cards.flatMap { listOf(it.subject, it.question, it.answer, it.id, ArrayList(it.wrongOptions)) } },
+    // An empty text stands for no short answer, since the saved list holds no nulls.
+    save = { cards ->
+        cards.flatMap {
+            listOf(it.subject, it.question, it.answer, it.id, ArrayList(it.wrongOptions), it.shortAnswer.orEmpty())
+        }
+    },
     restore = { values ->
-        values.chunked(5).map { (subject, question, answer, id, wrongOptions) ->
+        values.chunked(6).map { card ->
             @Suppress("UNCHECKED_CAST")
-            StoredFlashcard(subject as String, question as String, answer as String, id as String,
-                wrongOptions as List<String>)
+            StoredFlashcard(card[0] as String, card[1] as String, card[2] as String, card[3] as String,
+                card[4] as List<String>, (card[5] as String).ifEmpty { null })
         }
     }
 )
@@ -181,7 +186,7 @@ internal fun FlashcardReviewScreen(
 
         if (ratings.size < cards.size) {
             FlashcardSessionContent(
-                cards = cards.map { Flashcard(it.question, it.answer, it.wrongOptions) },
+                cards = cards.map { Flashcard(it.question, it.answer, it.wrongOptions, it.shortAnswer) },
                 currentCardIndex = ratings.size,
                 isAnswerRevealed = isAnswerRevealed,
                 onRevealAnswer = { isAnswerRevealed = true },

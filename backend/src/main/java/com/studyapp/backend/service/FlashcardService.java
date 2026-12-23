@@ -100,14 +100,14 @@ public class FlashcardService {
 
     private void publishFlashcard(String userId, StoredFlashcard flashcard) {
         var payload = new SaveFlashcardRequest(flashcard.subject(), flashcard.question(), flashcard.answer(),
-                flashcard.wrongOptions());
+                flashcard.wrongOptions(), flashcard.shortAnswer());
         this.syncService.publishDirectChange(userId, SyncEntityType.FLASHCARD, flashcard.id().toString(),
                 SyncOperation.UPSERT, payload);
     }
 
     private StoredFlashcard flashcard(UUID id, SaveFlashcardRequest request) {
         return new StoredFlashcard(id, request.subject(), request.question(), request.answer(),
-                request.wrongOptions());
+                request.wrongOptions(), request.shortAnswer());
     }
 
     private ResourceNotFoundException notFound() {

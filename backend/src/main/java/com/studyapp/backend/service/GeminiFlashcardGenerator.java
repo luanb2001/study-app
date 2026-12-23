@@ -41,7 +41,8 @@ public class GeminiFlashcardGenerator {
     // Gemini writes the properties in this order. Naming the kind of answer first keeps the four choices alike.
     private static final Map<String, Object> CARD_SCHEMA = schema(
             "question", "answerKind", "answer", "wrongOptions");
-    private static final Map<String, Object> OPTIONS_SCHEMA = schema("question", "answerKind", "wrongOptions");
+    private static final Map<String, Object> OPTIONS_SCHEMA = schema(
+            "question", "answerKind", "shortAnswer", "wrongOptions");
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -71,7 +72,7 @@ public class GeminiFlashcardGenerator {
         this.timeout = timeout;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         this.prompt = new ClassPathResource("prompts/flashcards-v3.txt").getContentAsString(StandardCharsets.UTF_8);
-        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v1.txt")
+        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v2.txt")
                 .getContentAsString(StandardCharsets.UTF_8);
     }
 
