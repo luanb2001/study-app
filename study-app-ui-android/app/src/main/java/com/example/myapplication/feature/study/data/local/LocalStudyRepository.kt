@@ -21,6 +21,7 @@ import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.model.StudyProgressSummary
+import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
 import com.example.myapplication.feature.study.domain.model.stableReviewId
 import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
@@ -38,6 +39,7 @@ class LocalStudyRepository(
 ) : StudyRepository {
     private val accountSessionStore = AccountSessionStore(context)
     private val cards = mutableStateListOf(*this.studyDataStore.flashcards().toTypedArray())
+    private val notionSources = mutableStateListOf(*this.studyDataStore.subjectNotionSources().toTypedArray())
 
     override fun flashcards(): List<StoredFlashcard> = this.cards.toList()
 
@@ -57,11 +59,32 @@ class LocalStudyRepository(
         this@LocalStudyRepository.studyDataStore.flashcardReviewState(subject)
     }
 
-    override suspend fun saveFlashcardNotionSource(
-        subject: String, connectionId: String?, pageIds: List<String>
-    ): Boolean = this.saveLocalChange {
-        this.studyDataStore.saveFlashcardNotionSource(subject, connectionId, pageIds)
-        false
+    override fun subjectNotionSources(): List<SubjectNotionSource> = this.notionSources.toList()
+
+    override suspend fun linkNotionPage(
+        subject: String, connectionId: String, pageId: String, pageTitle: String
+    ): Boolean {
+        var linked = false
+        val saved = this.saveLocalChange {
+            linked = this.studyDataStore.linkNotionPage(subject, connectionId, pageId, pageTitle)
+            linked
+        }
+        return saved && linked
+    }
+
+    override suspend fun unlinkNotionPage(id: String): Boolean = this.saveLocalChange {
+        this.studyDataStore.unlinkNotionPage(id)
+    }
+
+    override suspend fun replaceNotionPages(
+        subject: String, connectionId: String, pages: Map<String, String>
+    ): Boolean {
+        var replaced = false
+        val saved = this.saveLocalChange {
+            replaced = this.studyDataStore.replaceNotionPages(subject, connectionId, pages)
+            replaced
+        }
+        return saved && replaced
     }
 
     override suspend fun completeFlashcardReview(
@@ -211,6 +234,7 @@ class LocalStudyRepository(
     @Synchronized
     fun refreshFromDatabase() {
         val cards = this.studyDataStore.flashcards()
+        val notionSources = this.studyDataStore.subjectNotionSources()
         val studies = this.studyDataStore.loadStudies()
         val scheduled = this.studyDataStore.loadScheduledStudies()
         val reviews = this.reviewScheduleStore.load()
@@ -218,6 +242,8 @@ class LocalStudyRepository(
         Snapshot.withMutableSnapshot {
             this.cards.clear()
             this.cards.addAll(cards)
+            this.notionSources.clear()
+            this.notionSources.addAll(notionSources)
             this.pendingChanges.intValue = pending
             this.studyEntries.clear()
             this.studyEntries.addAll(studies)

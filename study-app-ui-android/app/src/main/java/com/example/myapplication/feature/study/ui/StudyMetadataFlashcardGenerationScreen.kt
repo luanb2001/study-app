@@ -29,7 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.MAX_NOTION_FLASHCARD_PAGES
+import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
+import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.prepareStudyFlashcardRequest
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
@@ -45,23 +48,39 @@ internal fun StudyMetadataFlashcardGenerationScreen(
     flashcardGenerator: FlashcardGenerator,
     notionPageSourceProvider: NotionPageSourceProvider?,
     onSave: suspend (List<StoredFlashcard>) -> Boolean,
-    onNotionSourceChosen: suspend (String?, List<String>) -> Boolean,
-    onClose: () -> Unit
+    onNotionSourceChosen: suspend (String, Map<String, String>) -> Boolean,
+    onClose: () -> Unit,
+    notionSources: List<SubjectNotionSource> = emptyList()
 ) {
     val preparedRequest = remember(subject, studies) {
         prepareStudyFlashcardRequest(subject, studies)
     }
     val coroutineScope = rememberCoroutineScope()
     var confirmed by rememberSaveable(subject) { mutableStateOf(false) }
-    var notionConnectionId by rememberSaveable(subject) { mutableStateOf<String?>(null) }
-    var notionPageIds by rememberSaveable(subject) { mutableStateOf(emptyList<String>()) }
+    // The pages linked to the subject come already chosen; new ones are read before being sent.
+    val firstLinked = notionSources.firstOrNull()?.connectionId
+    var notionConnectionId by rememberSaveable(subject) { mutableStateOf(firstLinked) }
+    var notionPageIds by rememberSaveable(subject) {
+        mutableStateOf(notionSources.filter { it.connectionId == firstLinked }.map { it.pageId })
+    }
+    var notionPageTitles by remember(subject) {
+        mutableStateOf(notionSources.associate { it.pageId to it.pageTitle })
+    }
     var notionPreviewed by remember(subject) { mutableStateOf(false) }
+    // Linked pages were read when they were linked; only a new page needs its preview first.
+    val linkedPageIds = notionSources.filter { it.connectionId == notionConnectionId }.map { it.pageId }.toSet()
+    // Pages of the other accounts linked to the subject also count, up to the limit.
+    val otherAccountPages = notionSources
+        .filter { it.connectionId != notionConnectionId }
+        .map { NotionPageLink(it.connectionId, it.pageId) }
+        .take((MAX_NOTION_FLASHCARD_PAGES - notionPageIds.size).coerceAtLeast(0))
 
     if (confirmed) {
         GeneratedFlashcardsScreen(
             request = preparedRequest.request.copy(
                 notionConnectionId = notionConnectionId.takeIf { notionPageIds.isNotEmpty() },
-                notionPageIds = notionPageIds
+                notionPageIds = notionPageIds,
+                notionPages = otherAccountPages
             ),
             flashcardGenerator = flashcardGenerator,
             onSave = onSave,
@@ -155,12 +174,14 @@ internal fun StudyMetadataFlashcardGenerationScreen(
             NotionSourceSection(
                 subject = subject,
                 notionPageSourceProvider = notionPageSourceProvider,
-                selection = NotionSelection(notionConnectionId, notionPageIds, notionPreviewed),
+                selection = NotionSelection(notionConnectionId, notionPageIds, notionPreviewed, notionPageTitles),
                 onSelectionChange = { selection ->
                     notionConnectionId = selection.connectionId
                     notionPageIds = selection.pageIds
                     notionPreviewed = selection.previewed
-                }
+                    notionPageTitles = notionPageTitles + selection.pageTitles
+                },
+                maxPages = MAX_NOTION_FLASHCARD_PAGES - notionSources.count { it.connectionId != notionConnectionId }
             )
         }
 
@@ -173,12 +194,18 @@ internal fun StudyMetadataFlashcardGenerationScreen(
         PrimaryButton(
             onClick = {
                 confirmed = true
-                coroutineScope.launch {
-                    onNotionSourceChosen(notionConnectionId.takeIf { notionPageIds.isNotEmpty() }, notionPageIds)
+                val connectionId = notionConnectionId
+
+                if (connectionId != null) {
+                    coroutineScope.launch {
+                        onNotionSourceChosen(connectionId, notionPageIds.associateWith { notionPageTitles[it].orEmpty() })
+                    }
                 }
+
             },
-            enabled = preparedRequest.request.studies.isNotEmpty() &&
-                (notionPageIds.isEmpty() || notionPreviewed),
+            // Linked pages are enough material, even without studies with descriptions.
+            enabled = (preparedRequest.request.studies.isNotEmpty() || notionPageIds.isNotEmpty() ||
+                otherAccountPages.isNotEmpty()) && (notionPageIds.all { it in linkedPageIds } || notionPreviewed),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.flashcards_study_generation_confirm))

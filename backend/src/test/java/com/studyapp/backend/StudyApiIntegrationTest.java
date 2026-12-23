@@ -24,6 +24,7 @@ import java.util.UUID;
 import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -43,6 +44,9 @@ class StudyApiIntegrationTest {
 
     @MockitoBean
     private AccountEmailSender emailSender;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void exposesOnlyReadinessToUnauthenticatedProbes(@Autowired ApplicationContext context) throws Exception {
@@ -590,6 +594,122 @@ class StudyApiIntegrationTest {
                 (id, user_id, subject, subject_key, due_date, interval_index)
                 VALUES (?, ?, 'Same subject', 'same subject', ?, 0)
                 """, UUID.randomUUID().toString(), secondOwner, LocalDate.now());
+    }
+
+    @Test
+    void syncsNotionLinksOfASubjectKeepsThemOnRenameAndDeletesThemWithTheAccount() throws Exception {
+        String token = this.bearer(this.registerAccount());
+        String connectionId = UUID.randomUUID().toString();
+        String linkId = UUID.randomUUID().toString();
+        this.syncNotionLink(token, linkId, 0, "Biologia", connectionId, "Organelas").andExpect(status().isOk())
+                .andExpect(jsonPath("$.accepted[0].version").value(1));
+
+        // Renaming the subject keeps the same link, now under the new name.
+        this.syncNotionLink(token, linkId, 1, "Biologia celular", connectionId, "Organelas")
+                .andExpect(status().isOk());
+        assertThat(this.jdbcTemplate.queryForObject(
+                "SELECT subject_key FROM subject_notion_sources WHERE id = ?", String.class, linkId))
+                .isEqualTo("biologia celular");
+        JsonNode download = this.objectMapper.readTree(this.mockMvc.perform(post("/api/sync")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursor\":0,\"changes\":[]}"))
+                .andReturn().getResponse().getContentAsString());
+        JsonNode last = download.path("changes").get(download.path("changes").size() - 1);
+        assertThat(last.path("entityType").asText()).isEqualTo("SUBJECT_NOTION_SOURCE");
+        assertThat(last.path("payload").path("subject").asText()).isEqualTo("Biologia celular");
+
+        for (int page = 2; page <= 5; page++) {
+            this.syncNotionLink(token, UUID.randomUUID().toString(), 0, " biologia CELULAR ", connectionId,
+                    "Página " + page).andExpect(status().isOk());
+        }
+
+        // A sixth page in the same subject goes over the limit; another subject still accepts it.
+        this.syncNotionLink(token, UUID.randomUUID().toString(), 0, "Biologia celular", connectionId, "Sexta")
+                .andExpect(status().is4xxClientError());
+        this.syncNotionLink(token, UUID.randomUUID().toString(), 0, "Química", connectionId, "Sexta")
+                .andExpect(status().isOk());
+
+        String extraField = """
+                {"cursor":0,"changes":[{"changeId":"%s","entityType":"SUBJECT_NOTION_SOURCE","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":0,"payload":{"subject":"Física","connectionId":"%s",
+                 "pageId":"%s","pageTitle":"Ondas","url":"https://example.test"}}]}
+                """.formatted(UUID.randomUUID(), UUID.randomUUID(), connectionId, UUID.randomUUID());
+        String notUuid = """
+                {"cursor":0,"changes":[{"changeId":"%s","entityType":"SUBJECT_NOTION_SOURCE","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":0,"payload":{"subject":"Física","connectionId":"%s",
+                 "pageId":"pagina","pageTitle":"Ondas"}}]}
+                """.formatted(UUID.randomUUID(), UUID.randomUUID(), connectionId);
+        String longTitle = """
+                {"cursor":0,"changes":[{"changeId":"%s","entityType":"SUBJECT_NOTION_SOURCE","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":0,"payload":{"subject":"Física","connectionId":"%s",
+                 "pageId":"%s","pageTitle":"%s"}}]}
+                """.formatted(UUID.randomUUID(), UUID.randomUUID(), connectionId, UUID.randomUUID(), "x".repeat(201));
+
+        for (String invalid : List.of(extraField, notUuid, longTitle)) {
+            this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().is4xxClientError());
+        }
+
+        String unlink = """
+                {"cursor":0,"changes":[{"changeId":"%s","entityType":"SUBJECT_NOTION_SOURCE","entityId":"%s",
+                 "operation":"DELETE","baseVersion":2}]}
+                """.formatted(UUID.randomUUID(), linkId);
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(unlink))
+                .andExpect(status().isOk());
+        assertThat(this.notionLinkCount(linkId)).isZero();
+
+        String userId = this.jdbcTemplate.queryForObject(
+                "SELECT user_id FROM subject_notion_sources FETCH FIRST 1 ROW ONLY", String.class);
+        this.mockMvc.perform(delete("/api/account").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"correct-horse-battery\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(this.jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM subject_notion_sources WHERE user_id = ?", Integer.class, userId)).isZero();
+    }
+
+    @Test
+    void studyGenerationAcceptsLinkedNotionPagesWithoutStudies() throws Exception {
+        String route = "/api/flashcards/generate-from-studies";
+        String token = this.bearer(this.registerAccount());
+        String page = "{\"connectionId\":\"%s\",\"pageId\":\"%s\"}";
+        String withPages = "{\"subject\":\"Astro\",\"studies\":[],\"notionPages\":[%s]}";
+        String sixPages = String.join(",", Collections.nCopies(6,
+                page.formatted(UUID.randomUUID(), UUID.randomUUID())));
+
+        this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":\"Astro\",\"studies\":[]}"))
+                .andExpect(status().isBadRequest());
+        this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(withPages.formatted(sixPages)))
+                .andExpect(status().isBadRequest());
+        this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(withPages.formatted(page.formatted("conta", UUID.randomUUID()))))
+                .andExpect(status().isBadRequest());
+
+        // A page of an account that is not connected is left out, so only the studies would count.
+        this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(withPages.formatted(page.formatted(UUID.randomUUID(), UUID.randomUUID()))))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    private org.springframework.test.web.servlet.ResultActions syncNotionLink(
+            String token, String linkId, long baseVersion, String subject, String connectionId, String title)
+            throws Exception {
+        String change = """
+                {"cursor":0,"changes":[{"changeId":"%s","entityType":"SUBJECT_NOTION_SOURCE","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":%d,"payload":{"subject":"%s","connectionId":"%s",
+                 "pageId":"%s","pageTitle":"%s"}}]}
+                """.formatted(UUID.randomUUID(), linkId, baseVersion, subject, connectionId,
+                UUID.nameUUIDFromBytes(linkId.getBytes()), title);
+        return this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                .contentType(MediaType.APPLICATION_JSON).content(change));
+    }
+
+    private int notionLinkCount(String linkId) {
+        return this.jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM subject_notion_sources WHERE id = ?", Integer.class, linkId);
     }
 
     @Test

@@ -21,6 +21,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.FlashcardReviewLoader
 import com.example.myapplication.feature.study.domain.FlashcardReviewSettings
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
+import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
@@ -79,8 +80,8 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         val saved = (1..3).map { StoredFlashcard(this.subject, "Salva $it", "Resposta") }
         runBlocking {
             assertTrue(this@FlashcardReviewUiTest.studyRepository.saveGeneratedFlashcards(saved))
-            assertTrue(this@FlashcardReviewUiTest.studyRepository.saveFlashcardNotionSource(
-                " física ", "conexao", listOf("pagina")
+            assertTrue(this@FlashcardReviewUiTest.studyRepository.linkNotionPage(
+                " física ", "conexao", "pagina", "Leis de Newton"
             ))
         }
 
@@ -89,7 +90,7 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
             val request = this.generator.requests.single()
             assertEquals(7, request.cardCount)
             assertEquals(saved.map { it.question }.toSet(), request.previousQuestions.toSet())
-            assertEquals("conexao" to listOf("pagina"), request.notionConnectionId to request.notionPageIds)
+            assertEquals(listOf(NotionPageLink("conexao", "pagina")), request.notionPages)
             assertEquals("Forças e movimento.", request.studies.single().description)
 
             this.rate(1..4, 10, R.string.flashcard_hard)
@@ -343,14 +344,63 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
     @Test
     fun usesOnlyTheStudiesWhenTheNotionConnectionIsGone() = runBlocking {
         val test = this@FlashcardReviewUiTest
-        test.studyRepository.saveFlashcardNotionSource(test.subject, "conexao", listOf("pagina"))
+        assertTrue(test.studyRepository.linkNotionPage(test.subject, "conexao", "pagina", "Leis"))
         test.generator.notionFailure = FlashcardGenerationError.NOTION_MISSING
 
         val deck = test.loader().load(test.subject)
 
         assertNull(deck.failure)
         assertEquals(10, deck.cards.size)
-        assertEquals(listOf(listOf("pagina"), emptyList()), test.generator.requests.map { it.notionPageIds })
+        assertEquals(
+            listOf(listOf("pagina"), emptyList()), test.generator.requests.map { it.notionPages.map { page -> page.pageId } }
+        )
+    }
+
+    @Test
+    fun aSubjectWithoutStudyDescriptionsIsReviewedWithItsLinkedPages() = runBlocking {
+        val test = this@FlashcardReviewUiTest
+        assertTrue(test.studyRepository.linkNotionPage("Química", "conexao", "pagina-1", "Ligações"))
+        assertTrue(test.studyRepository.linkNotionPage("Química", "outra-conta", "pagina-2", "Ácidos"))
+
+        val deck = test.loader().load("Química")
+
+        val request = test.generator.requests.single()
+        assertNull(deck.failure)
+        assertTrue(request.studies.isEmpty())
+        assertEquals(
+            setOf(NotionPageLink("conexao", "pagina-1"), NotionPageLink("outra-conta", "pagina-2")),
+            request.notionPages.toSet()
+        )
+    }
+
+    @Test
+    fun wrongOptionsAreAskedWithTheLinkedPagesOfTheSubject() = runBlocking {
+        val test = this@FlashcardReviewUiTest
+        assertTrue(test.studyRepository.saveGeneratedFlashcards(List(10) { StoredFlashcard(test.subject, "P$it", "R$it") }))
+        assertTrue(test.studyRepository.linkNotionPage(test.subject, "conexao", "pagina", "Leis"))
+
+        test.loader().load(test.subject)
+
+        assertEquals(listOf(NotionPageLink("conexao", "pagina")), test.generator.optionNotionPages.single())
+    }
+
+    @Test
+    fun aSubjectLinksAtMostFivePagesAndKeepsTheLinkThroughTheSync() = runBlocking {
+        val test = this@FlashcardReviewUiTest
+
+        for (page in 1..5) {
+            assertTrue(test.studyRepository.linkNotionPage(test.subject, "conexao", "pagina-$page", "Página $page"))
+        }
+
+        assertFalse(test.studyRepository.linkNotionPage(test.subject, "conexao", "pagina-6", "Página 6"))
+        // The same page again only renames it; it does not count as a new one.
+        assertTrue(test.studyRepository.linkNotionPage(" FÍSICA ", "conexao", "pagina-1", "Primeira"))
+        val sources = test.studyRepository.subjectNotionSources()
+        assertEquals(5, sources.size)
+        assertEquals("Primeira", sources.single { it.pageId == "pagina-1" }.pageTitle)
+
+        assertTrue(test.studyRepository.unlinkNotionPage(sources.first().id))
+        assertEquals(4, test.studyRepository.subjectNotionSources().size)
     }
 
     @Test
@@ -466,12 +516,15 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         val shortAnswers = mutableMapOf<String, String>()
         val optionRequests = mutableListOf<List<Flashcard>>()
         val optionStudies = mutableListOf<List<FlashcardStudyMetadata>>()
+        val optionNotionPages = mutableListOf<List<NotionPageLink>>()
 
         override suspend fun completeWrongOptions(
-            subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+            subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>,
+            notionPages: List<NotionPageLink>
         ): Result<List<Flashcard>> {
             this.optionRequests += cards
             this.optionStudies += studies
+            this.optionNotionPages += notionPages
 
             return Result.success(cards.mapNotNull { card ->
                 this.wrongOptions[card.question]?.let {
@@ -483,7 +536,7 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         override suspend fun generate(request: FlashcardGenerationRequest): Result<List<Flashcard>> {
             this.requests += request
             this.gate?.await()
-            val reason = this.failure ?: this.notionFailure?.takeIf { request.notionPageIds.isNotEmpty() }
+            val reason = this.failure ?: this.notionFailure?.takeIf { request.notionPages.isNotEmpty() }
 
             if (reason != null) return Result.failure(FlashcardGenerationFailure(reason))
 

@@ -22,6 +22,8 @@ import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
+import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
+import com.example.myapplication.feature.study.domain.MAX_NOTION_FLASHCARD_PAGES
 import com.example.myapplication.feature.study.domain.model.stableReviewId
 import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import java.time.LocalDate
@@ -126,6 +128,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         this.createSyncRejections(db)
         this.createFlashcards(db)
         this.createFlashcardReviews(db)
+        this.createSubjectNotionSources(db)
         db.execSQL("CREATE INDEX idx_study_account_date ON study_entries(account_id, study_date)")
         db.execSQL("CREATE INDEX idx_scheduled_account_date ON scheduled_studies(account_id, study_date)")
         db.execSQL("CREATE INDEX idx_pending_account_created ON pending_changes(account_id, created_at)")
@@ -201,6 +204,11 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             db.execSQL("ALTER TABLE flashcards ADD COLUMN short_answer TEXT")
         }
 
+        if (oldVersion < 9) {
+            this.createSubjectNotionSources(db)
+            this.moveDeviceNotionSources(db)
+        }
+
     }
 
     private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
@@ -218,6 +226,77 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             )
         """.trimIndent())
     }
+
+    private fun createSubjectNotionSources(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS subject_notion_sources (
+                account_id TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL, subject_key TEXT NOT NULL,
+                connection_id TEXT NOT NULL, page_id TEXT NOT NULL, page_title TEXT NOT NULL,
+                PRIMARY KEY (account_id, id)
+            )
+        """.trimIndent())
+    }
+
+    /**
+     * Pages chosen before version 9 stayed on this device. They become synchronized links, queued in the same
+     * upgrade, and the old columns are cleared. The title is unknown until the page is chosen again.
+     */
+    private fun moveDeviceNotionSources(db: SQLiteDatabase) {
+        val rows = db.rawQuery(
+            "SELECT account_id, subject_key, notion_connection_id, notion_page_ids FROM flashcard_review_settings " +
+                "WHERE notion_connection_id IS NOT NULL",
+            null
+        ).use { cursor ->
+            buildList {
+
+                while (cursor.moveToNext()) {
+                    add(listOf(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3)))
+                }
+
+            }
+        }
+
+        for ((accountId, subjectKey, connectionId, pageIdsJson) in rows) {
+            val subject = this.subjectName(db, accountId, subjectKey)
+            val pageIds = JSONArray(pageIdsJson).let { ids -> (0 until ids.length()).map(ids::getString) }
+
+            for (pageId in pageIds.distinct().take(MAX_NOTION_FLASHCARD_PAGES)) {
+                val source = SubjectNotionSource(
+                    notionSourceId(accountId, subjectKey, connectionId, pageId), subject, connectionId, pageId, ""
+                )
+                db.insertWithOnConflict(
+                    "subject_notion_sources", null, this.notionSourceValues(accountId, source.id, source.toPayload()),
+                    SQLiteDatabase.CONFLICT_IGNORE
+                )
+                // The open helper cannot reopen the database during an upgrade, so the change is queued here.
+                db.insertOrThrow("pending_changes", null, ContentValues().apply {
+                    put("change_id", UUID.randomUUID().toString())
+                    put("account_id", accountId)
+                    put("entity_type", SUBJECT_NOTION_SOURCE)
+                    put("entity_id", source.id)
+                    put("operation", UPSERT)
+                    put("base_version", 0)
+                    put("payload", source.toPayload().toString())
+                    put("created_at", System.currentTimeMillis())
+                })
+            }
+
+        }
+
+        db.execSQL("UPDATE flashcard_review_settings SET notion_connection_id = NULL, notion_page_ids = '[]'")
+    }
+
+    /** The name the subject is shown with; the old settings kept only its key. */
+    private fun subjectName(db: SQLiteDatabase, accountId: String, subjectKey: String): String =
+        db.rawQuery(
+            """
+                SELECT subject FROM flashcards WHERE account_id = ? AND lower(trim(subject)) = ?
+                UNION ALL
+                SELECT subject FROM study_entries WHERE account_id = ? AND lower(trim(subject)) = ?
+                LIMIT 1
+            """.trimIndent(),
+            arrayOf(accountId, subjectKey, accountId, subjectKey)
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0).trim() else subjectKey }
 
     private fun createFlashcardReviews(db: SQLiteDatabase) {
         db.execSQL("""
@@ -240,8 +319,113 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         FlashcardReviewState(
             cards = this.loadFlashcards(accountId).filter { studySubjectKey(it.subject) == subjectKey },
             ratings = this.loadFlashcardRatings(accountId),
-            settings = this.loadFlashcardReviewSettings(accountId, subjectKey).first
+            settings = this.loadFlashcardReviewSettings(accountId, subjectKey).first,
+            notionSources = this.loadSubjectNotionSources(accountId).filter { studySubjectKey(it.subject) == subjectKey }
         )
+    }
+
+    fun loadSubjectNotionSources(accountId: String): List<SubjectNotionSource> = super.readableDatabase.rawQuery(
+        "SELECT id, subject, connection_id, page_id, page_title FROM subject_notion_sources " +
+            "WHERE account_id = ? ORDER BY subject_key, page_title, id",
+        arrayOf(accountId)
+    ).use { cursor ->
+        buildList {
+
+            while (cursor.moveToNext()) {
+                add(
+                    SubjectNotionSource(
+                        cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                        cursor.getString(4)
+                    )
+                )
+            }
+
+        }
+    }
+
+    /**
+     * Links the page to the subject, or renames a page already linked. Returns false when the subject already
+     * has [MAX_NOTION_FLASHCARD_PAGES] other pages.
+     */
+    fun linkNotionPage(
+        accountId: String, subject: String, connectionId: String, pageId: String, pageTitle: String
+    ): Boolean = this.inTransaction {
+        this.writeNotionSource(accountId, subject, connectionId, pageId, pageTitle)
+    }
+
+    fun unlinkNotionPage(accountId: String, id: String): Boolean = this.inTransaction {
+        this.deleteNotionSource(accountId, id)
+    }
+
+    /**
+     * The pages of [connectionId] chosen for the subject replace the ones linked before for that account. Pages of
+     * other accounts stay. Returns false, changing nothing, when the subject would have too many pages.
+     */
+    fun replaceNotionPages(
+        accountId: String, subject: String, connectionId: String, pages: Map<String, String>
+    ): Boolean = this.inTransaction {
+        val subjectKey = studySubjectKey(subject)
+        val linked = this.loadSubjectNotionSources(accountId).filter { studySubjectKey(it.subject) == subjectKey }
+        val others = linked.count { it.connectionId != connectionId }
+
+        if (others + pages.size > MAX_NOTION_FLASHCARD_PAGES) return@inTransaction false
+
+        linked
+            .filter { it.connectionId == connectionId && it.pageId !in pages }
+            .forEach { this.deleteNotionSource(accountId, it.id) }
+
+        pages
+            .filter { (pageId, title) ->
+                linked.none { it.connectionId == connectionId && it.pageId == pageId && it.pageTitle == title.take(MAX_TITLE) }
+            }
+            .forEach { (pageId, title) -> this.writeNotionSource(accountId, subject, connectionId, pageId, title) }
+
+        true
+    }
+
+    private fun writeNotionSource(
+        accountId: String, subject: String, connectionId: String, pageId: String, pageTitle: String
+    ): Boolean {
+        val subjectKey = studySubjectKey(subject)
+        val linked = this.loadSubjectNotionSources(accountId).filter { studySubjectKey(it.subject) == subjectKey }
+        val existing = linked.firstOrNull { it.connectionId == connectionId && it.pageId == pageId }
+
+        if (existing == null && linked.size >= MAX_NOTION_FLASHCARD_PAGES) return false
+
+        val source = SubjectNotionSource(
+            existing?.id ?: notionSourceId(accountId, subjectKey, connectionId, pageId),
+            existing?.subject ?: subject.trim(), connectionId, pageId, pageTitle.trim().take(MAX_TITLE)
+        )
+        super.writableDatabase.insertWithOnConflict(
+            "subject_notion_sources", null, this.notionSourceValues(accountId, source.id, source.toPayload()),
+            SQLiteDatabase.CONFLICT_REPLACE
+        )
+        this.enqueueChange(accountId, SUBJECT_NOTION_SOURCE, source.id, UPSERT, source.toPayload())
+        return true
+    }
+
+    private fun deleteNotionSource(accountId: String, id: String): Boolean {
+        val removed = super.writableDatabase.delete(
+            "subject_notion_sources", "account_id = ? AND id = ?", arrayOf(accountId, id)
+        )
+
+        if (removed > 0) this.enqueueChange(accountId, SUBJECT_NOTION_SOURCE, id, DELETE, null)
+
+        return removed > 0
+    }
+
+    private fun SubjectNotionSource.toPayload() = JSONObject()
+        .put("subject", this.subject).put("connectionId", this.connectionId).put("pageId", this.pageId)
+        .put("pageTitle", this.pageTitle)
+
+    private fun notionSourceValues(accountId: String, id: String, payload: JSONObject) = ContentValues().apply {
+        put("account_id", accountId)
+        put("id", id)
+        put("subject", payload.getString("subject"))
+        put("subject_key", studySubjectKey(payload.getString("subject")))
+        put("connection_id", payload.getString("connectionId"))
+        put("page_id", payload.getString("pageId"))
+        put("page_title", payload.getString("pageTitle"))
     }
 
     private fun loadFlashcardRatings(accountId: String): Map<String, FlashcardRating> =
@@ -271,10 +455,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         arrayOf(accountId, subjectKey)
     ).use { cursor ->
         if (cursor.moveToFirst()) {
-            val pageIds = JSONArray(cursor.getString(2))
-            FlashcardReviewSettings(
-                cursor.getInt(0), cursor.getString(1), (0 until pageIds.length()).map(pageIds::getString)
-            ) to cursor.getString(3)
+            FlashcardReviewSettings(cursor.getInt(0)) to cursor.getString(3)
         } else {
             FlashcardReviewSettings() to null
         }
@@ -287,22 +468,12 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             put("account_id", accountId)
             put("subject_key", subjectKey)
             put("card_count", settings.cardCount)
-            put("notion_connection_id", settings.notionConnectionId)
-            put("notion_page_ids", JSONArray(settings.notionPageIds).toString())
+            // The pages moved to subject_notion_sources in version 9.
+            putNull("notion_connection_id")
+            put("notion_page_ids", "[]")
             put("last_session_id", lastSessionId)
         }
         super.writableDatabase.replaceOrThrow("flashcard_review_settings", null, values)
-    }
-
-    fun saveFlashcardNotionSource(
-        accountId: String, subject: String, connectionId: String?, pageIds: List<String>
-    ) = this.inTransaction {
-        val subjectKey = studySubjectKey(subject)
-        val (settings, lastSessionId) = this.loadFlashcardReviewSettings(accountId, subjectKey)
-        this.saveFlashcardReviewSettings(
-            accountId, subjectKey,
-            settings.copy(notionConnectionId = connectionId, notionPageIds = pageIds), lastSessionId
-        )
     }
 
     /** Applies a review session once. Repeating the same [sessionId] returns the result already saved. */
@@ -1159,6 +1330,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             SCHEDULED_STUDY -> "scheduled_studies"
             FLASHCARD -> "flashcards"
             REVIEW -> "review_schedules"
+            SUBJECT_NOTION_SOURCE -> "subject_notion_sources"
             else -> throw IllegalArgumentException("Unknown sync entity: ${change.entityType}")
         }
 
@@ -1194,6 +1366,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
                 put("break_minutes", payload.getInt("breakMinutes"))
             }
             FLASHCARD -> this.flashcardValues(accountId, change.entityId, payload)
+            SUBJECT_NOTION_SOURCE -> this.notionSourceValues(accountId, change.entityId, payload)
             REVIEW -> ContentValues().apply {
                 put("id", change.entityId)
                 put("account_id", accountId)
@@ -1249,7 +1422,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         val db = super.writableDatabase
         val tables = listOf(
             "study_entries", "scheduled_studies", "review_schedules", "flashcards", "flashcard_ratings",
-            "flashcard_review_settings", "pending_changes", "sync_entity_versions", "sync_state", "sync_conflicts", "sync_rejections"
+            "flashcard_review_settings", "subject_notion_sources", "pending_changes", "sync_entity_versions", "sync_state", "sync_conflicts", "sync_rejections"
         )
 
         tables.forEach { table -> db.delete(table, "account_id = ?", arrayOf(accountId)) }
@@ -1265,6 +1438,7 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             val studies = scopes.flatMap(::loadStudies).distinctBy { it.id }
             val schedules = scopes.flatMap(::loadScheduledStudies).distinctBy { it.id }
             val cards = scopes.flatMap(this::loadFlashcards)
+            val notionSources = scopes.flatMap(this::loadSubjectNotionSources)
             val reviews = scopes.flatMap(::loadReviews).distinctBy { studySubjectKey(it.subject) }
             val accountReviews = this.loadReviews(accountId).associateBy { studySubjectKey(it.subject) }
             db.delete("pending_changes", "account_id IN (?, ?)", scopes)
@@ -1291,6 +1465,13 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             }
 
             cards.forEach { this.enqueueChange(accountId, FLASHCARD, it.id, UPSERT, it.toPayload()) }
+
+            db.delete("subject_notion_sources", "account_id IN (?, ?)", scopes)
+
+            for (source in notionSources) {
+                this.writeNotionSource(accountId, source.subject, source.connectionId, source.pageId, source.pageTitle)
+            }
+
 
             studies.forEach { enqueueChange(accountId, STUDY, it.id, UPSERT, it.toPayload()) }
 
@@ -1499,13 +1680,19 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         const val SCHEDULED_STUDY = "SCHEDULED_STUDY"
         const val FLASHCARD = "FLASHCARD"
         const val REVIEW = "REVIEW"
+        const val SUBJECT_NOTION_SOURCE = "SUBJECT_NOTION_SOURCE"
+        private const val MAX_TITLE = 200
         const val UPSERT = "UPSERT"
         const val DELETE = "DELETE"
         private const val DATABASE_NAME = "study_app.db"
-        private const val DATABASE_VERSION = 8
+        private const val DATABASE_VERSION = 9
         private const val LEGACY_MIGRATION_KEY = "legacy_data_migrated_to_sqlite"
         private const val LEGACY_STUDIES_KEY = "user_study_entries"
         private const val LEGACY_SCHEDULED_KEY = "user_scheduled_studies"
         private const val LEGACY_REVIEWS_KEY = "review_schedules"
     }
 }
+
+/** The same page linked again to the same subject keeps its identity, also when two devices link it offline. */
+internal fun notionSourceId(accountId: String, subjectKey: String, connectionId: String, pageId: String): String =
+    UUID.nameUUIDFromBytes("$accountId:notion:$subjectKey:$connectionId:$pageId".toByteArray()).toString()

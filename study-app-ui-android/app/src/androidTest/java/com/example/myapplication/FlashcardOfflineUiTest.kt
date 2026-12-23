@@ -23,6 +23,9 @@ class FlashcardOfflineUiTest : OfflineStudyUiTest() {
             this.setText(this.context.getString(R.string.flashcard_question_label), "Símbolo do ouro?")
             this.setText(this.context.getString(R.string.flashcard_answer_label), "A")
             this.click(this.context.getString(R.string.flashcard_save))
+            // The list now shows the subject; its cards are on the subject's screen.
+            this.click("Química")
+            this.click("Símbolo do ouro?")
             this.click(this.context.getString(R.string.flashcard_edit))
             this.setText(this.context.getString(R.string.flashcard_answer_label), "Au")
             this.click(this.context.getString(R.string.flashcard_save))
@@ -31,7 +34,8 @@ class FlashcardOfflineUiTest : OfflineStudyUiTest() {
 
         ActivityScenario.launch(MainActivity::class.java).use {
             this.openFlashcards()
-            this.awaitVisible("Símbolo do ouro?")
+            this.click("Química")
+            this.click("Símbolo do ouro?")
             this.awaitVisible("Au")
             StudyDatabase(this.context).use { db ->
                 val card = db.loadFlashcards(installation).single()

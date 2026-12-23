@@ -11,6 +11,7 @@ import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionAuthorizationStatus
 import com.example.myapplication.feature.study.domain.NotionConnection
+import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageReference
 import java.net.HttpURLConnection
@@ -22,7 +23,8 @@ import org.json.JSONObject
 internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient = StudyHttpClient()) {
     fun generateFlashcards(accessToken: String, request: FlashcardGenerationRequest): List<Flashcard> {
         val studyMetadata = this.studiesJson(request.studies)
-        val usesSavedStudies = request.studies.isNotEmpty()
+        // Linked Notion pages are enough to generate, even without studies with descriptions.
+        val usesSavedStudies = request.studies.isNotEmpty() || request.notionPages.isNotEmpty()
         val payload = if (usesSavedStudies) {
             JSONObject()
                 .put("subject", request.subject)
@@ -32,6 +34,10 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
 
                     if (request.notionPageIds.isNotEmpty()) {
                         put("notionConnectionId", request.notionConnectionId)
+                    }
+
+                    if (request.notionPages.isNotEmpty()) {
+                        put("notionPages", this@FlashcardApiClient.notionPagesJson(request.notionPages))
                     }
 
                 }
@@ -52,7 +58,8 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
     }
 
     fun completeWrongOptions(
-        accessToken: String, subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+        accessToken: String, subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>,
+        notionPages: List<NotionPageLink> = emptyList()
     ): List<Flashcard> {
         val payload = JSONObject()
             .put("subject", subject)
@@ -60,6 +67,7 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
                 cards.forEach { put(JSONObject().put("question", it.question).put("answer", it.answer)) }
             })
             .put("studies", this.studiesJson(studies))
+            .apply { if (notionPages.isNotEmpty()) put("notionPages", this@FlashcardApiClient.notionPagesJson(notionPages)) }
 
         return this.cards(
             JSONArray(
@@ -69,6 +77,10 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
                 )
             )
         )
+    }
+
+    private fun notionPagesJson(pages: List<NotionPageLink>) = JSONArray().apply {
+        pages.forEach { put(JSONObject().put("connectionId", it.connectionId).put("pageId", it.pageId)) }
     }
 
     private fun studiesJson(studies: List<FlashcardStudyMetadata>) = JSONArray().apply {

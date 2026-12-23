@@ -41,6 +41,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -335,7 +336,7 @@ class GeminiFlashcardGeneratorTest {
         JsonNode body = this.received.get();
         JsonNode material = this.objectMapper.readTree(body.at("/contents/0/parts/0/text").textValue());
         assertThat(material).isEqualTo(this.objectMapper.valueToTree(Map.of("subject", "Astro",
-                "cards", request.cards(), "studies", request.studies())));
+                "cards", request.cards(), "studies", request.studies(), "notionSources", List.of())));
         assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("alternativas erradas");
         assertThat(body.at("/generationConfig/responseJsonSchema/minItems").asInt()).isEqualTo(4);
         assertThat(body.at("/generationConfig/responseJsonSchema/maxItems").asInt()).isEqualTo(4);
@@ -344,6 +345,34 @@ class GeminiFlashcardGeneratorTest {
         assertThat(catchThrowableOfType(FlashcardGenerationException.class,
                 () -> this.geminiFlashcardGenerator.completeWrongOptions("conta", request)).reason())
                 .isEqualTo(Reason.QUOTA);
+    }
+
+    @Test
+    void wrongOptionsUseTheTextOfTheLinkedNotionPagesWithinTheirOwnLimit() throws Exception {
+        // Cards and studies already near their limit still leave room for the pages of the subject.
+        var studies = java.util.Collections.nCopies(9,
+                new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), "x".repeat(2_000), 30, 1));
+        var request = new FlashcardWrongOptionsRequest("Astro",
+                List.of(new FlashcardWithoutOptions("Qual é a cor de Lumera?", "Azul")), studies);
+        var notion = List.of(new NotionSource("Planetas", "y".repeat(11_000)));
+        String items = """
+                [{"question":"Qual é a cor de Lumera?","answerKind":"uma cor","shortAnswer":"Azul",
+                  "wrongOptions":["Verde","Roxa","Cinza"]}]
+                """;
+        byte[] options = this.envelope(items, "STOP");
+        this.listen(exchange -> this.reply(exchange, 200, options), Duration.ofSeconds(5));
+
+        this.geminiFlashcardGenerator.completeWrongOptions("conta", request, notion);
+
+        JsonNode body = this.received.get();
+        JsonNode material = this.objectMapper.readTree(body.at("/contents/0/parts/0/text").textValue());
+        assertThat(material.path("notionSources").get(0).path("title").asText()).isEqualTo("Planetas");
+        assertThat(material.path("notionSources").get(0).path("content").asText()).hasSize(11_000);
+        assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("notionSources");
+
+        var tooMuch = List.of(new NotionSource("Planetas", "y".repeat(15_000)));
+        assertThatThrownBy(() -> this.geminiFlashcardGenerator.completeWrongOptions("conta", request, tooMuch))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

@@ -37,6 +37,11 @@ public class FlashcardService {
         return this.geminiFlashcardGenerator.completeWrongOptions(userId, request);
     }
 
+    public List<Flashcard> completeWrongOptions(String userId, FlashcardWrongOptionsRequest request,
+            List<NotionSource> notionSources) {
+        return this.geminiFlashcardGenerator.completeWrongOptions(userId, request, notionSources);
+    }
+
     public List<Flashcard> generateFromStudies(String userId, FlashcardStudiesGenerationRequest request) {
         return this.geminiFlashcardGenerator.generate(userId, request, List.of());
     }

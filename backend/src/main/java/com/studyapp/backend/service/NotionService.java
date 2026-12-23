@@ -1,6 +1,7 @@
 package com.studyapp.backend.service;
 
 import com.studyapp.backend.api.ApiModels.NotionPagePreview;
+import com.studyapp.backend.api.ApiModels.NotionPageReference;
 import com.studyapp.backend.api.ApiModels.NotionPageSummary;
 import com.studyapp.backend.api.ApiModels.NotionSource;
 import org.springframework.stereotype.Service;
@@ -12,7 +13,7 @@ import java.util.UUID;
 
 @Service
 public class NotionService {
-    private static final int MAX_NOTION_TOTAL_CHARACTERS = 12_000;
+    static final int MAX_NOTION_TOTAL_CHARACTERS = 12_000;
 
     private final NotionApiClient notionApiClient;
     private final NotionOAuthService notionOAuthService;
@@ -28,9 +29,14 @@ public class NotionService {
     }
 
     public List<NotionPagePreview> previewPages(String userId, String connectionId, List<String> pageIds) {
+        return this.previewPages(userId, connectionId, pageIds, MAX_NOTION_TOTAL_CHARACTERS);
+    }
+
+    private List<NotionPagePreview> previewPages(
+            String userId, String connectionId, List<String> pageIds, int characterLimit) {
         String ownedConnectionId = this.normalizedId(connectionId);
         List<NotionPagePreview> previews = new ArrayList<>();
-        int remainingCharacters = MAX_NOTION_TOTAL_CHARACTERS;
+        int remainingCharacters = characterLimit;
 
         for (String pageId : this.uniquePageIds(pageIds)) {
 
@@ -69,6 +75,47 @@ public class NotionService {
                 .map(preview -> new NotionSource(preview.title(), preview.content()))
                 .toList();
 
+    }
+
+    /**
+     * Loads pages of one or more accounts under the same limit of characters as one preview. Pages of an
+     * account that was disconnected or needs a new authorization are left out, so the studies still count.
+     */
+    public List<NotionSource> loadSources(String userId, List<NotionPageReference> pages) {
+        var pageIdsByConnection = new java.util.LinkedHashMap<String, List<String>>();
+
+        for (NotionPageReference page : pages) {
+            pageIdsByConnection.computeIfAbsent(this.normalizedId(page.connectionId()), id -> new ArrayList<>())
+                    .add(page.pageId());
+        }
+
+        List<NotionSource> sources = new ArrayList<>();
+        int remainingCharacters = MAX_NOTION_TOTAL_CHARACTERS;
+
+        for (var entry : pageIdsByConnection.entrySet()) {
+
+            if (remainingCharacters == 0) {
+                break;
+            }
+
+            List<NotionPagePreview> previews;
+            try {
+                previews = this.previewPages(userId, entry.getKey(), entry.getValue(), remainingCharacters);
+            } catch (ResourceNotFoundException | NotionReconnectRequiredException exception) {
+                continue;
+            }
+
+            for (NotionPagePreview preview : previews) {
+                remainingCharacters -= preview.title().length() + preview.content().length();
+
+                if (!preview.content().isBlank()) {
+                    sources.add(new NotionSource(preview.title(), preview.content()));
+                }
+
+            }
+        }
+
+        return List.copyOf(sources);
     }
 
     private List<String> uniquePageIds(List<String> pageIds) {

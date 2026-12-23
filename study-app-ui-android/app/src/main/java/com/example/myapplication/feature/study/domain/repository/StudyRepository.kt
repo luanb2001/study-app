@@ -8,6 +8,7 @@ import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.model.StudyProgressSummary
+import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
 import java.time.LocalDate
 
 /**
@@ -28,8 +29,19 @@ interface StudyRepository {
 
     suspend fun flashcardReviewState(subject: String): FlashcardReviewState
 
-    /** Remembers the pages the user approved, so later reviews of the subject can use them. */
-    suspend fun saveFlashcardNotionSource(subject: String, connectionId: String?, pageIds: List<String>): Boolean
+    /** The Notion pages linked to each subject, synchronized with the account. */
+    fun subjectNotionSources(): List<SubjectNotionSource>
+
+    /** Links one page to the subject. Returns false when it already has the most pages or the write failed. */
+    suspend fun linkNotionPage(subject: String, connectionId: String, pageId: String, pageTitle: String): Boolean
+
+    suspend fun unlinkNotionPage(id: String): Boolean
+
+    /**
+     * Remembers the pages of one account the user approved for the subject, by page ID and title, so later
+     * reviews use them. Pages of other accounts stay linked.
+     */
+    suspend fun replaceNotionPages(subject: String, connectionId: String, pages: Map<String, String>): Boolean
 
     /** Applies the session and records it as a study at most once. Returns null when the local write needs a retry. */
     suspend fun completeFlashcardReview(

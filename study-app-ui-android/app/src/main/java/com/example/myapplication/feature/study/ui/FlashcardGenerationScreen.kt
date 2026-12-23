@@ -35,9 +35,10 @@ import com.example.myapplication.ui.theme.spacing
 internal fun FlashcardGenerationScreen(
     flashcardGenerator: FlashcardGenerator,
     onSave: suspend (List<StoredFlashcard>) -> Boolean,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    initialSubject: String = ""
 ) {
-    var subject by rememberSaveable { mutableStateOf("") }
+    var subject by rememberSaveable { mutableStateOf(initialSubject) }
     var text by rememberSaveable { mutableStateOf("") }
     var submitted by rememberSaveable { mutableStateOf(false) }
     val trimmedSubject = subject.trim()
