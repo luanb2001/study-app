@@ -3725,3 +3725,66 @@ for renomeado**. Branch `t41ab-flashcards-por-assunto`, a partir da `main`
 
 **Estado: implementado e validado localmente, na branch
 `t41ab-flashcards-por-assunto`; aguarda aprovação para a T41c.**
+
+## T41c — Contas do Notion no Perfil
+
+Aprovada pelo usuário em 2026-12-23 ("pode enviar e começar a T41c"), depois
+do envio da branch `t41ab-flashcards-por-assunto`. Branch
+`t41c-contas-notion-perfil`, criada a partir dela porque a contagem de páginas
+vem dos vínculos da T41b, que ainda não está na `main`.
+
+### Mudanças
+
+- Perfil → Configurações: linha "Contas do Notion" com o resumo ("1 conta
+  conectada", "Nenhuma conta conectada"). Aparece só com conta logada.
+- Nova tela `feature/profile/ui/NotionAccountsScreen.kt` (rota
+  `notion_accounts`):
+  - cada conta mostra o espaço de trabalho, o dono e "N páginas vinculadas a M
+    assuntos";
+  - "Conectar conta do Notion" usa o mesmo OAuth;
+  - "Desconectar" pede confirmação. Quando a conta tem páginas vinculadas, a
+    mensagem informa quantas deixam de ser usadas e em quantos assuntos, e que
+    os cartões continuam salvos;
+  - sem rede, mostra a última lista carregada na sessão, avisa e desativa
+    Conectar e Desconectar.
+- Geração (`NotionSourceSection`): sem Desconectar; Conectar só aparece quando
+  não há conta, e com conta há um texto que indica o Perfil.
+- O fluxo de autorização (abrir o navegador e aguardar a resposta) foi extraído
+  para `NotionAuthorization.kt` e é usado pelas duas telas.
+- O cabeçalho com botão de voltar foi para `ui/components/BackTitleHeader.kt`,
+  usado nas telas de Flashcards e na de contas.
+- `ConfirmActionDialog` aceita uma mensagem já montada.
+- `NotionPageSourceProvider.cachedNotionConnections()`: a última lista
+  carregada fica só em memória, por conta logada, e nada do Notion é gravado
+  no aparelho. Por isso, se o app abrir sem rede, a lista fica vazia até a
+  rede voltar.
+- Backend: nenhuma mudança. Desconectar apaga só a conexão; os vínculos ficam
+  e aparecem como "Conta desconectada" na tela do assunto.
+
+### Testes e verificações
+
+- `:app:testDebugUnitTest` (43 testes, 0 falhas; novo `NotionAccountLinksTest`),
+  `:app:assembleDebug`, `:app:assembleDebugAndroidTest` e `:app:lintDebug`
+  (0 erros, 105 avisos e 2 dicas).
+- Emulador descartável API 37, sem rede, com dados limpos antes de cada
+  classe:
+  - `NotionAccountsUiTest` (3, novo): lista com contagens, conectar, cancelar e
+    confirmar a desconexão, modo sem rede e a linha do Perfil com e sem conta;
+  - `NotionConnectionsUiTest` (4): reescrito para conectar a primeira conta na
+    geração;
+  - também passaram `FlashcardSubjectsUiTest` (2), `FlashcardReviewUiTest`
+    (15), `AccountAccessOfflineTest` (2), `AccountDeletionUiTest` (4) e
+    `AccountSessionLifecycleTest`. Os casos desses três últimos que precisam
+    de backend foram pulados.
+- `DesignScreenshotsTest.captureSecondaryScreensInLightTheme` falha com dados
+  limpos e passa ao repetir. Ele para na busca da tela Assuntos, onde "Redes"
+  aparece no campo e no resultado. Essa tela não foi alterada nesta tarefa.
+
+### Pendências
+
+- Conferir com uma conta real do Notion na API publicada e com o TalkBack.
+- Publicar o backend da T41b no Render, que não publica sozinho.
+- Avaliar o teste de capturas instável da busca de Assuntos.
+
+**Estado: implementada e validada localmente, na branch
+`t41c-contas-notion-perfil`; aguarda aprovação.**

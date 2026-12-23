@@ -36,7 +36,7 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
     private val notion = FakeNotion()
 
     @Test
-    fun connectsSeveralAccountsAndGeneratesOnlyWithTheChosenOne() {
+    fun connectsTheFirstAccountHereAndLeavesTheOthersToTheProfile() {
         this.launch {
             this.awaitVisible(this.text(R.string.flashcards_notion_no_connections), scroll = true)
 
@@ -47,11 +47,23 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
             this.notion.next = NotionAuthorizationStatus.CONNECTED
             this.click(this.text(R.string.flashcards_notion_connect), scroll = true)
             this.awaitVisible("Workspace 1", scroll = true)
-            this.click(this.text(R.string.flashcards_notion_connect), scroll = true)
-            this.awaitVisible("Workspace 2", scroll = true)
-            assertEquals(3, this.notion.openedUrls.size)
+            assertEquals(2, this.notion.openedUrls.size)
+            // With an account, adding or removing one is done in Profile.
+            this.awaitVisible(this.text(R.string.flashcards_notion_manage_in_profile), scroll = true)
+            this.assertNotVisible(this.text(R.string.flashcards_notion_connect))
+            this.assertNotVisible(this.text(R.string.flashcards_notion_disconnect_accessibility, "Workspace 1"))
+            // The account just connected is the one chosen.
+            this.awaitVisible(this.text(R.string.flashcards_notion_search), scroll = true)
+        }
+    }
 
-            // The newest connection starts selected. Pages chosen there must not leak into another one.
+    @Test
+    fun generatesOnlyWithTheChosenAccount() {
+        this.notion.connect()
+        this.notion.connect()
+        this.launch {
+            // Pages chosen in one account must not leak into another one.
+            this.click("Workspace 2", scroll = true)
             this.click(this.text(R.string.flashcards_notion_search), scroll = true)
             this.click(this.text(R.string.flashcards_notion_select_page, "Página c2"), scroll = true)
             this.awaitVisible(this.text(R.string.flashcards_notion_selected, 1, 5), scroll = true)
@@ -95,25 +107,6 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
             // The page of the other account goes along, as a linked page of the subject.
             assertEquals(listOf(NotionPageLink(second, "page-$second")), request.notionPages)
             assertEquals(first to mapOf("page-$first" to "Células"), this.notion.reviewSource)
-        }
-    }
-
-    @Test
-    fun disconnectsOneAccountAndKeepsTheOther() {
-        this.notion.connect()
-        this.notion.connect()
-        this.launch {
-            this.click(this.text(R.string.flashcards_notion_disconnect_accessibility, "Workspace 1"), scroll = true)
-            this.awaitVisible(this.text(R.string.flashcards_notion_disconnect_title))
-            this.click(this.text(R.string.cancel))
-            assertTrue(this.notion.disconnected.isEmpty())
-
-            this.click(this.text(R.string.flashcards_notion_disconnect_accessibility, "Workspace 1"), scroll = true)
-            this.awaitVisible(this.text(R.string.flashcards_notion_disconnect_title))
-            this.click(this.text(R.string.flashcards_notion_disconnect))
-            this.awaitVisible("Workspace 2", scroll = true)
-            this.assertNotVisible("Workspace 1")
-            assertEquals(listOf("c1"), this.notion.disconnected)
         }
     }
 

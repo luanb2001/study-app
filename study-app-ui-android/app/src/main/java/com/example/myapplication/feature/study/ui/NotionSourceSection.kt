@@ -31,31 +31,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
-import com.example.myapplication.feature.study.domain.MAX_NOTION_CONNECTIONS
 import com.example.myapplication.feature.study.domain.MAX_NOTION_FLASHCARD_PAGES
-import com.example.myapplication.feature.study.domain.NotionAuthorizationStatus
 import com.example.myapplication.feature.study.domain.NotionConnection
 import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageReference
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
-import com.example.myapplication.ui.components.ConfirmActionDialog
 import com.example.myapplication.ui.theme.spacing
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val AUTHORIZATION_POLL_MILLIS = 3_000L
 
 /**
  * The pages always belong to [connectionId]. They may be sent only after their current text was shown.
@@ -78,8 +69,6 @@ internal fun NotionSourceSection(
 ) {
     var connections by remember { mutableStateOf<List<NotionConnection>?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
-    var pendingState by rememberSaveable { mutableStateOf<String?>(null) }
-    var disconnecting by remember { mutableStateOf<NotionConnection?>(null) }
     var query by rememberSaveable(subject) { mutableStateOf(subject) }
     var pages by remember(selection.connectionId) { mutableStateOf<List<NotionPageReference>?>(null) }
     var previews by remember(selection.connectionId, selection.pageIds) {
@@ -89,8 +78,6 @@ internal fun NotionSourceSection(
     var loadingConnections by remember { mutableStateOf(true) }
     var error by remember { mutableIntStateOf(0) }
     val coroutineScope = rememberCoroutineScope()
-    val uriHandler = LocalUriHandler.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     LaunchedEffect(notionPageSourceProvider, refresh) {
         loadingConnections = true
@@ -110,41 +97,14 @@ internal fun NotionSourceSection(
         loadingConnections = false
     }
 
-    LaunchedEffect(pendingState) {
-        val state = pendingState ?: return@LaunchedEffect
-
-        // Polling pauses while the browser is in front and resumes when the person returns.
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-
-            while (pendingState == state) {
-                val result = notionPageSourceProvider.notionAuthorization(state)
-                val authorization = result.getOrNull()
-                val offline = (result.exceptionOrNull() as? FlashcardGenerationFailure)?.reason ==
-                    FlashcardGenerationError.CONNECTION
-
-                if (offline || authorization?.status == NotionAuthorizationStatus.PENDING) {
-                    delay(AUTHORIZATION_POLL_MILLIS)
-                    continue
-                }
-
-                when (authorization?.status) {
-                    NotionAuthorizationStatus.CONNECTED -> {
-                        error = 0
-                        onSelectionChange(NotionSelection(connectionId = authorization.connectionId))
-                        refresh += 1
-                    }
-
-                    NotionAuthorizationStatus.CANCELLED -> error = R.string.flashcards_notion_cancelled
-                    NotionAuthorizationStatus.EXPIRED -> error = R.string.flashcards_notion_expired
-                    NotionAuthorizationStatus.FAILED -> error = R.string.flashcards_notion_connect_failed
-                    else -> error = notionErrorMessage(result.exceptionOrNull())
-                }
-
-                pendingState = null
-            }
-
-        }
-    }
+    val authorization = rememberNotionAuthorization(
+        notionPageSourceProvider,
+        onConnected = { connectionId ->
+            onSelectionChange(NotionSelection(connectionId = connectionId))
+            refresh += 1
+        },
+        onError = { error = it }
+    )
 
     fun <T> request(call: suspend () -> Result<T>, onSuccess: (T) -> Unit) {
         busy = true
@@ -162,7 +122,7 @@ internal fun NotionSourceSection(
         }
     }
 
-    val enabled = !busy && !loadingConnections && pendingState == null
+    val enabled = !busy && !loadingConnections && !authorization.busy && !authorization.waiting
 
     Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         Text(stringResource(R.string.flashcards_notion_title), style = MaterialTheme.typography.titleMedium)
@@ -184,8 +144,7 @@ internal fun NotionSourceSection(
                         onSelectionChange(NotionSelection(connectionId = connection.id))
                     }
 
-                },
-                onDisconnect = { disconnecting = connection }
+                }
             )
         }
 
@@ -200,29 +159,22 @@ internal fun NotionSourceSection(
             TextButton(onClick = { error = 0; refresh += 1 }) { Text(stringResource(R.string.try_again)) }
         }
 
-        if (pendingState != null) {
+        if (authorization.waiting) {
             Text(stringResource(R.string.flashcards_notion_waiting))
-            TextButton(onClick = { pendingState = null }) {
+            TextButton(onClick = authorization::stop) {
                 Text(stringResource(R.string.flashcards_notion_stop_waiting))
             }
-        } else if (connections.orEmpty().size >= MAX_NOTION_CONNECTIONS) {
-            Text(stringResource(R.string.flashcards_notion_connection_limit, MAX_NOTION_CONNECTIONS))
-        } else {
-            SecondaryButton(
-                onClick = {
-                    request(notionPageSourceProvider::startNotionAuthorization) { authorization ->
-                        try {
-                            uriHandler.openUri(authorization.url)
-                            pendingState = authorization.state
-                        } catch (_: RuntimeException) {
-                            error = R.string.flashcards_notion_no_browser
-                        }
-                    }
-                },
-                enabled = enabled && connections != null
-            ) {
+        } else if (connections?.isEmpty() == true) {
+            // Other accounts are added and removed in Profile → Notion accounts.
+            SecondaryButton(onClick = authorization::start, enabled = enabled) {
                 Text(stringResource(R.string.flashcards_notion_connect))
             }
+        } else if (connections != null) {
+            Text(
+                stringResource(R.string.flashcards_notion_manage_in_profile),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         val connectionId = selection.connectionId?.takeIf { id -> connections.orEmpty().any { it.id == id } }
@@ -311,33 +263,13 @@ internal fun NotionSourceSection(
             }
         }
 
-        if (busy || loadingConnections) {
+        if (busy || loadingConnections || authorization.busy) {
             Text(stringResource(R.string.flashcards_notion_loading))
         }
 
         if (error != 0) {
             Text(stringResource(error), color = MaterialTheme.colorScheme.error)
         }
-    }
-
-    disconnecting?.let { connection ->
-        ConfirmActionDialog(
-            titleResource = R.string.flashcards_notion_disconnect_title,
-            messageResource = R.string.flashcards_notion_disconnect_message,
-            confirmResource = R.string.flashcards_notion_disconnect,
-            onConfirm = {
-                val removed = notionPageSourceProvider.disconnectNotion(connection.id).isSuccess
-
-                if (removed) {
-                    connections = connections?.filterNot { it.id == connection.id }
-
-                    if (selection.connectionId == connection.id) onSelectionChange(NotionSelection())
-                }
-
-                removed
-            },
-            onDismiss = { disconnecting = null }
-        )
     }
 }
 
@@ -346,12 +278,10 @@ private fun NotionConnectionItem(
     connection: NotionConnection,
     selected: Boolean,
     enabled: Boolean,
-    onSelect: () -> Unit,
-    onDisconnect: () -> Unit
+    onSelect: () -> Unit
 ) {
     val name = connection.workspaceName.ifBlank { stringResource(R.string.flashcards_notion_unnamed) }
     val owner = listOf(connection.ownerName, connection.ownerEmail).filter { it.isNotBlank() }.joinToString(" · ")
-    val disconnectLabel = stringResource(R.string.flashcards_notion_disconnect_accessibility, name)
 
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -374,13 +304,6 @@ private fun NotionConnectionItem(
                 }
 
             }
-        }
-        TextButton(
-            onClick = onDisconnect,
-            enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = disconnectLabel }
-        ) {
-            Text(stringResource(R.string.flashcards_notion_disconnect))
         }
     }
 }
@@ -436,12 +359,3 @@ private fun NotionPreviewItem(page: NotionPagePreview) {
         }
     }
 }
-
-private fun notionErrorMessage(failure: Throwable?): Int =
-    when ((failure as? FlashcardGenerationFailure)?.reason) {
-        FlashcardGenerationError.CONNECTION -> R.string.flashcards_generation_connection
-        FlashcardGenerationError.SESSION -> R.string.flashcards_notion_session
-        FlashcardGenerationError.NOTION_RECONNECT -> R.string.flashcards_notion_reconnect
-        FlashcardGenerationError.NOTION_MISSING -> R.string.flashcards_notion_missing
-        else -> R.string.flashcards_notion_unavailable
-    }
