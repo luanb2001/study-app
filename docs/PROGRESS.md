@@ -3874,3 +3874,27 @@ máximo uma vez por hora. Para a conferência, o usuário escolheu a **opção A
 
 **Estado: implementada e validada localmente, na branch
 `t42-atualizar-cartoes-notion`; aguarda aprovação.**
+
+## T43 e T44 — propostas registradas
+
+Pedido em 2026-12-23, para outro momento: opções de quantidade ao gerar
+flashcards (10, 20, 30 ou todo o conteúdo) e dividir em partes uma revisão
+grande, para não ficar cansativa. Ficaram no plano como T43 e T44, sem código.
+
+- Recomendação dada: separar quanto gerar de quanto revisar de uma vez. Gerar
+  bastante não é problema; o cansaço vem da sessão longa.
+- Restrições consideradas: até 20 cartões por chamada ao Gemini e 10
+  gerações gratuitas por dia no servidor; "Todo o conteúdo" gera por partes do
+  material, com limite de 60 cartões e 3 chamadas, e mostra o custo antes.
+- Opções visuais no artifact "Gerar e revisar em partes"
+  (https://claude.ai/artifact/8U2vRSYwJFee6g7V1SCZP2):
+  - T43: A pílulas de quantidade, **B lista com explicação e custo
+    (recomendada)**, C controle deslizante;
+  - T44: **A partes de 10 com pausa e limite de novos por dia
+    (recomendada)**, B escolher antes de começar, C partes por tema.
+
+Em 2026-12-23 o usuário escolheu as opções recomendadas (T43 B e T44 A) e
+pediu para não implementar agora.
+
+**Estado: propostas com opções escolhidas; não iniciadas. A implementação
+aguarda o usuário pedir, depois da T42.**
