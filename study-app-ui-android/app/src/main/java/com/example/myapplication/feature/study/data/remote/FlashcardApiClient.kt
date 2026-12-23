@@ -2,6 +2,12 @@ package com.example.myapplication.feature.study.data.remote
 
 import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.study.domain.Flashcard
+import com.example.myapplication.feature.study.domain.FlashcardRefresh
+import com.example.myapplication.feature.study.domain.FlashcardRefreshAction
+import com.example.myapplication.feature.study.domain.FlashcardRefreshResult
+import com.example.myapplication.feature.study.domain.NotionPageStatus
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.isValidNotionSource
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
@@ -15,6 +21,7 @@ import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageReference
 import java.net.HttpURLConnection
+import java.time.Instant
 import java.net.URLEncoder
 import org.json.JSONArray
 import org.json.JSONException
@@ -123,8 +130,76 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
                 throw JSONException("Invalid flashcard.")
             }
 
-            Flashcard(question, answer, wrongOptions, shortAnswer)
+            val (sourcePageId, sourceEditedAt) = this.source(card)
+            Flashcard(question, answer, wrongOptions, shortAnswer, sourcePageId, sourceEditedAt)
         }
+    }
+
+    /** A source the app cannot use leaves the card without one; the card itself is still good. */
+    private fun source(card: JSONObject): Pair<String?, Instant?> {
+
+        if (card.isNull("sourcePageId") || card.isNull("sourceEditedAt")) return null to null
+
+        val pageId = card.get("sourcePageId") as? String
+        val editedAt = (card.get("sourceEditedAt") as? String)?.let { runCatching { Instant.parse(it) }.getOrNull() }
+
+        return if (isValidNotionSource(pageId, editedAt)) pageId to editedAt else null to null
+    }
+
+    fun notionPageStatus(accessToken: String, pages: List<NotionPageLink>): List<NotionPageStatus> {
+        val response = JSONArray(
+            this.studyHttpClient.request(
+                "POST", "/api/notion/pages/status", JSONObject().put("pages", this.notionPagesJson(pages)),
+                accessToken, expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+
+        return (0 until response.length()).map { index ->
+            val status = response.getJSONObject(index)
+            val lastEditedTime = if (status.isNull("lastEditedTime")) null else Instant.parse(status.getString("lastEditedTime"))
+            NotionPageStatus(
+                connectionId = status.getString("connectionId"),
+                pageId = status.getString("pageId"),
+                available = status.getBoolean("available") && lastEditedTime != null,
+                lastEditedTime = lastEditedTime
+            )
+        }
+    }
+
+    fun refreshFlashcards(
+        accessToken: String, subject: String, page: NotionPageLink, cards: List<StoredFlashcard>
+    ): FlashcardRefresh {
+        val payload = JSONObject()
+            .put("subject", subject)
+            .put("page", JSONObject().put("connectionId", page.connectionId).put("pageId", page.pageId))
+            .put("cards", JSONArray().apply {
+                cards.forEach { put(JSONObject().put("id", it.id).put("question", it.question).put("answer", it.answer)) }
+            })
+        val response = JSONObject(
+            this.studyHttpClient.request(
+                "POST", "/api/flashcards/refresh", payload, accessToken, expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+        val items = response.getJSONArray("cards")
+
+        if (items.length() > cards.size) throw JSONException("Too many refreshed cards.")
+
+        val results = (0 until items.length()).map { index -> this.refreshResult(items.getJSONObject(index)) }
+        return FlashcardRefresh(Instant.parse(response.getString("pageEditedAt")), results)
+    }
+
+    private fun refreshResult(item: JSONObject): FlashcardRefreshResult {
+        val action = FlashcardRefreshAction.valueOf(item.getString("action"))
+        val options = item.optJSONArray("wrongOptions") ?: JSONArray()
+
+        return FlashcardRefreshResult(
+            cardId = item.getString("id"),
+            action = action,
+            question = if (item.isNull("question")) null else item.getString("question"),
+            answer = if (item.isNull("answer")) null else item.getString("answer"),
+            wrongOptions = (0 until options.length()).map { options.getString(it) },
+            shortAnswer = if (item.isNull("shortAnswer")) null else item.getString("shortAnswer")
+        )
     }
 
     fun notionConnections(accessToken: String): List<NotionConnection> {

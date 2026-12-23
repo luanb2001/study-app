@@ -23,6 +23,8 @@ internal val SeixoLightSoft = Color(0xFFE4E7D2)                // tom suave
 internal val SeixoLightOnSoft = Color(0xFF2A300F)              // sobre tom suave
 internal val SeixoLightOverdue = Color(0xFFB23A2E)             // atrasada
 internal val SeixoLightOverdueContainer = Color(0xFFF8E1DD)    // fundo de atrasada
+internal val SeixoLightAttention = Color(0xFF8A5A00)            // pede atenção, sem ser erro
+internal val SeixoLightAttentionContainer = Color(0xFFFBEBC8)   // fundo de atenção
 
 // Tema escuro
 internal val SeixoDarkBackground = Color(0xFF121310)
@@ -37,6 +39,8 @@ internal val SeixoDarkSoft = Color(0xFF2C301C)
 internal val SeixoDarkOnSoft = Color(0xFFE8EDC9)
 internal val SeixoDarkOverdue = Color(0xFFF2A497)
 internal val SeixoDarkOverdueContainer = Color(0xFF4A2420)
+internal val SeixoDarkAttention = Color(0xFFF3C97A)
+internal val SeixoDarkAttentionContainer = Color(0xFF3D2E10)
 
 // Atividade do Perfil, do nível 0 ao 4
 internal val SeixoLightActivity = listOf(

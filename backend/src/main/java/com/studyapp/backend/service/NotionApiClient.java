@@ -17,9 +17,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -94,7 +97,35 @@ public class NotionApiClient {
         String content = readState.content.toString().strip();
 
         return new NotionPagePreview(pageId, title, page.path("url").asText(""), content,
-                readState.truncated);
+                readState.truncated, this.lastEditedTime(page));
+    }
+
+    /**
+     * When the page was last edited, without reading its text. Empty when the page is gone: removed, in the
+     * trash, or no longer shared with the integration.
+     */
+    public Optional<Instant> lastEditedTime(String accessToken, String pageId) {
+        HttpResponse<byte[]> response = this.exchange(this.get(accessToken, "pages/" + UUID.fromString(pageId)));
+
+        if (response.statusCode() == 404 || response.statusCode() == 403) {
+            return Optional.empty();
+        }
+
+        JsonNode page = this.read(response);
+
+        if (page.path("archived").asBoolean(false) || page.path("in_trash").asBoolean(false)) {
+            return Optional.empty();
+        }
+
+        return Optional.ofNullable(this.lastEditedTime(page));
+    }
+
+    private Instant lastEditedTime(JsonNode page) {
+        try {
+            return Instant.parse(page.path("last_edited_time").asText(""));
+        } catch (DateTimeParseException exception) {
+            return null;
+        }
     }
 
     private void readChildren(String accessToken, String blockId, ReadState readState, int depth) {
@@ -255,6 +286,24 @@ public class NotionApiClient {
     }
 
     private JsonNode send(HttpRequest request) {
+        return this.read(this.exchange(request));
+    }
+
+    private JsonNode read(HttpResponse<byte[]> response) {
+
+        if (response.statusCode() != 200) {
+            throw new NotionConnectionException();
+        }
+
+        try {
+            return this.objectMapper.readTree(response.body());
+        } catch (IOException exception) {
+            throw new NotionConnectionException();
+        }
+    }
+
+    /** Sends one request after the rate limit; an expired authorization is reported before anything else. */
+    private HttpResponse<byte[]> exchange(HttpRequest request) {
         try {
             this.awaitRateLimit();
             HttpResponse<byte[]> response = this.httpClient.send(request,
@@ -264,11 +313,7 @@ public class NotionApiClient {
                 throw new NotionUnauthorizedException();
             }
 
-            if (response.statusCode() != 200) {
-                throw new NotionConnectionException();
-            }
-
-            return this.objectMapper.readTree(response.body());
+            return response;
         } catch (IOException exception) {
             throw new NotionConnectionException();
         } catch (InterruptedException exception) {

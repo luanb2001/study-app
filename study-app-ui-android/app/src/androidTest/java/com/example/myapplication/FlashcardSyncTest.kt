@@ -8,7 +8,9 @@ import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
+import com.example.myapplication.feature.study.domain.FlashcardRefreshChange
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import java.time.Instant
 import java.time.LocalDate
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.util.UUID
@@ -101,6 +103,85 @@ class FlashcardSyncTest {
                 assertEquals("Massa vezes aceleração", payloads[1].getString("shortAnswer"))
                 assertFalse(payloads.last().has("wrongOptions"))
                 assertFalse(payloads.last().has("shortAnswer"))
+            }
+        } finally {
+            this.context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun upgradingV9KeepsCardsAndARefreshKeepsTheHistoryOfACorrectedCard() {
+        val name = UUID.randomUUID().toString()
+        val owner = "owner"
+        val pageId = UUID.randomUUID().toString()
+        val generatedAt = Instant.parse("2026-12-20T10:00:00Z")
+
+        try {
+            StudyDatabase(this.context, name).use { db ->
+                db.writableDatabase.execSQL("DROP TABLE flashcards")
+                db.writableDatabase.execSQL("""
+                    CREATE TABLE flashcards (
+                        account_id TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL,
+                        question TEXT NOT NULL, answer TEXT NOT NULL, wrong_options TEXT NOT NULL DEFAULT '[]',
+                        short_answer TEXT, PRIMARY KEY (account_id, id)
+                    )
+                """.trimIndent())
+                db.writableDatabase.execSQL(
+                    "INSERT INTO flashcards (account_id, id, subject, question, answer) VALUES (?, ?, ?, ?, ?)",
+                    arrayOf(owner, this.card.id, this.card.subject, this.card.question, this.card.answer)
+                )
+                db.writableDatabase.version = 9
+            }
+
+            val generated = StoredFlashcard(
+                "Física", "Qual a fórmula da força?", "Massa vezes aceleração",
+                wrongOptions = listOf("Massa vezes tempo", "Peso vezes área", "Energia por tempo"),
+                sourcePageId = pageId, sourceEditedAt = generatedAt
+            )
+            val removed = generated.copy(id = UUID.randomUUID().toString(), question = "Quem a descreveu?",
+                answer = "Newton", wrongOptions = listOf("Kepler", "Galileu", "Hooke"))
+            val editedElsewhere = generated.copy(id = UUID.randomUUID().toString(), question = "Qual a unidade?",
+                answer = "Newton", wrongOptions = listOf("Joule", "Watt", "Pascal"))
+
+            StudyDatabase(this.context, name).use { db ->
+                // An older card has no source and is never marked.
+                assertEquals(listOf(this.card), db.loadFlashcards(owner))
+                assertTrue(db.saveGeneratedFlashcards(owner, listOf(generated, removed, editedElsewhere)))
+                db.writableDatabase.execSQL(
+                    "INSERT INTO flashcard_ratings VALUES (?, ?, 'HARD', 1)", arrayOf<Any?>(owner, generated.id)
+                )
+                // Edited by hand after the check: it lost its source and must stay as it is.
+                assertTrue(db.saveFlashcard(owner, editedElsewhere.copy(answer = "N", sourcePageId = null,
+                    sourceEditedAt = null), false))
+            }
+
+            val pageEdited = Instant.parse("2026-12-21T09:00:00Z")
+            val corrected = generated.copy(answer = "Massa vezes a aceleração resultante", sourceEditedAt = pageEdited)
+
+            StudyDatabase(this.context, name).use { db ->
+                val payload = checkNotNull(db.pendingChanges(owner, 10).first().payload)
+                assertEquals(pageId, payload.getString("sourcePageId"))
+                assertEquals(generatedAt, Instant.parse(payload.getString("sourceEditedAt")))
+                assertFalse(checkNotNull(db.pendingChanges(owner, 10).last().payload).has("sourcePageId"))
+
+                assertTrue(db.applyFlashcardRefresh(owner, listOf(
+                    FlashcardRefreshChange(generated, corrected),
+                    FlashcardRefreshChange(removed, null),
+                    FlashcardRefreshChange(editedElsewhere, editedElsewhere.copy(answer = "Força"))
+                )))
+
+                val cards = db.loadFlashcards(owner).associateBy { it.id }
+                assertEquals(corrected, cards[generated.id])
+                assertFalse(removed.id in cards)
+                assertEquals("N", cards[editedElsewhere.id]?.answer)
+                db.readableDatabase.rawQuery(
+                    "SELECT difficulty FROM flashcard_ratings WHERE card_id = ?", arrayOf(generated.id)
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("HARD", cursor.getString(0))
+                }
+                // Nothing left to apply.
+                assertFalse(db.applyFlashcardRefresh(owner, listOf(FlashcardRefreshChange(removed, null))))
             }
         } finally {
             this.context.deleteDatabase(name)

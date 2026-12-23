@@ -1,5 +1,7 @@
 package com.example.myapplication.feature.study.domain
 
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import java.time.Instant
 import java.time.LocalDate
 
 const val MAX_FLASHCARD_STUDIES = 100
@@ -39,7 +41,10 @@ data class Flashcard(
     val question: String,
     val answer: String,
     val wrongOptions: List<String> = emptyList(),
-    val shortAnswer: String? = null
+    val shortAnswer: String? = null,
+    /** The page a card generated from Notion came from, and when it had last been edited. */
+    val sourcePageId: String? = null,
+    val sourceEditedAt: Instant? = null
 )
 
 data class NotionConnection(
@@ -87,6 +92,10 @@ interface NotionPageSourceProvider {
     suspend fun searchNotionPages(connectionId: String, query: String): Result<List<NotionPageReference>>
 
     suspend fun previewNotionPages(connectionId: String, pageIds: List<String>): Result<List<NotionPagePreview>>
+
+    /** When each page was last edited, without reading its text or using Gemini. */
+    suspend fun notionPageStatus(pages: List<NotionPageLink>): Result<List<NotionPageStatus>> =
+        Result.failure(UnsupportedOperationException("Sem consulta de páginas."))
 }
 
 interface FlashcardGenerator {
@@ -100,6 +109,11 @@ interface FlashcardGenerator {
         subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>,
         notionPages: List<NotionPageLink> = emptyList()
     ): Result<List<Flashcard>> = Result.failure(UnsupportedOperationException("Sem geração de alternativas."))
+
+    /** Checks cards made from [page] against its current text. Nothing is saved until the person confirms. */
+    suspend fun refreshFlashcards(
+        subject: String, page: NotionPageLink, cards: List<StoredFlashcard>
+    ): Result<FlashcardRefresh> = Result.failure(UnsupportedOperationException("Sem atualização de cartões."))
 }
 
 internal enum class FlashcardGenerationError {

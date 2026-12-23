@@ -118,7 +118,12 @@ class NotionOAuthIntegrationTest {
         this.generate(this.first, college).andExpect(status().isOk());
         ArgumentCaptor<List<NotionSource>> sources = ArgumentCaptor.captor();
         verify(this.geminiFlashcardGenerator).generate(eq(this.first.id()), any(), sources.capture());
-        assertThat(sources.getValue()).containsExactly(new NotionSource("Página faculdade", "Texto faculdade"));
+        // The page stays with the source on the server, so a generated card can say where it came from.
+        assertThat(sources.getValue()).singleElement().satisfies(source -> {
+            assertThat(source.title()).isEqualTo("Página faculdade");
+            assertThat(source.content()).isEqualTo("Texto faculdade");
+            assertThat(source.pageId()).isNotBlank();
+        });
         assertThat(NOTION.usedTokens).isNotEmpty().allMatch(token -> token.contains("faculdade"));
     }
 

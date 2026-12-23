@@ -97,6 +97,37 @@ class FlashcardPostgresIT {
         }
     }
 
+    /** V11: the page and the time of its last edit survive a restart with their exact instant (T42). */
+    @Test
+    void keepsTheNotionSourceOfAGeneratedCardAcrossRestart() {
+        String owner = UUID.randomUUID().toString();
+        String pageId = UUID.randomUUID().toString();
+        java.time.Instant editedAt = java.time.Instant.parse("2026-12-20T08:30:00.123Z");
+        String token;
+        StoredFlashcard created;
+
+        try (var backend = this.startBackend()) {
+            var client = this.client(backend);
+            token = this.createToken(backend, owner);
+            var response = this.request(client, POST, PATH, token, Map.of(
+                    "subject", "Biologia", "question", "Quantas membranas tem o núcleo?", "answer", "Duas",
+                    "sourcePageId", pageId, "sourceEditedAt", editedAt.toString()), StoredFlashcard.class);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            created = response.getBody();
+            assertThat(created.sourcePageId()).isEqualTo(pageId);
+            assertThat(created.sourceEditedAt()).isEqualTo(editedAt);
+        }
+
+        try (var restarted = this.startBackend()) {
+            var client = this.client(restarted);
+            assertThat(this.list(client, token, "")).containsExactly(created);
+            // A hand edit, without a source, clears it.
+            var edited = this.request(client, PUT, PATH + "/" + created.id(), token, EDITED, StoredFlashcard.class);
+            assertThat(edited.getBody().sourcePageId()).isNull();
+            assertThat(edited.getBody().sourceEditedAt()).isNull();
+        }
+    }
+
     @Test
     void validatesEveryWritableFieldOnCreationAndUpdateAndRequiresAuthentication() {
         try (var backend = this.startBackend()) {

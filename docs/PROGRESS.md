@@ -3723,8 +3723,7 @@ for renomeado**. Branch `t41ab-flashcards-por-assunto`, a partir da `main`
   páginas reais do Notion e o Gemini real.
 - Conferir com o TalkBack e aceite visual do usuário no aparelho.
 
-**Estado: implementado e validado localmente, na branch
-`t41ab-flashcards-por-assunto`; aguarda aprovação para a T41c.**
+**Estado: concluído; commit `8282c8b`, na `main` pelo PR #4 (merge `3693e70`).**
 
 ## T41c — Contas do Notion no Perfil
 
@@ -3786,5 +3785,92 @@ vem dos vínculos da T41b, que ainda não está na `main`.
 - Publicar o backend da T41b no Render, que não publica sozinho.
 - Avaliar o teste de capturas instável da busca de Assuntos.
 
+**Estado: concluída; commit `6dd6990`, na `main` pelo PR #5 (merge `8cc2c8a`).
+As branches já incorporadas à `main` foram apagadas no GitHub e no computador.**
+
+## T42 — Atualizar cartões quando a página do Notion muda
+
+Pedido em 2026-12-23 pela proposta T42 (artifact "T42 · Atualizar cartões
+quando a página do Notion muda"), com as sugestões dela para as decisões em
+aberto: cartões antigos, sem origem, não são marcados; conteúdo novo da página
+fica para a geração normal; sempre confirmar antes de atualizar; consultar no
+máximo uma vez por hora. Para a conferência, o usuário escolheu a **opção A**
+(aviso no topo e revisão em lista) entre três protótipos. Branch
+`t42-atualizar-cartoes-notion`, a partir da `main` (`8cc2c8a`).
+
+### Mudanças
+
+- **Backend**
+  - Flyway `V11__flashcard_source_page.sql`: `source_page_id VARCHAR(36)` e
+    `source_edited_at TIMESTAMP WITH TIME ZONE`, opcionais. `StoredFlashcard`,
+    `SaveFlashcardRequest`, o repositório e a sincronização levam os dois
+    campos; só são aceitos juntos. Um payload sem eles (edição à mão) limpa a
+    origem.
+  - Geração: as fontes do Notion vão numeradas e o Gemini devolve
+    `notionSource` (0 para os estudos). O servidor troca o número pela página
+    e pela última edição; um número fora da lista tira só a origem, não o
+    cartão. **Desvio do documento:** o documento pedia que o Gemini devolvesse
+    o `sourcePageId`; para manter a regra da T30 (sem IDs para a IA), ele
+    recebe e devolve apenas o número. Prompt `flashcards-v4.txt`.
+  - `POST /api/notion/pages/status`: até 20 páginas, devolve a última edição
+    de cada uma ou `available: false` (apagada, na lixeira, sem acesso, ou
+    conta desconectada ou a reconectar). Lê só `GET pages/{id}`, sem texto e
+    sem Gemini.
+  - `POST /api/flashcards/refresh`: uma página e até 20 cartões; relê a
+    página e faz uma chamada ao Gemini (prompt `flashcard-refresh-v1.txt`,
+    mesmas regras de alternativas e resumo da T39/T40), que devolve manter,
+    corrigir ou remover por cartão. Conta na cota diária do servidor, com
+    espera própria `conta#refresh`. Correção inválida ou fora de ordem fica
+    de fora, e o cartão continua como está. Nada é salvo pelo servidor.
+- **Android**
+  - `StudyDatabase` v10 com `source_page_id` e `source_edited_at`; o payload
+    da fila leva os dois. Cartões gerados guardam a origem; o formulário de
+    edição a apaga quando o conteúdo muda.
+  - `FlashcardSourceCheck` (domínio) decide o estado de cada cartão: só
+    cartões com origem, de páginas vinculadas ao assunto, são marcados.
+    `NotionPageStatusCache` guarda em memória a data de cada página por uma
+    hora; nada do Notion vai para o aparelho.
+  - Tela do assunto: etiquetas "A página mudou" e "Sem acesso à página",
+    aviso no topo com "Atualizar N cartões" e mensagens de cota ("Tente
+    amanhã"), sem rede e sem acesso.
+  - Nova `FlashcardRefreshScreen`: cada correção ou remoção com antes e
+    depois e caixa "Incluir"; os que continuam certos aparecem resumidos.
+    Confirmar grava tudo numa transação (`applyFlashcardRefresh`), mantendo
+    id e histórico; desmarcar mantém o cartão e só tira a marca. Um cartão
+    alterado depois da consulta não é mexido.
+  - Design system: tom de atenção (`StudyExtraColors.attention`,
+    `SurfaceTone.ATTENTION`, `DueTagKind.ATTENTION`).
+
+### Testes e verificações
+
+- Backend `mvn -o test`: 96 testes, 0 falhas. Novos casos: origem pelo
+  número da fonte sem IDs no material, leitura da atualização (cartão fora de
+  ordem ou correção que repete a resposta fica de fora), data da página sem
+  ler o texto (página na lixeira ou 404 como sem acesso, 500 como falha),
+  origem pela sincronização e limpa por edição à mão, validação das rotas
+  novas e conta de outra pessoa lida como sem acesso.
+- Android `:app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest
+  :app:lintDebug`: sem falhas nem erros de lint. Novo `FlashcardSourceCheckTest`
+  (marcação, lotes por página, mudanças propostas e cache de uma hora).
+- Emulador descartável API 37, sem rede, dados limpos antes de cada classe:
+  todas as 28 classes instrumentadas passaram, incluindo as novas
+  `FlashcardRefreshUiTest` (2: marca, antes e depois, aplica só o confirmado,
+  cartão à mão e sem acesso intactos; cota esgotada mantém tudo marcado) e
+  `FlashcardSyncTest.upgradingV9KeepsCardsAndARefreshKeepsTheHistoryOfACorrectedCard`.
+  `DesignScreenshotsTest` falhou uma vez na rodada completa (a instabilidade
+  já registrada na busca de Assuntos) e passou nas duas repetições.
+
+### Pendências
+
+- **Gemini real:** não há `GEMINI_API_KEY` nesta máquina. O caso novo
+  `GeminiFreeLiveIT.refreshesCardsAgainstTheNewTextOfAPage` fica pronto:
+  `GEMINI_FREE_ENABLED=true GEMINI_API_KEY=… mvn -o test -Dtest=GeminiFreeLiveIT -Dt20.live=true`.
+- **PostgreSQL real:** sem `pg_ctl` nem Docker aqui; V11 só foi testada no H2.
+  Novo caso `FlashcardPostgresIT.keepsTheNotionSourceOfAGeneratedCardAcrossRestart`
+  (data com milissegundos e fuso, apagada por edição à mão).
+- Conferir com uma conta real do Notion e outro aparelho sincronizado, e com
+  o TalkBack.
+- Publicar o backend no Render (V11 e rotas novas), que não publica sozinho.
+
 **Estado: implementada e validada localmente, na branch
-`t41c-contas-notion-perfil`; aguarda aprovação.**
+`t42-atualizar-cartoes-notion`; aguarda aprovação.**

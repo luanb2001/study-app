@@ -6,6 +6,8 @@ import com.studyapp.backend.api.ApiModels.NotionConnectionResponse;
 import com.studyapp.backend.api.ApiModels.NotionPagePreview;
 import com.studyapp.backend.api.ApiModels.NotionPageSearchRequest;
 import com.studyapp.backend.api.ApiModels.NotionPageSummary;
+import com.studyapp.backend.api.ApiModels.NotionPageStatus;
+import com.studyapp.backend.api.ApiModels.NotionPagesStatusRequest;
 import com.studyapp.backend.api.ApiModels.NotionPagesPreviewRequest;
 import com.studyapp.backend.security.AccountPrincipal;
 import com.studyapp.backend.service.NotionOAuthService;
@@ -77,6 +79,13 @@ public class NotionController {
     public List<NotionPageSummary> search(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody NotionPageSearchRequest request) {
         return this.notionService.searchPages(principal.id(), request.connectionId(), request.query());
+    }
+
+    /** When each page was last edited; this reads no page text and does not use Gemini. */
+    @PostMapping("/pages/status")
+    public List<NotionPageStatus> status(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody NotionPagesStatusRequest request) {
+        return this.notionService.pageStatus(principal.id(), request.pages());
     }
 
     @PostMapping("/pages/preview")

@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.domain.repository
 
+import com.example.myapplication.feature.study.domain.FlashcardRefreshChange
 import com.example.myapplication.feature.study.domain.FlashcardReviewResult
 import com.example.myapplication.feature.study.domain.FlashcardReviewState
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
@@ -26,6 +27,9 @@ interface StudyRepository {
     suspend fun saveGeneratedFlashcards(cards: List<StoredFlashcard>): Boolean
 
     suspend fun deleteFlashcard(id: String): Boolean
+
+    /** Saves the confirmed refresh of cards whose Notion page changed, all at once. */
+    suspend fun applyFlashcardRefresh(changes: List<FlashcardRefreshChange>): Boolean = false
 
     suspend fun flashcardReviewState(subject: String): FlashcardReviewState
 

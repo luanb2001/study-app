@@ -17,10 +17,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -667,6 +669,103 @@ class StudyApiIntegrationTest {
                 .andExpect(status().isNoContent());
         assertThat(this.jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM subject_notion_sources WHERE user_id = ?", Integer.class, userId)).isZero();
+    }
+
+    @Test
+    void aGeneratedCardKeepsItsNotionPageThroughSyncAndAHandEditClearsIt() throws Exception {
+        String token = this.bearer(this.registerAccount());
+        String pageId = UUID.randomUUID().toString();
+        String card = """
+                {"subject":"Astro","question":"Quantas luas?","answer":"Sete",%s}
+                """;
+        String source = "\"sourcePageId\":\"%s\",\"sourceEditedAt\":\"2026-12-20T08:30:00Z\"".formatted(pageId);
+
+        for (String half : List.of("\"sourcePageId\":\"%s\"".formatted(pageId),
+                "\"sourceEditedAt\":\"2026-12-20T08:30:00Z\"", "\"sourcePageId\":\"pagina\",\"sourceEditedAt\":\"2026-12-20T08:30:00Z\"")) {
+            this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(card.formatted(half)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        String id = this.objectMapper.readTree(this.mockMvc.perform(post("/api/flashcards")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(card.formatted(source)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sourcePageId").value(pageId))
+                .andReturn().getResponse().getContentAsString()).path("id").asText();
+
+        JsonNode download = this.objectMapper.readTree(this.mockMvc.perform(post("/api/sync")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursor\":0,\"changes\":[]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode payload = download.path("changes").get(0).path("payload");
+        assertThat(payload.path("sourcePageId").asText()).isEqualTo(pageId);
+        assertThat(Instant.parse(payload.path("sourceEditedAt").asText()))
+                .isEqualTo(Instant.parse("2026-12-20T08:30:00Z"));
+
+        // Another device edits the card by hand: the payload comes without a source and the server drops it.
+        String edit = """
+                {"cursor":%d,"changes":[{"changeId":"%s","entityType":"FLASHCARD","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":1,"payload":{"subject":"Astro","question":"Quantas luas?",
+                 "answer":"Oito"}}]}
+                """.formatted(download.path("cursor").asLong(), UUID.randomUUID(), id);
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isOk());
+        this.mockMvc.perform(get("/api/flashcards/{id}", id).header("Authorization", token))
+                .andExpect(jsonPath("$.answer").value("Oito"))
+                .andExpect(jsonPath("$.sourcePageId").doesNotExist())
+                .andExpect(jsonPath("$.sourceEditedAt").doesNotExist());
+    }
+
+    @Test
+    void pageStatusAndCardRefreshValidateInputAndNeverReachAnotherAccount() throws Exception {
+        String token = this.bearer(this.registerAccount());
+        String page = "{\"connectionId\":\"%s\",\"pageId\":\"%s\"}";
+        String connectionId = UUID.randomUUID().toString();
+        String pageId = UUID.randomUUID().toString();
+
+        this.mockMvc.perform(post("/api/notion/pages/status").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pages\":[" + page.formatted(connectionId, pageId) + "]}"))
+                .andExpect(status().isUnauthorized());
+        String tooMany = String.join(",", Collections.nCopies(21, page.formatted(connectionId, pageId)));
+
+        for (String invalid : List.of("{\"pages\":[]}", "{\"pages\":[" + tooMany + "]}",
+                "{\"pages\":[" + page.formatted("conta", pageId) + "]}")) {
+            this.mockMvc.perform(post("/api/notion/pages/status").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(invalid))
+                    .andExpect(status().isBadRequest());
+        }
+
+        // An account this person never connected, or one disconnected since, reads as a page without access.
+        this.mockMvc.perform(post("/api/notion/pages/status").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"pages\":[" + page.formatted(connectionId, pageId) + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].pageId").value(pageId))
+                .andExpect(jsonPath("$[0].available").value(false))
+                .andExpect(jsonPath("$[0].lastEditedTime").doesNotExist());
+
+        String cardId = UUID.randomUUID().toString();
+        String refresh = """
+                {"subject":"Astro","page":%s,"cards":[%s]}
+                """;
+        String oneCard = "{\"id\":\"%s\",\"question\":\"Quantas luas?\",\"answer\":\"Sete\"}".formatted(cardId);
+        String twentyOne = String.join(",", IntStream.range(0, 21).mapToObj(index ->
+                "{\"id\":\"%s\",\"question\":\"Q%d\",\"answer\":\"R\"}".formatted(UUID.randomUUID(), index)).toList());
+
+        for (String cards : List.of("", twentyOne, oneCard + "," + oneCard,
+                "{\"id\":\"cartao\",\"question\":\"Q\",\"answer\":\"R\"}")) {
+            this.mockMvc.perform(post("/api/flashcards/refresh").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(refresh.formatted(page.formatted(connectionId, pageId), cards)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        this.mockMvc.perform(post("/api/flashcards/refresh").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(refresh.formatted(page.formatted(connectionId, pageId), oneCard)))
+                .andExpect(status().isNotFound());
     }
 
     @Test

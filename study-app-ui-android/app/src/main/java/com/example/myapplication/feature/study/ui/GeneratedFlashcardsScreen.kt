@@ -40,6 +40,7 @@ import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.theme.spacing
+import java.time.Instant
 
 private data class FlashcardDraft(val card: StoredFlashcard, val selected: Boolean = true)
 
@@ -56,16 +57,19 @@ internal fun GeneratedFlashcardsScreen(
         save = { drafts ->
             // Keep an empty, edited batch distinct from a generation that has yet to run.
             listOf(drafts.size) + drafts.flatMap {
-                listOf(it.card.id, it.card.question, it.card.answer, it.selected, ArrayList(it.card.wrongOptions))
+                // An empty text stands for no source, since the saved list holds no nulls.
+                listOf(it.card.id, it.card.question, it.card.answer, it.selected, ArrayList(it.card.wrongOptions),
+                    it.card.sourcePageId.orEmpty(), it.card.sourceEditedAt?.toString().orEmpty())
             }
         },
         restore = { values ->
-            values.drop(1).chunked(5).map { (id, question, answer, selected, wrongOptions) ->
+            values.drop(1).chunked(7).map { values ->
                 @Suppress("UNCHECKED_CAST")
                 FlashcardDraft(
-                    StoredFlashcard(subject, question as String, answer as String, id as String,
-                        wrongOptions as List<String>),
-                    selected as Boolean
+                    StoredFlashcard(subject, values[1] as String, values[2] as String, values[0] as String,
+                        values[4] as List<String>, sourcePageId = (values[5] as String).ifEmpty { null },
+                        sourceEditedAt = (values[6] as String).ifEmpty { null }?.let(Instant::parse)),
+                    values[3] as Boolean
                 )
             }
         }
@@ -89,7 +93,8 @@ internal fun GeneratedFlashcardsScreen(
                     drafts = cards.map { card ->
                         FlashcardDraft(
                             StoredFlashcard(subject, card.question.trim(), card.answer.trim(),
-                                wrongOptions = card.wrongOptions.map { it.trim() })
+                                wrongOptions = card.wrongOptions.map { it.trim() },
+                                sourcePageId = card.sourcePageId, sourceEditedAt = card.sourceEditedAt)
                         )
                     }
                     generated = true

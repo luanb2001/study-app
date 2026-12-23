@@ -399,6 +399,7 @@ fun AppNavigation(
                 studyRepository = studyRepository,
                 notionPageSourceProvider = remoteFlashcardGenerator as? NotionPageSourceProvider,
                 onBack = { navController.popBackStack() },
+                flashcardGenerator = remoteFlashcardGenerator,
                 onReview = { navController.navigate(Routes.flashcardReview(subject)) },
                 onGenerateFromStudies = remoteFlashcardGenerator?.let {
                     { navController.navigate(Routes.flashcardStudyGeneration(subject)) }

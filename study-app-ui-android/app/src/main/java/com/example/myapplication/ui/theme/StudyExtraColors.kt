@@ -21,7 +21,10 @@ data class StudyExtraColors(
     /** Quadro de atividade do Perfil, do nível 0 (sem estudo) ao 4. Sempre 5 cores. */
     val activity: List<Color>,
     /** Cor da sombra de quem flutua sobre o conteúdo; use em spotColor e ambientColor. */
-    val floatingShadow: Color
+    val floatingShadow: Color,
+    /** Algo que pede atenção sem ser erro, como cartões de uma página do Notion que mudou. */
+    val attention: Color,
+    val attentionContainer: Color
 ) {
     init {
         require(this.activity.size == ActivityLevels) { "A atividade tem $ActivityLevels níveis." }
@@ -38,13 +41,17 @@ data class StudyExtraColors(
 internal val LightStudyExtraColors = StudyExtraColors(
     isDark = false,
     activity = SeixoLightActivity,
-    floatingShadow = SeixoLightShadow
+    floatingShadow = SeixoLightShadow,
+    attention = SeixoLightAttention,
+    attentionContainer = SeixoLightAttentionContainer
 )
 
 internal val DarkStudyExtraColors = StudyExtraColors(
     isDark = true,
     activity = SeixoDarkActivity,
-    floatingShadow = SeixoDarkShadow
+    floatingShadow = SeixoDarkShadow,
+    attention = SeixoDarkAttention,
+    attentionContainer = SeixoDarkAttentionContainer
 )
 
 val LocalStudyExtraColors = staticCompositionLocalOf { LightStudyExtraColors }

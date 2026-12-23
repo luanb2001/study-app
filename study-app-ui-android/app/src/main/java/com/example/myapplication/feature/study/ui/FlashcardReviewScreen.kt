@@ -46,19 +46,22 @@ import com.example.myapplication.ui.theme.spacing
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+import java.time.Instant
 
 private val cardsSaver = listSaver<List<StoredFlashcard>, Any>(
     // An empty text stands for no short answer, since the saved list holds no nulls.
     save = { cards ->
         cards.flatMap {
-            listOf(it.subject, it.question, it.answer, it.id, ArrayList(it.wrongOptions), it.shortAnswer.orEmpty())
+            listOf(it.subject, it.question, it.answer, it.id, ArrayList(it.wrongOptions), it.shortAnswer.orEmpty(),
+                it.sourcePageId.orEmpty(), it.sourceEditedAt?.toString().orEmpty())
         }
     },
     restore = { values ->
-        values.chunked(6).map { card ->
+        values.chunked(8).map { card ->
             @Suppress("UNCHECKED_CAST")
             StoredFlashcard(card[0] as String, card[1] as String, card[2] as String, card[3] as String,
-                card[4] as List<String>, (card[5] as String).ifEmpty { null })
+                card[4] as List<String>, (card[5] as String).ifEmpty { null },
+                (card[6] as String).ifEmpty { null }, (card[7] as String).ifEmpty { null }?.let(Instant::parse))
         }
     }
 )

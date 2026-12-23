@@ -161,7 +161,8 @@ internal class FlashcardReviewLoader(
 
             knownQuestions += question
             StoredFlashcard(
-                subject.trim(), question, card.answer.trim(), wrongOptions = card.wrongOptions.map { it.trim() }
+                subject.trim(), question, card.answer.trim(), wrongOptions = card.wrongOptions.map { it.trim() },
+                sourcePageId = card.sourcePageId, sourceEditedAt = card.sourceEditedAt
             )
         }
     }

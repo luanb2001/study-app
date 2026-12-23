@@ -3,6 +3,8 @@ package com.studyapp.backend.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardWrongOptionsRequest;
 import com.studyapp.backend.api.ApiModels.NotionSource;
@@ -23,6 +25,7 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +47,11 @@ public class GeminiFlashcardGenerator {
             "question", "answerKind", "answer", "wrongOptions");
     private static final Map<String, Object> OPTIONS_SCHEMA = schema(
             "question", "answerKind", "shortAnswer", "wrongOptions");
+    // With Notion pages, each card also says the number of the page it came from, 0 for the studies.
+    private static final Map<String, Object> SOURCED_CARD_SCHEMA = schema(
+            "question", "answerKind", "answer", "wrongOptions", "notionSource");
+    private static final Map<String, Object> REFRESH_SCHEMA = schema(
+            "question", "action", "newQuestion", "answerKind", "answer", "shortAnswer", "wrongOptions");
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -51,6 +59,7 @@ public class GeminiFlashcardGenerator {
     private final FlashcardGenerationQuota flashcardGenerationQuota;
     private final String prompt;
     private final String wrongOptionsPrompt;
+    private final String refreshPrompt;
     private final String apiKey;
     private final URI endpoint;
     private final Duration timeout;
@@ -72,8 +81,10 @@ public class GeminiFlashcardGenerator {
         this.endpoint = endpoint;
         this.timeout = timeout;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        this.prompt = new ClassPathResource("prompts/flashcards-v3.txt").getContentAsString(StandardCharsets.UTF_8);
+        this.prompt = new ClassPathResource("prompts/flashcards-v4.txt").getContentAsString(StandardCharsets.UTF_8);
         this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v3.txt")
+                .getContentAsString(StandardCharsets.UTF_8);
+        this.refreshPrompt = new ClassPathResource("prompts/flashcard-refresh-v1.txt")
                 .getContentAsString(StandardCharsets.UTF_8);
     }
 
@@ -81,7 +92,12 @@ public class GeminiFlashcardGenerator {
         Map<String, Object> properties = new LinkedHashMap<>();
 
         for (String name : names) {
-            properties.put(name, "wrongOptions".equals(name) ? WRONG_OPTIONS_SCHEMA : Map.of("type", "string"));
+            properties.put(name, switch (name) {
+                case "wrongOptions" -> WRONG_OPTIONS_SCHEMA;
+                case "notionSource" -> Map.of("type", "integer", "minimum", 0);
+                case "action" -> Map.of("type", "string", "enum", List.of("KEEP", "UPDATE", "REMOVE"));
+                default -> Map.of("type", "string");
+            });
         }
 
         return Map.of("type", "object", "properties", properties,
@@ -112,21 +128,66 @@ public class GeminiFlashcardGenerator {
         Map<String, Object> studyMaterial = Map.of(
                 "subject", request.subject(),
                 "studies", request.studies(),
-                "notionSources", notionSources,
+                "notionSources", this.numberedSources(notionSources),
                 "cardCount", request.cardCount(),
                 "previousQuestions", request.previousQuestions());
 
         return this.generate(accountId, request.subject(), studyMaterial, length, 20_000,
-                request.cardCount(), request.previousQuestions());
+                request.cardCount(), request.previousQuestions(), notionSources);
+    }
+
+    /** Numbered from 1, so Gemini can say where a card came from without seeing page IDs. */
+    private List<Map<String, Object>> numberedSources(List<NotionSource> notionSources) {
+        List<Map<String, Object>> numbered = new ArrayList<>();
+
+        for (int index = 0; index < notionSources.size(); index++) {
+            NotionSource source = notionSources.get(index);
+            numbered.add(Map.of("source", index + 1, "title", source.title(), "content", source.content()));
+        }
+
+        return numbered;
     }
 
     private List<Flashcard> generate(String accountId, String subject, Object studyMaterial, int length,
             int maximumLength, int cardCount, List<String> previousQuestions) {
+        return this.generate(accountId, subject, studyMaterial, length, maximumLength, cardCount,
+                previousQuestions, List.of());
+    }
 
+    private List<Flashcard> generate(String accountId, String subject, Object studyMaterial, int length,
+            int maximumLength, int cardCount, List<String> previousQuestions, List<NotionSource> notionSources) {
+
+        var items = notionSources.isEmpty() ? CARD_SCHEMA : SOURCED_CARD_SCHEMA;
         byte[] body = this.call(accountId, accountId, this.prompt, studyMaterial, length, maximumLength,
-                Map.of("type", "array", "minItems", 1, "maxItems", cardCount, "items", CARD_SCHEMA));
+                Map.of("type", "array", "minItems", 1, "maxItems", cardCount, "items", items));
 
-        return this.geminiFlashcardResponse.parse(body, subject, cardCount, previousQuestions);
+        return this.geminiFlashcardResponse.parse(body, subject, cardCount, previousQuestions, notionSources);
+    }
+
+    /**
+     * Checks cards made from one page against its current text: each one is kept, corrected or removed.
+     * Nothing is saved here; the person confirms the result in the app. A card whose answer did not come
+     * back properly is left out, and stays as it was.
+     */
+    public FlashcardRefreshResponse refresh(String accountId, FlashcardRefreshRequest request, NotionSource page) {
+
+        int length = page.title().length() + page.content().length() + request.cards().stream()
+                .mapToInt(card -> card.question().length() + card.answer().length()).sum();
+        List<Map<String, String>> cards = request.cards().stream()
+                .map(card -> Map.of("question", card.question(), "answer", card.answer()))
+                .toList();
+        Map<String, Object> material = Map.of(
+                "subject", request.subject(),
+                "page", Map.of("title", page.title(), "content", page.content()),
+                "cards", cards);
+        int count = request.cards().size();
+        // Its own wait between requests, so refreshing cards does not hold back a generation.
+        byte[] body = this.call(accountId, accountId + "#refresh", this.refreshPrompt, material, length,
+                20_000 + MAX_NOTION_MATERIAL_CHARACTERS,
+                Map.of("type", "array", "minItems", count, "maxItems", count, "items", REFRESH_SCHEMA));
+
+        return new FlashcardRefreshResponse(page.lastEditedTime(),
+                this.geminiFlashcardResponse.parseRefresh(body, request));
     }
 
     /**

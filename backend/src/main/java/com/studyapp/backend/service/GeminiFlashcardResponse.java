@@ -6,6 +6,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.studyapp.backend.api.ApiModels.Flashcard;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshAction;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardRefreshResult;
+import com.studyapp.backend.api.ApiModels.FlashcardToRefresh;
+import com.studyapp.backend.api.ApiModels.NotionSource;
 import com.studyapp.backend.api.ApiModels.FlashcardWithoutOptions;
 import com.studyapp.backend.api.ApiModels.FlashcardWrongOptionsRequest;
 import com.studyapp.backend.api.ApiModels.SaveFlashcardRequest;
@@ -18,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.studyapp.backend.api.ApiModels.MAX_OPTION_LENGTH;
 import static com.studyapp.backend.api.ApiModels.WRONG_OPTION_COUNT;
@@ -33,11 +39,88 @@ final class GeminiFlashcardResponse {
     }
 
     List<Flashcard> parse(byte[] body, String subject, int cardCount, List<String> previousQuestions) {
+        return this.parse(body, subject, cardCount, previousQuestions, List.of());
+    }
+
+    /** With [notionSources], each card says the number of the page it came from. */
+    List<Flashcard> parse(byte[] body, String subject, int cardCount, List<String> previousQuestions,
+            List<NotionSource> notionSources) {
         try {
-            return this.cards(this.text(body), subject, cardCount, previousQuestions);
+            return this.cards(this.text(body), subject, cardCount, previousQuestions, notionSources);
         } catch (IOException exception) {
             throw this.invalid();
         }
+    }
+
+    /**
+     * One result per card, in the order of the request. A card whose echoed question does not match, or whose
+     * correction is not a fair card, is left out: it stays as it was and can be checked again later.
+     */
+    List<FlashcardRefreshResult> parseRefresh(byte[] body, FlashcardRefreshRequest request) {
+        try {
+            JsonNode array = this.jsonReader.readTree(this.text(body));
+
+            if (!array.isArray() || array.size() != request.cards().size()) {
+                throw this.invalid();
+            }
+
+            List<FlashcardRefreshResult> results = new ArrayList<>();
+
+            for (int index = 0; index < array.size(); index++) {
+                FlashcardToRefresh card = request.cards().get(index);
+                FlashcardRefreshResult result = this.refreshResult(request.subject(), card, array.get(index));
+
+                if (result != null) {
+                    results.add(result);
+                }
+
+            }
+
+            return List.copyOf(results);
+        } catch (IOException exception) {
+            throw this.invalid();
+        }
+    }
+
+    private FlashcardRefreshResult refreshResult(String subject, FlashcardToRefresh card, JsonNode item) {
+        String id = UUID.fromString(card.id()).toString();
+
+        if (!item.isObject() || item.size() != 7 || !item.path("question").isTextual()
+                || !this.sameText(item.get("question").textValue(), card.question())) {
+            return null;
+        }
+
+        FlashcardRefreshAction action;
+        try {
+            action = FlashcardRefreshAction.valueOf(item.path("action").asText(""));
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+
+        if (action != FlashcardRefreshAction.UPDATE) {
+            return new FlashcardRefreshResult(id, action, null, null, List.of(), null);
+        }
+
+        String question = item.path("newQuestion").textValue();
+        String answer = item.path("answer").textValue();
+        String shortAnswer = item.path("shortAnswer").textValue();
+        List<String> wrongOptions = this.optionalWrongOptions(item.path("wrongOptions"));
+
+        if (question == null || answer == null || shortAnswer == null || wrongOptions == null) {
+            return null;
+        }
+
+        // The same rule as the cards of T40: only an answer too long for a choice gets a short version.
+        String choice = answer.strip().length() > MAX_OPTION_LENGTH ? shortAnswer.strip() : null;
+        var corrected = new SaveFlashcardRequest(subject, question, answer, wrongOptions, choice);
+
+        if ((choice != null && choice.isEmpty()) || !this.validator.validate(corrected).isEmpty()
+                || this.givesAnswerAway(choice == null ? answer : choice, wrongOptions)) {
+            return null;
+        }
+
+        return new FlashcardRefreshResult(id, action, question.strip(), answer.strip(),
+                wrongOptions.stream().map(String::strip).toList(), choice);
     }
 
     /** The saved cards that got valid options, in the order of the request. */
@@ -123,8 +206,8 @@ final class GeminiFlashcardResponse {
         return text.toString();
     }
 
-    private List<Flashcard> cards(String text, String subject, int cardCount, List<String> previousQuestions)
-            throws JsonProcessingException {
+    private List<Flashcard> cards(String text, String subject, int cardCount, List<String> previousQuestions,
+            List<NotionSource> notionSources) throws JsonProcessingException {
         JsonNode array = this.jsonReader.readTree(text);
 
         if (!array.isArray() || array.isEmpty() || array.size() > cardCount) {
@@ -143,7 +226,10 @@ final class GeminiFlashcardResponse {
             String answer = item.path("answer").textValue();
             List<String> wrongOptions = this.wrongOptions(item.path("wrongOptions"));
 
-            if (!item.isObject() || item.size() != 4 || !item.path("answerKind").isTextual() || answer == null
+            // The source number is asked only with Notion pages; a card without it simply has no source.
+            int fields = 4 + (!notionSources.isEmpty() && item.has("notionSource") ? 1 : 0);
+
+            if (!item.isObject() || item.size() != fields || !item.path("answerKind").isTextual() || answer == null
                     || answer.length() > MAX_OPTION_LENGTH
                     || !this.validator.validate(new SaveFlashcardRequest(subject, question, answer, wrongOptions))
                             .isEmpty()) {
@@ -153,8 +239,10 @@ final class GeminiFlashcardResponse {
             // One repeated question, or one whose length gives the answer away, does not justify
             // discarding the batch and spending more quota.
             if (!this.givesAnswerAway(answer, wrongOptions) && questions.add(this.questionKey(question))) {
+                NotionSource source = this.source(item.path("notionSource"), notionSources);
                 cards.add(new Flashcard(question.strip(), answer.strip(),
-                        wrongOptions.stream().map(String::strip).toList()));
+                        wrongOptions.stream().map(String::strip).toList(), null,
+                        source == null ? null : source.pageId(), source == null ? null : source.lastEditedTime()));
             }
 
         }
@@ -164,6 +252,23 @@ final class GeminiFlashcardResponse {
         }
 
         return List.copyOf(cards);
+    }
+
+    /** The page a card came from. 0, or a number outside the list, leaves the card without a source. */
+    private NotionSource source(JsonNode number, List<NotionSource> notionSources) {
+
+        if (!number.canConvertToInt() || !number.isIntegralNumber()) {
+            return null;
+        }
+
+        int index = number.intValue() - 1;
+
+        if (index < 0 || index >= notionSources.size()) {
+            return null;
+        }
+
+        NotionSource source = notionSources.get(index);
+        return source.pageId() == null || source.lastEditedTime() == null ? null : source;
     }
 
     private boolean isFair(String subject, FlashcardWithoutOptions card, List<String> wrongOptions,
