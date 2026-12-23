@@ -8,6 +8,11 @@
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+# Preferências locais do Android Studio (aparelho, JDK e sessão)
+/study-app-ui-android/.idea/caches
+/study-app-ui-android/.idea/workspace.xml
+/study-app-ui-android/.idea/deploymentTargetSelector.xml
+/study-app-ui-android/.idea/misc.xml
 .DS_Store
 /build
 /study-app-ui-android/build

@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-20 (America/Sao_Paulo).
+Atualizado em 2026-12-23 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -3593,5 +3593,31 @@ de até 300 caracteres em todos esses casos.
 - **Pendente:** V8 e V9 num PostgreSQL real (sem `pg_ctl` nesta máquina) e um
   resumo real gerado pelo Gemini.
 
-**Estado: implementado e validado localmente; sem commit. Depois do merge, é
-preciso publicar o backend no Render.**
+**Estado: implementado e validado localmente; commit `842b16b`, na `main` pelo
+PR #3 (`7f1242f`). Falta publicar o backend no Render.**
+
+## Manutenção — Preferências locais do Android Studio fora do Git
+
+Pedido e aprovado pelo usuário em 2026-12-23. Não é tarefa do plano nem altera
+código funcional.
+
+### Mudanças
+
+- `study-app-ui-android/.idea/workspace.xml`, `caches/deviceStreaming.xml`,
+  `deploymentTargetSelector.xml` e `misc.xml` saíram do controle do Git com
+  `git rm --cached` e continuam no computador. Guardavam o estado da sessão do
+  IDE, o aparelho escolhido para rodar o app e o nome do JDK local
+  (`jbr-25`/`corretto-25`), e mudavam sozinhos a cada uso.
+- `.gitignore`: os padrões `/.idea/...` existentes valiam só para a raiz; foram
+  acrescentados os caminhos de `study-app-ui-android/.idea`. Os arquivos
+  compartilhados (`gradle.xml`, `codeStyles`, `runConfigurations.xml`,
+  inspeções etc.) continuam versionados.
+- Registro da T40 corrigido: o commit já estava na `main`.
+
+### Validação
+
+- `git status` sem os arquivos do IDE depois da remoção; nenhuma build
+  necessária, pois só mudaram arquivos do IDE e documentação.
+
+**Estado: concluído; commit enviado na branch `ide-config-local`, aguardando
+PR e merge na `main`.**
