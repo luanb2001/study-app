@@ -57,11 +57,15 @@ import kotlinx.coroutines.launch
 
 private const val AUTHORIZATION_POLL_MILLIS = 3_000L
 
-/** The pages always belong to [connectionId]. They may be sent only after their current text was shown. */
+/**
+ * The pages always belong to [connectionId]. They may be sent only after their current text was shown.
+ * [pageTitles] keeps the title of each chosen page, to show the link later without opening Notion.
+ */
 internal data class NotionSelection(
     val connectionId: String? = null,
     val pageIds: List<String> = emptyList(),
-    val previewed: Boolean = false
+    val previewed: Boolean = false,
+    val pageTitles: Map<String, String> = emptyMap()
 )
 
 @Composable
@@ -69,7 +73,8 @@ internal fun NotionSourceSection(
     subject: String,
     notionPageSourceProvider: NotionPageSourceProvider,
     selection: NotionSelection,
-    onSelectionChange: (NotionSelection) -> Unit
+    onSelectionChange: (NotionSelection) -> Unit,
+    maxPages: Int = MAX_NOTION_FLASHCARD_PAGES
 ) {
     var connections by remember { mutableStateOf<List<NotionConnection>?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -256,17 +261,18 @@ internal fun NotionSourceSection(
                     page = page,
                     selected = page.id in selection.pageIds,
                     enabled = enabled && (page.id in selection.pageIds ||
-                        selection.pageIds.size < MAX_NOTION_FLASHCARD_PAGES),
+                        selection.pageIds.size < maxPages),
                     onSelectedChange = { selected ->
                         val pageIds = if (selected) selection.pageIds + page.id else selection.pageIds - page.id
-                        onSelectionChange(NotionSelection(connectionId, pageIds))
+                        val titles = (selection.pageTitles + (page.id to page.title)).filterKeys { it in pageIds }
+                        onSelectionChange(NotionSelection(connectionId, pageIds, pageTitles = titles))
                     }
                 )
             }
 
             Text(
                 stringResource(
-                    R.string.flashcards_notion_selected, selection.pageIds.size, MAX_NOTION_FLASHCARD_PAGES
+                    R.string.flashcards_notion_selected, selection.pageIds.size, maxPages
                 ),
                 style = MaterialTheme.typography.bodySmall
             )
@@ -278,7 +284,8 @@ internal fun NotionSourceSection(
                             notionPageSourceProvider.previewNotionPages(connectionId, selection.pageIds)
                         }) {
                             previews = it
-                            onSelectionChange(selection.copy(previewed = true))
+                            val titles = selection.pageTitles + it.associate { preview -> preview.id to preview.title }
+                            onSelectionChange(selection.copy(previewed = true, pageTitles = titles))
                         }
                     },
                     enabled = enabled

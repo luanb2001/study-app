@@ -47,12 +47,15 @@ class RemoteFlashcardGenerationUiTest : OfflineStudyUiTest() {
             this.awaitVisible("Pergunta por texto")
             this.click(this.context.getString(R.string.flashcard_include_accessibility, "Descartar por texto"), scroll = true)
             this.click(this.context.getString(R.string.flashcards_save_selected, 1))
-            this.awaitVisible(this.context.getString(R.string.flashcards_generate_title))
+            this.awaitVisible(this.context.getString(R.string.flashcards_generate_from_any_text), scroll = true)
         }
 
         ActivityScenario.launch(MainActivity::class.java).use {
             this.openCollection()
+            this.click("Órbitas", scroll = true)
             this.awaitVisible("Pergunta por assunto", scroll = true)
+            this.click(this.context.getString(R.string.back))
+            this.click("Catálogo fictício", scroll = true)
             this.awaitVisible("Pergunta por texto", scroll = true)
             StudyDatabase(this.context).use { database ->
                 val stored = database.loadFlashcards(session.accountId)
@@ -74,7 +77,7 @@ class RemoteFlashcardGenerationUiTest : OfflineStudyUiTest() {
     }
 
     private fun openGeneration(subject: String) {
-        this.click(this.context.getString(R.string.flashcards_generate_title))
+        this.click(this.context.getString(R.string.flashcards_generate_from_any_text), scroll = true)
         this.setText(this.context.getString(R.string.sync_field_subject), subject)
     }
 }

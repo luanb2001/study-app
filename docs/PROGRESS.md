@@ -3619,5 +3619,109 @@ código funcional.
 - `git status` sem os arquivos do IDE depois da remoção; nenhuma build
   necessária, pois só mudaram arquivos do IDE e documentação.
 
-**Estado: concluído; commit enviado na branch `ide-config-local`, aguardando
-PR e merge na `main`.**
+**Estado: concluído; commit `255a298`, na `main` pelo merge `8c6fd57`.**
+
+## T41a e T41b — Flashcards por assunto e páginas do Notion vinculadas
+
+Pedido em 2026-12-23 com as propostas T41a, T41b e T41c (Claude Docs). O
+usuário escolheu o layout da **opção A**, uma tarefa de cada vez (T41a e T41b
+juntas nesta branch, T41c depois de aprovação) e, na T41b, aceitou o limite de
+5 páginas por assunto e pediu que **o vínculo acompanhe o assunto quando ele
+for renomeado**. Branch `t41ab-flashcards-por-assunto`, a partir da `main`
+(`8c6fd57`).
+
+### Mudanças
+
+**Backend**
+
+- Flyway `V10__subject_notion_sources.sql`: tabela `subject_notion_sources`
+  por conta (assunto, chave do assunto, conexão, página e título), apagada com
+  a conta.
+- Sincronização: novo tipo `SUBJECT_NOTION_SOURCE`, com validação dos quatro
+  campos, limite de 5 páginas por assunto e identidade estável. O `subject` é
+  atualizável no mesmo ID, então renomear o assunto mantém o vínculo.
+- Geração pelos estudos aceita `notionPages` (até 5, de várias contas), também
+  sem estudos com descrição. O texto das páginas divide o limite de 12 000
+  caracteres; contas desconectadas ou que pedem reconexão são ignoradas.
+- Alternativas erradas também recebem o texto das páginas vinculadas (prompt
+  `flashcard-wrong-options-v3.txt`), com limite próprio para esse texto.
+
+**Android**
+
+- SQLite v9: tabela `subject_notion_sources` com fila de sincronização. A
+  migração move a escolha antiga, que ficava só no aparelho, para vínculos
+  sincronizados, e limpa as colunas antigas. As páginas migradas ficam sem
+  título até serem escolhidas de novo.
+- Repositório: `subjectNotionSources`, `linkNotionPage`, `unlinkNotionPage` e
+  `replaceNotionPages`, que respeita o limite e preserva as páginas de outras
+  contas.
+- Tela Flashcards (`StoredFlashcardsScreen`): lista de assuntos com cartões,
+  estudos ou páginas vinculadas, com o total para hoje, um cartão de destaque
+  e o atalho "Revisar N" por assunto. Também tem o estado vazio com novo cartão
+  e exemplos e, com conta, "Gerar cartões de um texto".
+- Nova tela do assunto (`FlashcardSubjectScreen`): revisão, novo cartão, menu
+  Gerar (estudos e páginas, colar um texto com o assunto preenchido, exemplos
+  no aparelho), fontes do Notion com conta de origem, conta desconectada
+  sinalizada, desvincular e "+ Vincular página", e a lista de cartões que abre
+  a resposta com Editar e Excluir.
+- O vínculo usa a mesma busca e prévia da geração. Só página nova pede prévia;
+  as já vinculadas foram lidas quando vinculadas.
+- A geração pelos estudos já abre com as páginas vinculadas e envia as das
+  outras contas. A revisão e as alternativas erradas usam as páginas do
+  assunto.
+- Navegação: rota `flashcard_subject`; ao terminar, a revisão volta para a
+  tela de onde foi aberta.
+
+### Diferenças em relação ao protótipo
+
+- "Revisar tudo de hoje" virou "Começar por {assunto}", porque a revisão é
+  feita por assunto; o destaque informa o total e quantos assuntos têm
+  revisão.
+- O prazo é por assunto, não por cartão. Por isso a etiqueta do cartão é
+  "Para hoje", nos cartões que a próxima revisão vai usar, e não há
+  "Em N dias".
+- O app ainda não tem função de renomear assunto. O vínculo foi feito para
+  segui-la: o servidor já aceita o novo nome no mesmo vínculo, e o teste de
+  integração cobre esse caso.
+
+### Testes e verificações
+
+- Backend: `mvn -q -o test` (JDK 25): 91 testes, 0 falhas. Novos testes:
+  sincronização do vínculo (renomear, limite, payload inválido, desvincular e
+  exclusão da conta), geração só com páginas vinculadas e limite de texto do
+  Notion nas alternativas.
+- Android: `:app:testDebugUnitTest` (42 testes, 0 falhas, incluindo o novo
+  `FlashcardSubjectsTest`), `:app:assembleDebug`, `:app:assembleDebugAndroidTest`
+  e `:app:lintDebug` (0 erros, 105 avisos e 2 dicas; três textos da tela
+  antiga, sem uso, foram removidos).
+- Instrumentados no emulador descartável API 37, sem rede. Novos:
+  `FlashcardSubjectsUiTest` (lista e tela do assunto, com vincular e
+  desvincular), migração v8→v9 em `FlashcardSyncTest`, três casos em
+  `FlashcardReviewUiTest` e um em `NotionConnectionsUiTest` (páginas vinculadas
+  sem nova prévia). Com dados limpos antes de cada classe passaram
+  `FlashcardSubjectsUiTest` (2), `FlashcardSyncTest` (5), `FlashcardReviewUiTest`
+  (15), `NotionConnectionsUiTest` (4), `FlashcardOfflineUiTest`,
+  `GeneratedFlashcardCollectionUiTest`, `GeneratedFlashcardsUiTest` (3),
+  `CalendarStudyOfflineE2eTest`, `ManualStudyOfflineE2eTest` e
+  `PomodoroFinalizationTest`.
+- Suíte completa numa só execução: 93 testes, 87 OK. As 6 falhas foram de
+  estado deixado por testes anteriores (tutorial inicial já concluído, banco
+  padrão já preenchido), e as 6 passaram ao repetir cada classe com os dados
+  do app limpos. `RemoteFlashcardGenerationUiTest` foi pulado porque exige a
+  API HTTPS local (`t21Https`). Um teste de `FlashcardSyncTest` com dois
+  clientes autenticados também foi pulado, pois exige backend.
+- Correção encontrada nos testes: a tabela nova passou a ser criada com
+  `IF NOT EXISTS`, para a migração não falhar num banco que já a tenha.
+- `git diff --check` passou.
+
+### Pendências
+
+- Publicar o backend no Render: `render.yaml` está com
+  `autoDeployTrigger: "off"`, então o merge na `main` não publica sozinho.
+  Confirmar nos eventos do Render.
+- V10 num PostgreSQL real (o H2 não prova compatibilidade) e geração com
+  páginas reais do Notion e o Gemini real.
+- Conferir com o TalkBack e aceite visual do usuário no aparelho.
+
+**Estado: implementado e validado localmente, na branch
+`t41ab-flashcards-por-assunto`; aguarda aprovação para a T41c.**

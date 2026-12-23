@@ -250,8 +250,6 @@
     <string name="flashcards_exit_confirm">Sair</string>
     <string name="flashcards_exit_dismiss">Continuar revisando</string>
     <string name="flashcard_difficulty_help">Cartões marcados como Errei ou Difícil têm prioridade na próxima revisão.</string>
-    <string name="flashcards_review_subject">Revisar este assunto</string>
-    <string name="flashcards_review_subject_accessibility">Revisar %1$s com flashcards</string>
     <string name="flashcards_review_saved_description">Revise com os cartões salvos neste aparelho. Entre na sua conta para receber perguntas novas.</string>
     <string name="flashcards_review_saved_only">Não foi possível gerar perguntas novas agora. Esta revisão usa seus cartões salvos.</string>
     <string name="flashcards_next_count">Perguntas na próxima revisão: %1$d</string>
@@ -260,13 +258,73 @@
     <string name="pomodoro_review_option_description">Releia o material em 4 sessões de 25 minutos, com intervalos.</string>
     <string name="review_with_pomodoro">Revisar com Pomodoro</string>
     <string name="flashcards_title">Flashcards</string>
+    <string name="flashcards_subjects_heading">Assuntos</string>
+    <string name="flashcards_subjects_help">Toque num assunto para ver os cartões, criar, gerar e escolher as páginas do Notion dele.</string>
+    <string name="flashcards_no_subjects">Nenhum assunto ainda. Registre um estudo ou crie um cartão para começar.</string>
+    <string name="flashcards_no_cards_yet">Você ainda não tem cartões.</string>
+    <string name="flashcards_summary">%1$s · %2$s</string>
+    <string name="flashcards_nothing_today">nada para hoje</string>
+    <string name="flashcards_due_hero">Para revisar hoje: %1$s em %2$s.</string>
+    <string name="flashcards_review_first">Começar por %1$s</string>
+    <string name="flashcards_review_count">Revisar %1$d</string>
+    <string name="flashcards_notion_none">Sem páginas do Notion</string>
+    <string name="flashcards_subject_nothing_due">Nada para hoje. Você pode revisar mesmo assim.</string>
+    <string name="flashcards_subject_empty">Este assunto ainda não tem cartões.</string>
+    <string name="flashcards_review_now">Revisar agora</string>
+    <string name="flashcard_new_short">Novo cartão</string>
+    <string name="flashcards_generate">Gerar</string>
+    <string name="flashcards_generate_from_subject">Dos estudos e páginas do assunto</string>
+    <string name="flashcards_generate_from_subject_help">Usa as descrições dos estudos e as páginas vinculadas abaixo</string>
+    <string name="flashcards_generate_from_text">Colar um texto</string>
+    <string name="flashcards_generate_from_any_text">Gerar cartões de um texto</string>
+    <string name="flashcards_generate_from_text_help">Gera a partir do que você colar</string>
+    <string name="flashcards_notion_sources_title">Fontes do Notion</string>
+    <string name="flashcards_notion_sources_empty">Nenhuma página vinculada. As revisões usam só os seus estudos.</string>
+    <string name="flashcards_notion_link_page">+ Vincular página</string>
+    <string name="flashcards_notion_unlink_accessibility">Desvincular %1$s</string>
+    <string name="flashcards_notion_untitled">Página do Notion</string>
+    <string name="flashcards_notion_disconnected">Conta desconectada</string>
+    <string name="flashcards_notion_sources_limit">Limite de %1$d páginas por assunto.</string>
+    <string name="flashcards_notion_sources_sign_in">Entre na sua conta para vincular páginas do Notion.</string>
+    <string name="flashcards_notion_link_title">Vincular páginas do Notion</string>
+    <string name="flashcards_notion_link_confirm">Vincular</string>
+    <string name="flashcards_notion_link_privacy">Nas revisões e gerações deste assunto, o backend relerá as páginas vinculadas e enviará títulos e textos ao Gemini Free.</string>
+    <string name="flashcards_notion_link_error">Não foi possível salvar. Cada assunto aceita até %1$d páginas do Notion.</string>
+    <string name="flashcards_cards_heading">Cartões</string>
+    <string name="flashcards_card_due_tag">Para hoje</string>
+    <string name="flashcards_generate_examples_help">Feitos no aparelho com as descrições dos estudos, sem internet.</string>
+    <string name="expanded_state">aberto</string>
+    <string name="collapsed_state">fechado</string>
+    <plurals name="flashcards_card_count">
+        <item quantity="one">%d cartão</item>
+        <item quantity="other">%d cartões</item>
+    </plurals>
+    <plurals name="flashcards_due_count">
+        <item quantity="one">%d para hoje</item>
+        <item quantity="other">%d para hoje</item>
+    </plurals>
+    <plurals name="flashcards_subject_count">
+        <item quantity="one">%d assunto</item>
+        <item quantity="other">%d assuntos</item>
+    </plurals>
+    <plurals name="flashcards_notion_page_count">
+        <item quantity="one">%d página do Notion</item>
+        <item quantity="other">%d páginas do Notion</item>
+    </plurals>
+    <plurals name="flashcards_review_count_accessibility">
+        <item quantity="one">Revisar %1$d cartão de %2$s</item>
+        <item quantity="other">Revisar %1$d cartões de %2$s</item>
+    </plurals>
+    <plurals name="flashcards_subject_due">
+        <item quantity="one">%d cartão para revisar hoje</item>
+        <item quantity="other">%d cartões para revisar hoje</item>
+    </plurals>
     <string name="flashcards_generating">Preparando perguntas para sua revisão...</string>
     <string name="flashcards_generation_error">Não foi possível preparar os flashcards. Tente novamente.</string>
     <string name="flashcards_generation_empty">Nenhum flashcard foi gerado.</string>
     <string name="flashcards_generate_examples">Gerar cartões das anotações</string>
     <string name="flashcards_examples_no_studies">Registre um estudo com resumo para gerar cartões das suas anotações.</string>
     <string name="flashcards_generate_title">Gerar flashcards</string>
-    <string name="flashcards_study_generation_action">Gerar com estudos salvos</string>
     <string name="flashcards_study_generation_title">Gerar a partir dos estudos</string>
     <string name="flashcards_study_generation_count">Registros com descrição que serão enviados: %1$d</string>
     <string name="flashcards_study_generation_limit">Serão enviados os %1$d registros mais recentes. %2$d registros ficaram fora do limite da geração.</string>

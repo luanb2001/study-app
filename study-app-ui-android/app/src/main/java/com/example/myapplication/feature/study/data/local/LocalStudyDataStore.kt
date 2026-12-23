@@ -31,8 +31,15 @@ class LocalStudyDataStore(
     fun flashcardReviewState(subject: String) =
         this.studyDatabase.loadFlashcardReviewState(this.accountId, subject)
 
-    fun saveFlashcardNotionSource(subject: String, connectionId: String?, pageIds: List<String>) =
-        this.studyDatabase.saveFlashcardNotionSource(this.accountId, subject, connectionId, pageIds)
+    fun subjectNotionSources() = this.studyDatabase.loadSubjectNotionSources(this.accountId)
+
+    fun linkNotionPage(subject: String, connectionId: String, pageId: String, pageTitle: String) =
+        this.studyDatabase.linkNotionPage(this.accountId, subject, connectionId, pageId, pageTitle)
+
+    fun unlinkNotionPage(id: String) = this.studyDatabase.unlinkNotionPage(this.accountId, id)
+
+    fun replaceNotionPages(subject: String, connectionId: String, pages: Map<String, String>) =
+        this.studyDatabase.replaceNotionPages(this.accountId, subject, connectionId, pages)
 
     fun completeFlashcardReview(
         sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int

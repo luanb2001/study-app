@@ -4,20 +4,21 @@ import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
 
 data class FlashcardRating(val difficulty: ReviewDifficulty, val reviewedAtMillis: Long)
 
 /** Review preferences kept on this device for one subject. */
 data class FlashcardReviewSettings(
-    val cardCount: Int = DEFAULT_FLASHCARD_COUNT,
-    val notionConnectionId: String? = null,
-    val notionPageIds: List<String> = emptyList()
+    val cardCount: Int = DEFAULT_FLASHCARD_COUNT
 )
 
+/** [notionSources] are the Notion pages linked to the subject, synchronized with the account. */
 data class FlashcardReviewState(
     val cards: List<StoredFlashcard>,
     val ratings: Map<String, FlashcardRating>,
-    val settings: FlashcardReviewSettings
+    val settings: FlashcardReviewSettings,
+    val notionSources: List<SubjectNotionSource> = emptyList()
 )
 
 data class FlashcardReviewResult(val schedule: ReviewSchedule, val nextCardCount: Int)

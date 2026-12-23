@@ -16,8 +16,13 @@ data class FlashcardGenerationRequest(
     val notionConnectionId: String? = null,
     val notionPageIds: List<String> = emptyList(),
     val cardCount: Int = DEFAULT_FLASHCARD_COUNT,
-    val previousQuestions: List<String> = emptyList()
+    val previousQuestions: List<String> = emptyList(),
+    /** Pages linked to the subject, possibly of several accounts. */
+    val notionPages: List<NotionPageLink> = emptyList()
 )
+
+/** A Notion page and the connected account that reads it. */
+data class NotionPageLink(val connectionId: String, val pageId: String)
 
 data class FlashcardStudyMetadata(
     val date: LocalDate,
@@ -89,7 +94,8 @@ interface FlashcardGenerator {
      * them; the others keep being reviewed by revealing the answer.
      */
     suspend fun completeWrongOptions(
-        subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+        subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>,
+        notionPages: List<NotionPageLink> = emptyList()
     ): Result<List<Flashcard>> = Result.failure(UnsupportedOperationException("Sem geração de alternativas."))
 }
 

@@ -29,8 +29,9 @@ class GeneratedFlashcardCollectionUiTest : OfflineStudyUiTest() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             this.click(this.context.getString(R.string.onboarding_skip))
             this.openCollection()
-            this.click(this.context.getString(R.string.flashcards_generate_examples))
             this.click(study.subject)
+            this.click(this.context.getString(R.string.flashcards_generate))
+            this.click(this.context.getString(R.string.flashcards_generate_examples))
             this.awaitVisible(this.context.getString(R.string.flashcards_save_selected, 3))
             this.click(this.context.getString(R.string.flashcard_edit), scroll = true)
             this.setText(this.context.getString(R.string.flashcard_answer_label), "Rascunho que será cancelado")
@@ -39,12 +40,13 @@ class GeneratedFlashcardCollectionUiTest : OfflineStudyUiTest() {
             scenario.recreate()
             this.awaitVisible("Rascunho que será cancelado")
             this.click(this.context.getString(R.string.cancel))
-            this.awaitVisible(original.question)
+            this.awaitVisible(this.context.getString(R.string.flashcards_subject_empty))
         }
 
         ActivityScenario.launch(MainActivity::class.java).use {
             this.openCollection()
-            this.awaitVisible(original.question)
+            this.click(original.subject)
+            this.click(original.question)
             this.awaitVisible(original.answer)
             StudyDatabase(this.context).use { database ->
                 assertEquals(listOf(original), database.loadFlashcards(owner))

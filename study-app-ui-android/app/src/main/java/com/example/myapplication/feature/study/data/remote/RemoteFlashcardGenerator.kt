@@ -14,6 +14,7 @@ import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionConnection
+import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageReference
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
@@ -53,7 +54,8 @@ internal class RemoteFlashcardGenerator(
     }
 
     override suspend fun completeWrongOptions(
-        subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>
+        subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>,
+        notionPages: List<NotionPageLink>
     ) = withContext(Dispatchers.IO) {
         this@RemoteFlashcardGenerator.generationMutex.withLock {
             try {
@@ -61,7 +63,7 @@ internal class RemoteFlashcardGenerator(
                     // An optional extra never ends the session: a server without this route may answer 401.
                     this@RemoteFlashcardGenerator.withAuthenticatedSession(signsOutWhenRejected = false) { accessToken ->
                         this@RemoteFlashcardGenerator.flashcardApiClient.completeWrongOptions(
-                            accessToken, subject, cards, studies
+                            accessToken, subject, cards, studies, notionPages
                         )
                     }
                 )

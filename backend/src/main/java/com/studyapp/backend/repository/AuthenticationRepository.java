@@ -55,6 +55,7 @@ public class AuthenticationRepository {
         this.jdbcTemplate.update("DELETE FROM study_entries WHERE user_id = ?", userId);
         this.jdbcTemplate.update("DELETE FROM scheduled_studies WHERE user_id = ?", userId);
         this.jdbcTemplate.update("DELETE FROM review_schedules WHERE user_id = ?", userId);
+        this.jdbcTemplate.update("DELETE FROM subject_notion_sources WHERE user_id = ?", userId);
         this.jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", userId);
         this.deleteActionCodesForUser(userId);
         this.jdbcTemplate.update("DELETE FROM app_users WHERE id = ?", userId);

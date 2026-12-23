@@ -74,14 +74,17 @@ public class FlashcardController {
     @PostMapping("/wrong-options")
     public List<Flashcard> completeWrongOptions(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardWrongOptionsRequest request) {
-        return this.flashcardService.completeWrongOptions(principal.id(), request);
+        var notionSources = this.notionService.loadSources(principal.id(), request.notionPages());
+        return this.flashcardService.completeWrongOptions(principal.id(), request, notionSources);
     }
 
     @PostMapping("/generate-from-studies")
     public List<Flashcard> generateFromStudies(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardStudiesGenerationRequest request) {
-        var notionSources = this.notionService.loadSources(
-                principal.id(), request.notionConnectionId(), request.notionPageIds());
+        // Pages of one account keep the old checks; linked pages of several accounts skip a disconnected one.
+        var notionSources = request.notionPages().isEmpty()
+                ? this.notionService.loadSources(principal.id(), request.notionConnectionId(), request.notionPageIds())
+                : this.notionService.loadSources(principal.id(), request.allNotionPages());
         return this.flashcardService.generateFromStudies(principal.id(), request, notionSources);
     }
 }

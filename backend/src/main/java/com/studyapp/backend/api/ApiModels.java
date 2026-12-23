@@ -34,6 +34,7 @@ public final class ApiModels {
     public static final int MAX_DESCRIPTION_LENGTH = 2_000;
     public static final int MAX_STUDY_MINUTES = 1_440;
     public static final int MAX_NOTION_PAGES = 5;
+    public static final int MAX_NOTION_PAGE_TITLE_LENGTH = 200;
     public static final int WRONG_OPTION_COUNT = 3;
     public static final int MAX_OPTION_LENGTH = 300;
     private static final String UUID_PATTERN =
@@ -104,20 +105,70 @@ public final class ApiModels {
 
     public record FlashcardStudiesGenerationRequest(
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
-            @NotEmpty @Size(max = 100) List<@NotNull @Valid FlashcardStudyMetadata> studies,
+            @NotNull @Size(max = 100) List<@NotNull @Valid FlashcardStudyMetadata> studies,
             @Pattern(regexp = UUID_PATTERN) String notionConnectionId,
             @Size(max = MAX_NOTION_PAGES) List<
                     @NotBlank @Pattern(regexp = UUID_PATTERN) String> notionPageIds,
             @Min(1) @Max(MAX_GENERATED_FLASHCARDS) Integer cardCount,
             @Size(max = 40) List<
-                    @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String> previousQuestions
+                    @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String> previousQuestions,
+            @Size(max = MAX_NOTION_PAGES) List<@NotNull @Valid NotionPageReference> notionPages
     ) {
         public FlashcardStudiesGenerationRequest {
             cardCount = cardCount == null ? DEFAULT_GENERATED_FLASHCARDS : cardCount;
             previousQuestions = previousQuestions == null ? List.of() : previousQuestions;
             notionPageIds = notionPageIds == null ? List.of() : notionPageIds;
+            notionPages = notionPages == null ? List.of() : notionPages;
+        }
+
+        public FlashcardStudiesGenerationRequest(String subject, List<FlashcardStudyMetadata> studies,
+                String notionConnectionId, List<String> notionPageIds, Integer cardCount,
+                List<String> previousQuestions) {
+            this(subject, studies, notionConnectionId, notionPageIds, cardCount, previousQuestions, List.of());
+        }
+
+        /** The pages of one account, as older apps send them, or of several accounts. */
+        @JsonIgnore
+        public List<NotionPageReference> allNotionPages() {
+
+            if (this.notionConnectionId == null) {
+                return this.notionPages;
+            }
+
+            var pages = new java.util.ArrayList<>(this.notionPages);
+            this.notionPageIds.forEach(pageId -> pages.add(new NotionPageReference(this.notionConnectionId, pageId)));
+            return List.copyOf(pages);
+        }
+
+        /** Studies with descriptions, linked Notion pages, or both. */
+        @JsonIgnore
+        @AssertTrue(message = "Informe estudos com descrição ou páginas do Notion.")
+        public boolean isMaterialPresent() {
+            return this.studies == null || !this.studies.isEmpty() || !this.allNotionPages().isEmpty();
+        }
+
+        @JsonIgnore
+        @AssertTrue(message = "No máximo 5 páginas do Notion.")
+        public boolean isNotionPageCountValid() {
+            return this.allNotionPages().size() <= MAX_NOTION_PAGES;
         }
     }
+
+    /** A Notion page and the connected account that can read it. */
+    public record NotionPageReference(
+            @NotBlank @Pattern(regexp = UUID_PATTERN) String connectionId,
+            @NotBlank @Pattern(regexp = UUID_PATTERN) String pageId
+    ) {}
+
+    /** A page linked to a subject. The title is kept for showing the link without opening Notion. */
+    public record SubjectNotionSourceRequest(
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
+            @NotBlank @Pattern(regexp = UUID_PATTERN) String connectionId,
+            @NotBlank @Pattern(regexp = UUID_PATTERN) String pageId,
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @NotNull @Size(max = MAX_NOTION_PAGE_TITLE_LENGTH) @Pattern(regexp = "[^\\x00]*") String pageTitle
+    ) {}
 
     public record FlashcardStudyMetadata(
             @NotNull LocalDate date,
@@ -244,10 +295,17 @@ public final class ApiModels {
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
             @NotEmpty @Size(max = MAX_GENERATED_FLASHCARDS) List<@NotNull @Valid FlashcardWithoutOptions> cards,
-            @Size(max = 100) List<@NotNull @Valid FlashcardStudyMetadata> studies
+            @Size(max = 100) List<@NotNull @Valid FlashcardStudyMetadata> studies,
+            @Size(max = MAX_NOTION_PAGES) List<@NotNull @Valid NotionPageReference> notionPages
     ) {
         public FlashcardWrongOptionsRequest {
             studies = studies == null ? List.of() : studies;
+            notionPages = notionPages == null ? List.of() : notionPages;
+        }
+
+        public FlashcardWrongOptionsRequest(String subject, List<FlashcardWithoutOptions> cards,
+                List<FlashcardStudyMetadata> studies) {
+            this(subject, cards, studies, List.of());
         }
     }
 

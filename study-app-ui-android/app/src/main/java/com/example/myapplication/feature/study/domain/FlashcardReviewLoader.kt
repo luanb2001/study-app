@@ -55,7 +55,7 @@ internal class FlashcardReviewLoader(
             )
 
             FlashcardReviewDeck(
-                this@FlashcardReviewLoader.withWrongOptions(subject, cards), generated.exceptionOrNull()
+                this@FlashcardReviewLoader.withWrongOptions(subject, state, cards), generated.exceptionOrNull()
             )
         }
     }
@@ -80,14 +80,20 @@ internal class FlashcardReviewLoader(
      * Asks the wrong options of the [cards] that have none and saves them, so each card asks only once. A card
      * that does not get them, or a failed request, keeps the card as it was.
      */
-    private suspend fun withWrongOptions(subject: String, cards: List<StoredFlashcard>): List<StoredFlashcard> {
+    private suspend fun withWrongOptions(
+        subject: String, state: FlashcardReviewState, cards: List<StoredFlashcard>
+    ): List<StoredFlashcard> {
         val pending = this.requestBatch(cards)
 
         if (pending.isEmpty()) return cards
 
         val studies = prepareStudyFlashcardRequest(subject, this.studyRepository.forSubject(subject)).request.studies
+        // The options come from the same material as the cards: the studies and the linked pages.
         val completed = checkNotNull(this.flashcardGenerator)
-            .completeWrongOptions(subject.trim(), pending.map { Flashcard(it.question.trim(), it.answer.trim()) }, studies)
+            .completeWrongOptions(
+                subject.trim(), pending.map { Flashcard(it.question.trim(), it.answer.trim()) }, studies,
+                this.notionPages(state)
+            )
             .getOrElse { return cards }
         val updated = mutableMapOf<String, StoredFlashcard>()
         // A card edited or deleted while the options were written keeps the user's change.
@@ -128,8 +134,10 @@ internal class FlashcardReviewLoader(
         val reason = (result.exceptionOrNull() as? FlashcardGenerationFailure)?.reason
 
         // The studies alone still support the review when the remembered Notion connection is gone.
-        if (reason == FlashcardGenerationError.NOTION_MISSING || reason == FlashcardGenerationError.NOTION_RECONNECT) {
-            result = this.generate(request.copy(notionConnectionId = null, notionPageIds = emptyList()))
+        if ((reason == FlashcardGenerationError.NOTION_MISSING || reason == FlashcardGenerationError.NOTION_RECONNECT) &&
+            request.studies.isNotEmpty()
+        ) {
+            result = this.generate(request.copy(notionPages = emptyList()))
         }
 
         val cards = this.newCards(subject, state, result.getOrElse { return Result.failure(it) }).take(count)
@@ -166,15 +174,17 @@ internal class FlashcardReviewLoader(
 
     private fun request(subject: String, state: FlashcardReviewState, count: Int): FlashcardGenerationRequest {
         val prepared = prepareStudyFlashcardRequest(subject, this.studyRepository.forSubject(subject)).request
-        val usesNotion = prepared.studies.isNotEmpty() && state.settings.notionPageIds.isNotEmpty()
 
+        // Linked pages count even when no study of the subject has a description.
         return prepared.copy(
-            notionConnectionId = state.settings.notionConnectionId.takeIf { usesNotion },
-            notionPageIds = if (usesNotion) state.settings.notionPageIds else emptyList(),
+            notionPages = this.notionPages(state),
             cardCount = count,
             previousQuestions = this.previousQuestions(state)
         )
     }
+
+    private fun notionPages(state: FlashcardReviewState): List<NotionPageLink> =
+        state.notionSources.map { NotionPageLink(it.connectionId, it.pageId) }.take(MAX_NOTION_FLASHCARD_PAGES)
 
     private fun previousQuestions(state: FlashcardReviewState): List<String> {
         var remainingCharacters = MAX_DESCRIPTION_LENGTH * 4

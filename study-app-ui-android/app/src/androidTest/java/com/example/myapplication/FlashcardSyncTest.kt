@@ -12,6 +12,7 @@ import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import java.time.LocalDate
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.util.UUID
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -100,6 +101,46 @@ class FlashcardSyncTest {
                 assertEquals("Massa vezes aceleração", payloads[1].getString("shortAnswer"))
                 assertFalse(payloads.last().has("wrongOptions"))
                 assertFalse(payloads.last().has("shortAnswer"))
+            }
+        } finally {
+            this.context.deleteDatabase(name)
+        }
+    }
+
+    @Test
+    fun upgradingV8MovesTheChosenNotionPagesToLinksOfTheSubject() {
+        val name = UUID.randomUUID().toString()
+        val owner = "owner"
+        val pages = (1..6).map { "pagina-$it" }
+
+        try {
+            StudyDatabase(this.context, name).use { db ->
+                assertTrue(db.saveFlashcard(owner, this.card, true))
+                db.writableDatabase.execSQL("DROP TABLE subject_notion_sources")
+                db.writableDatabase.execSQL(
+                    "INSERT INTO flashcard_review_settings VALUES (?, ?, ?, ?, ?, ?)",
+                    arrayOf<Any?>(owner, "física", 10, "conexao", JSONArray(pages + "pagina-1").toString(), null)
+                )
+                db.writableDatabase.version = 8
+            }
+
+            StudyDatabase(this.context, name).use { db ->
+                val sources = db.loadSubjectNotionSources(owner)
+                // At most five pages per subject, each once, named as the cards name the subject.
+                assertEquals(pages.take(5), sources.map { it.pageId }.sorted())
+                assertTrue(sources.all { it.subject == "Física" && it.connectionId == "conexao" && it.pageTitle == "" })
+                val queued = db.pendingChanges(owner, 20).filter { it.entityType == "SUBJECT_NOTION_SOURCE" }
+                assertEquals(sources.map { it.id }.toSet(), queued.map { it.entityId }.toSet())
+                assertTrue(queued.all { it.operation == "UPSERT" && it.baseVersion == 0L })
+                assertEquals("conexao", queued.first().payload?.getString("connectionId"))
+                assertEquals(5, db.loadFlashcardReviewState(owner, "Física").notionSources.size)
+                // The old choice is cleared, so a later upgrade does not move it again.
+                db.readableDatabase.rawQuery("SELECT notion_connection_id, notion_page_ids FROM flashcard_review_settings", null)
+                    .use { cursor ->
+                        assertTrue(cursor.moveToFirst())
+                        assertTrue(cursor.isNull(0))
+                        assertEquals("[]", cursor.getString(1))
+                    }
             }
         } finally {
             this.context.deleteDatabase(name)

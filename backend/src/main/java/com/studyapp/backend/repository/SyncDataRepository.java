@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyapp.backend.api.ApiModels.ReviewScheduleResponse;
 import com.studyapp.backend.api.ApiModels.ScheduledStudyRequest;
 import com.studyapp.backend.api.ApiModels.StudyRequest;
+import com.studyapp.backend.api.ApiModels.SubjectNotionSourceRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -79,8 +80,40 @@ public class SyncDataRepository {
                     "subject", rs.getString("subject"),
                     "dueDate", rs.getObject("due_date", LocalDate.class),
                     "intervalIndex", rs.getInt("interval_index")));
+            case "SUBJECT_NOTION_SOURCE" -> this.objectMapper.valueToTree(Map.of(
+                    "subject", rs.getString("subject"),
+                    "connectionId", rs.getString("connection_id"),
+                    "pageId", rs.getString("page_id"),
+                    "pageTitle", rs.getString("page_title")));
             default -> throw new IllegalArgumentException("Unknown sync entity: " + entityType);
         };
+
+    }
+
+    /** Links of the subject other than [excludedId], which is the one being saved. */
+    public int countSubjectNotionSources(String userId, String subject, String excludedId) {
+        Integer count = this.jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM subject_notion_sources WHERE user_id = ? AND subject_key = ? AND id <> ?
+                """, Integer.class, userId, SubjectKey.of(subject), excludedId);
+        return count == null ? 0 : count;
+    }
+
+    public void upsertSubjectNotionSource(String userId, String id, SubjectNotionSourceRequest source) {
+        int updated = this.jdbcTemplate.update("""
+                UPDATE subject_notion_sources SET subject = ?, subject_key = ?, connection_id = ?, page_id = ?,
+                    page_title = ?
+                WHERE id = ? AND user_id = ?
+                """, source.subject().trim(), SubjectKey.of(source.subject()), source.connectionId(),
+                source.pageId(), source.pageTitle(), id, userId);
+
+        if (updated == 0) {
+            this.jdbcTemplate.update("""
+                    INSERT INTO subject_notion_sources
+                    (id, user_id, subject, subject_key, connection_id, page_id, page_title)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """, id, userId, source.subject().trim(), SubjectKey.of(source.subject()),
+                    source.connectionId(), source.pageId(), source.pageTitle());
+        }
 
     }
 
@@ -209,6 +242,7 @@ public class SyncDataRepository {
             case "STUDY" -> "study_entries";
             case "SCHEDULED_STUDY" -> "scheduled_studies";
             case "REVIEW" -> "review_schedules";
+            case "SUBJECT_NOTION_SOURCE" -> "subject_notion_sources";
             default -> throw new IllegalArgumentException("Unknown sync entity: " + entityType);
         };
 

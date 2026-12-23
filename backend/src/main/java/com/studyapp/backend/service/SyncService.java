@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyapp.backend.api.ApiModels.ReviewScheduleResponse;
 import com.studyapp.backend.api.ApiModels.ScheduledStudyRequest;
 import com.studyapp.backend.api.ApiModels.StudyRequest;
+import com.studyapp.backend.api.ApiModels.SubjectNotionSourceRequest;
 import com.studyapp.backend.repository.SyncDataRepository;
 import com.studyapp.backend.security.AccountPrincipal;
 import jakarta.validation.Validator;
@@ -24,6 +25,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import static com.studyapp.backend.api.ApiModels.MAX_NOTION_PAGES;
 import static com.studyapp.backend.api.ApiModels.MAX_SUBJECT_LENGTH;
 
 @Service
@@ -161,9 +163,10 @@ public class SyncService {
             throw new IllegalArgumentException("Sync identifiers must be UUIDs.");
         }
 
-        if (change.entityType() == SyncEntityType.FLASHCARD
+        if ((change.entityType() == SyncEntityType.FLASHCARD
+                || change.entityType() == SyncEntityType.SUBJECT_NOTION_SOURCE)
                 && !UUID.fromString(change.entityId()).toString().equals(change.entityId())) {
-            throw new IllegalArgumentException("Invalid flashcard UUID.");
+            throw new IllegalArgumentException("Invalid flashcard or Notion link UUID.");
         }
 
         if (change.operation() == SyncOperation.UPSERT && change.payload() == null) {
@@ -188,6 +191,7 @@ public class SyncService {
             case STUDY -> this.upsertStudy(userId, change);
             case SCHEDULED_STUDY -> this.upsertScheduledStudy(userId, change);
             case REVIEW -> this.upsertReview(userId, change);
+            case SUBJECT_NOTION_SOURCE -> this.upsertSubjectNotionSource(userId, change);
         }
 
     }
@@ -273,6 +277,28 @@ public class SyncService {
         this.syncDataRepository.upsertReview(userId, change.entityId(), review);
     }
 
+    /** A Notion page linked to a subject. Changing the subject keeps the link, so a renamed subject keeps it. */
+    private void upsertSubjectNotionSource(String userId, SyncChange change) {
+        JsonNode payload = change.payload();
+
+        if (!payload.isObject() || payload.size() != 4 || !payload.path("subject").isTextual()
+                || !payload.path("connectionId").isTextual() || !payload.path("pageId").isTextual()
+                || !payload.path("pageTitle").isTextual()) {
+            throw new IllegalArgumentException("Informe assunto, conta, página e título do Notion em texto.");
+        }
+
+        SubjectNotionSourceRequest source = this.readPayload(payload, SubjectNotionSourceRequest.class);
+        this.validatePayload(source);
+
+        if (this.syncDataRepository.countSubjectNotionSources(userId, source.subject(), change.entityId())
+                >= MAX_NOTION_PAGES) {
+            throw new IllegalArgumentException("Cada assunto aceita no máximo " + MAX_NOTION_PAGES
+                    + " páginas do Notion.");
+        }
+
+        this.syncDataRepository.upsertSubjectNotionSource(userId, change.entityId(), source);
+    }
+
     private void validatePayload(Object payload) {
         String detail = this.validator.validate(payload).stream()
                 .map(error -> error.getPropertyPath() + ": " + error.getMessage())
@@ -313,7 +339,7 @@ public class SyncService {
     }
 
     public enum SyncEntityType {
-        STUDY, SCHEDULED_STUDY, REVIEW, FLASHCARD
+        STUDY, SCHEDULED_STUDY, REVIEW, FLASHCARD, SUBJECT_NOTION_SOURCE
     }
 
     public enum SyncOperation {

@@ -34,6 +34,7 @@ import static com.studyapp.backend.api.ApiModels.WRONG_OPTION_COUNT;
 
 @Service
 public class GeminiFlashcardGenerator {
+    private static final int MAX_NOTION_MATERIAL_CHARACTERS = NotionService.MAX_NOTION_TOTAL_CHARACTERS;
     private static final URI ENDPOINT = URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
             + "gemini-3.1-flash-lite:generateContent");
     private static final Map<String, Object> WRONG_OPTIONS_SCHEMA = Map.of("type", "array",
@@ -72,7 +73,7 @@ public class GeminiFlashcardGenerator {
         this.timeout = timeout;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         this.prompt = new ClassPathResource("prompts/flashcards-v3.txt").getContentAsString(StandardCharsets.UTF_8);
-        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v2.txt")
+        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v3.txt")
                 .getContentAsString(StandardCharsets.UTF_8);
     }
 
@@ -133,18 +134,30 @@ public class GeminiFlashcardGenerator {
      * properly comes back without them, so the review keeps revealing its answer.
      */
     public List<Flashcard> completeWrongOptions(String accountId, FlashcardWrongOptionsRequest request) {
+        return this.completeWrongOptions(accountId, request, List.of());
+    }
 
+    /** [notionSources] come from the subject's linked pages and have their own limit of characters. */
+    public List<Flashcard> completeWrongOptions(String accountId, FlashcardWrongOptionsRequest request,
+            List<NotionSource> notionSources) {
+
+        int notionLength = notionSources.stream()
+                .mapToInt(source -> source.title().length() + source.content().length())
+                .sum();
         int length = request.studies().stream().mapToInt(study -> study.description().length()).sum()
-                + request.cards().stream().mapToInt(card -> card.question().length() + card.answer().length()).sum();
+                + request.cards().stream().mapToInt(card -> card.question().length() + card.answer().length()).sum()
+                + notionLength;
 
         Map<String, Object> studyMaterial = Map.of(
                 "subject", request.subject(),
                 "cards", request.cards(),
-                "studies", request.studies());
+                "studies", request.studies(),
+                "notionSources", notionSources);
         int count = request.cards().size();
         // Its own wait between requests: the review asks for these right after generating new cards.
         byte[] body = this.call(accountId, accountId + "#wrong-options", this.wrongOptionsPrompt, studyMaterial,
-                length, 20_000, Map.of("type", "array", "minItems", count, "maxItems", count, "items", OPTIONS_SCHEMA));
+                length, 20_000 + MAX_NOTION_MATERIAL_CHARACTERS,
+                Map.of("type", "array", "minItems", count, "maxItems", count, "items", OPTIONS_SCHEMA));
 
         return this.geminiFlashcardResponse.parseWrongOptions(body, request);
     }

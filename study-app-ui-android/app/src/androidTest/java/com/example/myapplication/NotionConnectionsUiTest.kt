@@ -17,9 +17,11 @@ import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionAuthorizationStatus
 import com.example.myapplication.feature.study.domain.NotionConnection
 import com.example.myapplication.feature.study.domain.NotionPagePreview
+import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.NotionPageReference
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.model.StudyEntry
+import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
 import com.example.myapplication.feature.study.ui.StudyMetadataFlashcardGenerationScreen
 import com.example.myapplication.ui.theme.StudyTheme
 import java.time.LocalDate
@@ -69,8 +71,30 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
             this.awaitVisible("Pergunta")
 
             assertEquals("c1", this.notion.generated.single().notionConnectionId)
-            assertEquals("c1" to listOf("page-c1"), this.notion.reviewSource)
+            assertEquals("c1" to mapOf("page-c1" to "Página c1"), this.notion.reviewSource)
             assertEquals(listOf("page-c1"), this.notion.generated.single().notionPageIds)
+        }
+    }
+
+    @Test
+    fun startsWithThePagesLinkedToTheSubjectAndSendsThemWithoutAnotherPreview() {
+        val first = this.notion.connect()
+        val second = this.notion.connect()
+        val linked = listOf(
+            SubjectNotionSource("1", "Biologia", first, "page-$first", "Células"),
+            SubjectNotionSource("2", "Biologia", second, "page-$second", "Tecidos")
+        )
+
+        this.launch(linked) {
+            this.awaitVisible(this.text(R.string.flashcards_notion_selected, 1, 4), scroll = true)
+            this.click(this.text(R.string.flashcards_study_generation_confirm), scroll = true)
+            this.awaitVisible("Pergunta")
+
+            val request = this.notion.generated.single()
+            assertEquals(first to listOf("page-$first"), request.notionConnectionId to request.notionPageIds)
+            // The page of the other account goes along, as a linked page of the subject.
+            assertEquals(listOf(NotionPageLink(second, "page-$second")), request.notionPages)
+            assertEquals(first to mapOf("page-$first" to "Células"), this.notion.reviewSource)
         }
     }
 
@@ -107,7 +131,7 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
         }
     }
 
-    private fun launch(test: () -> Unit) {
+    private fun launch(notionSources: List<SubjectNotionSource> = emptyList(), test: () -> Unit) {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 activity.setContent {
@@ -119,11 +143,12 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
                                 flashcardGenerator = this.notion,
                                 notionPageSourceProvider = this.notion,
                                 onSave = { true },
-                                onNotionSourceChosen = { connectionId, pageIds ->
-                                    this.notion.reviewSource = connectionId to pageIds
+                                onNotionSourceChosen = { connectionId, pages ->
+                                    this.notion.reviewSource = connectionId to pages
                                     true
                                 },
-                                onClose = {}
+                                onClose = {},
+                                notionSources = notionSources
                             )
                         }
                     }
@@ -142,7 +167,7 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
         @Volatile var next = NotionAuthorizationStatus.CONNECTED
         @Volatile var searchFailure: FlashcardGenerationError? = null
         private val connections = CopyOnWriteArrayList<NotionConnection>()
-        @Volatile var reviewSource: Pair<String?, List<String>>? = null
+        @Volatile var reviewSource: Pair<String, Map<String, String>>? = null
         private var created = 0
 
         fun connect(): String {
