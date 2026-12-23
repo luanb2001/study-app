@@ -35,6 +35,8 @@ internal class RemoteFlashcardGenerator(
     private val flashcardApiClient: FlashcardApiClient = FlashcardApiClient()
 ) : FlashcardGenerator, NotionPageSourceProvider {
     private val generationMutex = Mutex()
+    // Kept in memory only, for this account; nothing about Notion is written to the device.
+    @Volatile private var lastNotionConnections: List<NotionConnection>? = null
     private var retryAtMillis = 0L
 
     override suspend fun generate(request: FlashcardGenerationRequest) = withContext(Dispatchers.IO) {
@@ -77,7 +79,9 @@ internal class RemoteFlashcardGenerator(
     }
 
     override suspend fun notionConnections(): Result<List<NotionConnection>> =
-        this.notionRequest(this.flashcardApiClient::notionConnections)
+        this.notionRequest(this.flashcardApiClient::notionConnections).onSuccess { this.lastNotionConnections = it }
+
+    override fun cachedNotionConnections(): List<NotionConnection>? = this.lastNotionConnections
 
     override suspend fun startNotionAuthorization(): Result<NotionAuthorizationRequest> =
         this.notionRequest(this.flashcardApiClient::startNotionAuthorization)
@@ -97,6 +101,8 @@ internal class RemoteFlashcardGenerator(
                 if (failure.statusCode != 404) throw failure
 
             }
+        }.onSuccess {
+            this.lastNotionConnections = this.lastNotionConnections?.filterNot { it.id == connectionId }
         }
 
     override suspend fun searchNotionPages(

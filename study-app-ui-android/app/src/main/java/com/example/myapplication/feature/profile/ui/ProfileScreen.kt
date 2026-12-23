@@ -99,9 +99,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import androidx.compose.runtime.produceState
+import androidx.compose.material.icons.outlined.Link
 import com.example.myapplication.ui.components.StatTile
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.core.data.AppThemeMode
+import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.ui.components.EmptyState
 import com.example.myapplication.ui.theme.spacing
@@ -128,7 +131,9 @@ fun ProfileScreen(
     onDeleteAccount: () -> Unit = {},
     accountEmail: String? = null,
     trialDaysRemaining: Int? = null,
-    onCreateAccount: () -> Unit = {}
+    onCreateAccount: () -> Unit = {},
+    notionPageSourceProvider: NotionPageSourceProvider? = null,
+    onOpenNotionAccounts: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val today = LocalDate.now()
@@ -141,6 +146,15 @@ fun ProfileScreen(
     val progressSummary = studyRepository.progressSummary()
     val totalSessions = entries.sumOf { it.sessionCount }
     val reviewCount = studyRepository.reviewSchedules().size
+    // Only with an account; the count is loaded when the settings open.
+    val notionProvider = notionPageSourceProvider.takeIf { accountEmail != null }
+    val notionAccountCount by produceState(notionProvider?.cachedNotionConnections()?.size, notionProvider, showSettings) {
+
+        if (showSettings && notionProvider != null) {
+            this.value = notionProvider.notionConnections().getOrNull()?.size ?: this.value
+        }
+
+    }
     val sessionCounts = remember(entries, selectedYear) {
         entries
             .filter { it.date.year == selectedYear }
@@ -251,7 +265,26 @@ fun ProfileScreen(
                         )
                     }
                 )
-                                SettingsOption(
+
+                if (notionProvider != null) {
+                    SettingsOption(
+                        icon = Icons.Outlined.Link,
+                        title = stringResource(R.string.notion_accounts_title),
+                        value = notionAccountCount?.let { count ->
+                            if (count == 0) {
+                                stringResource(R.string.notion_accounts_none)
+                            } else {
+                                pluralStringResource(R.plurals.notion_accounts_count, count, count)
+                            }
+                        },
+                        onClick = {
+                            showSettings = false
+                            onOpenNotionAccounts()
+                        }
+                    )
+                }
+
+                SettingsOption(
                     icon = Icons.Outlined.Info,
                     title = stringResource(R.string.profile_about),
                     onClick = {

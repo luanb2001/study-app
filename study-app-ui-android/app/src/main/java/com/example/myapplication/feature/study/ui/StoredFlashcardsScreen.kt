@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import com.example.myapplication.R
+import com.example.myapplication.ui.components.BackTitleHeader
 import com.example.myapplication.feature.study.domain.FlashcardSubjectSummary
 import com.example.myapplication.feature.study.domain.FlashcardSubjects
 import com.example.myapplication.feature.study.domain.model.MAX_OPTION_LENGTH
@@ -100,7 +101,7 @@ internal fun StoredFlashcardsScreen(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
     ) {
         item {
-            FlashcardsHeader(
+            BackTitleHeader(
                 title = stringResource(R.string.flashcards_title),
                 subtitle = stringResource(
                     R.string.flashcards_summary,
@@ -170,36 +171,6 @@ internal fun StoredFlashcardsScreen(
             item(key = "from-text") {
                 QuietButton(text = stringResource(R.string.flashcards_generate_from_any_text), onClick = onGenerateFromText)
             }
-        }
-    }
-}
-
-/** The round back button, the title and a line under it, as in the other screens. */
-@Composable
-internal fun FlashcardsHeader(title: String, subtitle: String, onBack: () -> Unit, overline: String? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        RoundIconButton(
-            icon = Icons.AutoMirrored.Outlined.ArrowBack,
-            contentDescription = stringResource(R.string.back),
-            onClick = onBack
-        )
-        Column(modifier = Modifier.weight(1f)) {
-
-            if (overline != null) {
-                Text(overline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-
-            Text(
-                text = title,
-                modifier = Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -20,6 +20,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.compose.runtime.LaunchedEffect
 import com.example.myapplication.R
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.feature.calendar.ui.CalendarScreen
@@ -47,6 +48,7 @@ import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.subjects.ui.SubjectDetailScreen
 import com.example.myapplication.feature.study.ui.StoredFlashcardsScreen
 import com.example.myapplication.feature.study.ui.FlashcardSubjectScreen
+import com.example.myapplication.feature.profile.ui.NotionAccountsScreen
 import com.example.myapplication.feature.subjects.ui.SubjectsScreen
 import java.time.LocalDate
 
@@ -56,6 +58,7 @@ object Routes {
     const val FLASHCARDS = "stored_flashcards"
     const val SUBJECTS = "subjects"
     const val PROFILE = "profile"
+    const val NOTION_ACCOUNTS = "notion_accounts"
     const val START_STUDY = "start_study"
     const val REGISTER_STUDY = "register_study"
     const val SCHEDULE_STUDY = "schedule_study"
@@ -342,8 +345,25 @@ fun AppNavigation(
                 onDeleteAccount = onDeleteAccount,
                 accountEmail = accountEmail,
                 trialDaysRemaining = trialDaysRemaining,
-                onCreateAccount = onCreateAccount
+                onCreateAccount = onCreateAccount,
+                notionPageSourceProvider = remoteFlashcardGenerator as? NotionPageSourceProvider,
+                onOpenNotionAccounts = { navController.navigate(Routes.NOTION_ACCOUNTS) }
             )
+        }
+
+        composable(Routes.NOTION_ACCOUNTS) {
+            val notionPageSourceProvider = remoteFlashcardGenerator as? NotionPageSourceProvider
+
+            if (notionPageSourceProvider == null) {
+                // Signed out while the screen was open: there are no accounts to show.
+                LaunchedEffect(Unit) { navController.popBackStack() }
+            } else {
+                NotionAccountsScreen(
+                    notionPageSourceProvider = notionPageSourceProvider,
+                    notionSources = studyRepository.subjectNotionSources(),
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
 
         composable(Routes.FLASHCARDS) {

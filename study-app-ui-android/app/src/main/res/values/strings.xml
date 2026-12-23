@@ -311,6 +311,22 @@
         <item quantity="one">%d página do Notion</item>
         <item quantity="other">%d páginas do Notion</item>
     </plurals>
+    <plurals name="notion_accounts_count">
+        <item quantity="one">%1$d conta conectada</item>
+        <item quantity="other">%1$d contas conectadas</item>
+    </plurals>
+    <plurals name="notion_accounts_pages">
+        <item quantity="one">%1$d página vinculada</item>
+        <item quantity="other">%1$d páginas vinculadas</item>
+    </plurals>
+    <plurals name="notion_accounts_subjects">
+        <item quantity="one">%1$d assunto</item>
+        <item quantity="other">%1$d assuntos</item>
+    </plurals>
+    <plurals name="notion_accounts_disconnect_links">
+        <item quantity="one">A %1$d página dela deixa de ser usada em %2$s. Seus cartões continuam salvos.</item>
+        <item quantity="other">As %1$d páginas dela deixam de ser usadas em %2$s. Seus cartões continuam salvos.</item>
+    </plurals>
     <plurals name="flashcards_review_count_accessibility">
         <item quantity="one">Revisar %1$d cartão de %2$s</item>
         <item quantity="other">Revisar %1$d cartões de %2$s</item>
@@ -366,6 +382,14 @@
     <string name="flashcards_notion_disconnect_accessibility">Desconectar %1$s</string>
     <string name="flashcards_notion_disconnect_title">Desconectar conta do Notion?</string>
     <string name="flashcards_notion_disconnect_message">O Study App deixará de acessar as páginas desta conta. Seus estudos, flashcards e outras conexões serão mantidos.</string>
+    <string name="flashcards_notion_manage_in_profile">Para adicionar ou remover contas, vá em Perfil → Configurações → Contas do Notion.</string>
+    <string name="notion_accounts_title">Contas do Notion</string>
+    <string name="notion_accounts_none">Nenhuma conta conectada</string>
+    <string name="notion_accounts_help">Cada conta dá acesso às páginas que você compartilhou com o Study App no Notion. Desconectar não apaga seus cartões.</string>
+    <string name="notion_accounts_links">%1$s a %2$s</string>
+    <string name="notion_accounts_no_links">Nenhuma página vinculada</string>
+    <string name="notion_accounts_offline">Sem conexão. Esta é a última lista carregada; conectar e desconectar voltam com a internet.</string>
+    <string name="notion_accounts_offline_empty">Sem conexão. Conecte-se à internet para ver suas contas do Notion.</string>
     <string name="flashcards_generate_submit">Gerar sugestões</string>
     <string name="flashcards_generate_sign_in">Entre na sua conta para gerar cartões por assunto ou texto.</string>
     <string name="flashcards_source_text">Texto de estudo (opcional)</string>

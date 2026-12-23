@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import com.example.myapplication.ui.components.BackTitleHeader
 import com.example.myapplication.feature.study.domain.FlashcardSubjects
 import com.example.myapplication.feature.study.domain.MAX_NOTION_FLASHCARD_PAGES
 import com.example.myapplication.feature.study.domain.NotionConnection
@@ -131,7 +132,7 @@ internal fun FlashcardSubjectScreen(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)
     ) {
         item {
-            FlashcardsHeader(
+            BackTitleHeader(
                 title = subject,
                 subtitle = pluralStringResource(R.plurals.flashcards_card_count, cards.size, cards.size),
                 onBack = onBack,

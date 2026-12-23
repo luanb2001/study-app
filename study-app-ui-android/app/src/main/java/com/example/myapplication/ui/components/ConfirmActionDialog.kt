@@ -14,7 +14,8 @@ fun ConfirmActionDialog(
     messageResource: Int,
     confirmResource: Int,
     onConfirm: suspend () -> Boolean,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    message: String? = null
 ) {
     val saveAction = rememberLocalSaveAction(save = onConfirm, onSaved = onDismiss)
     AlertDialog(
@@ -24,7 +25,7 @@ fun ConfirmActionDialog(
         title = { Text(stringResource(titleResource)) },
         text = {
             Column {
-                Text(stringResource(messageResource))
+                Text(message ?: stringResource(messageResource))
                 LocalSaveFeedback(saveAction, R.string.study_change_save_error)
             }
         },

@@ -75,6 +75,9 @@ data class NotionPagePreview(
 interface NotionPageSourceProvider {
     suspend fun notionConnections(): Result<List<NotionConnection>>
 
+    /** The last list [notionConnections] returned in this session, to show while offline; null if none yet. */
+    fun cachedNotionConnections(): List<NotionConnection>? = null
+
     suspend fun startNotionAuthorization(): Result<NotionAuthorizationRequest>
 
     suspend fun notionAuthorization(state: String): Result<NotionAuthorization>
