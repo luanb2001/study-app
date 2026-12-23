@@ -312,10 +312,14 @@ class GeminiFlashcardGeneratorTest {
                 new FlashcardWithoutOptions("Em que ano?", "1901")),
                 List.of(new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), "Lumera tem sete luas.", 30, 1)));
         String items = """
-                [{"question":"  quantas luas tem  Lumera? ","answerKind":"um número","wrongOptions":["Duas"," Cinco ","Nove"]},
-                 {"question":"Quem descobriu Lumera?","answerKind":"uma pessoa","wrongOptions":["Rui Lua","Eva Mar","Iara"]},
-                 {"question":"Quem descobriu Lumera?","answerKind":"uma pessoa","wrongOptions":["Rui Lua","Eva Mar","Iara"]},
-                 {"question":"Em que ano?","answerKind":"um ano","wrongOptions":["1902","1902","1890"]}]
+                [{"question":"  quantas luas tem  Lumera? ","answerKind":"um número","shortAnswer":"Sete",
+                  "wrongOptions":["Duas"," Cinco ","Nove"]},
+                 {"question":"Quem descobriu Lumera?","answerKind":"uma pessoa","shortAnswer":"Ana Sol",
+                  "wrongOptions":["Rui Lua","Eva Mar","Iara"]},
+                 {"question":"Quem descobriu Lumera?","answerKind":"uma pessoa","shortAnswer":"Ana Sol",
+                  "wrongOptions":["Rui Lua","Eva Mar","Iara"]},
+                 {"question":"Em que ano?","answerKind":"um ano","shortAnswer":"1901",
+                  "wrongOptions":["1902","1902","1890"]}]
                 """;
         byte[] cards = this.envelope(CARDS, "STOP");
         byte[] options = this.envelope(items, "STOP");
@@ -336,15 +340,42 @@ class GeminiFlashcardGeneratorTest {
         assertThat(body.at("/generationConfig/responseJsonSchema/minItems").asInt()).isEqualTo(4);
         assertThat(body.at("/generationConfig/responseJsonSchema/maxItems").asInt()).isEqualTo(4);
         assertThat(body.at("/generationConfig/responseJsonSchema/items/properties").fieldNames())
-                .toIterable().containsExactly("question", "answerKind", "wrongOptions");
+                .toIterable().containsExactly("question", "answerKind", "shortAnswer", "wrongOptions");
         assertThat(catchThrowableOfType(FlashcardGenerationException.class,
                 () -> this.geminiFlashcardGenerator.completeWrongOptions("conta", request)).reason())
                 .isEqualTo(Reason.QUOTA);
     }
 
+    @Test
+    void longAnswersGetAShortVersionAmongTheChoicesAndShortOnesKeepTheirOwn() throws Exception {
+        String longAnswer = "Diferentes tipos de NoSQL servem para finalidades distintas. ".repeat(6).strip();
+        var request = new FlashcardWrongOptionsRequest("Banco", List.of(
+                new FlashcardWithoutOptions("Tipos de NoSQL?", longAnswer),
+                new FlashcardWithoutOptions("Sem resumo?", longAnswer),
+                new FlashcardWithoutOptions("Resumo enorme?", longAnswer),
+                new FlashcardWithoutOptions("Curta?", "Redis")), null);
+        String items = """
+                [{"question":"Tipos de NoSQL?","answerKind":"tipos","shortAnswer":" Chave-valor, documento e grafo ",
+                  "wrongOptions":["Tabela, visão e índice","Linha, coluna e célula","Árvore, heap e fila"]},
+                 {"question":"Sem resumo?","answerKind":"tipos","shortAnswer":" ",
+                  "wrongOptions":["Tabela, visão e índice","Linha, coluna e célula","Árvore, heap e fila"]},
+                 {"question":"Resumo enorme?","answerKind":"tipos","shortAnswer":"%s",
+                  "wrongOptions":["Tabela, visão e índice","Linha, coluna e célula","Árvore, heap e fila"]},
+                 {"question":"Curta?","answerKind":"um banco","shortAnswer":"Redis, um banco chave-valor",
+                  "wrongOptions":["MySQL","Oracle","SQLite"]}]
+                """.formatted("x".repeat(301));
+        this.listen(exchange -> this.reply(exchange, 200, this.envelope(items, "STOP")), Duration.ofSeconds(5));
+
+        assertThat(this.geminiFlashcardGenerator.completeWrongOptions("conta", request)).containsExactly(
+                new Flashcard("Tipos de NoSQL?", longAnswer,
+                        List.of("Tabela, visão e índice", "Linha, coluna e célula", "Árvore, heap e fila"),
+                        "Chave-valor, documento e grafo"),
+                new Flashcard("Curta?", "Redis", List.of("MySQL", "Oracle", "SQLite")));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"[]", "{}", "texto",
-            "[{\"question\":\"Q\",\"answerKind\":\"k\",\"wrongOptions\":[\"b\",\"c\",\"d\"]}]"})
+            "[{\"question\":\"Q\",\"answerKind\":\"k\",\"shortAnswer\":\"a\",\"wrongOptions\":[\"b\",\"c\",\"d\"]}]"})
     void rejectsWrongOptionsWhenTheListDoesNotMatchTheCards(String items) throws Exception {
         this.listen(exchange -> this.reply(exchange, 200, this.envelope(items, "STOP")), Duration.ofSeconds(5));
         var request = new FlashcardWrongOptionsRequest("Astro", List.of(new FlashcardWithoutOptions("Q", "a"),

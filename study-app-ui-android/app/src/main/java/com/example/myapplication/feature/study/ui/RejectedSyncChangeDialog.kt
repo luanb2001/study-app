@@ -70,6 +70,12 @@ fun RejectedSyncChangeDialog(
         payload.put("wrongOptions", it)
     }
 
+    // A short answer summarizes the answer it was written for; an edited answer drops it.
+    change.payload
+        ?.takeIf { change.entityType == StudyDatabase.FLASHCARD && !it.isNull("shortAnswer") }
+        ?.takeIf { it.optString("answer").trim() == payload.optString("answer").trim() }
+        ?.let { payload.put("shortAnswer", it.getString("shortAnswer")) }
+
     val action = rememberLocalSaveAction(
         save = { onResolve(if (confirmDiscard) null else payload) },
         onSaved = onDismiss

@@ -4,12 +4,15 @@ import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENG
 import com.example.myapplication.feature.study.domain.model.MAX_OPTION_LENGTH
 import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
+import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 private const val MAX_PREVIOUS_QUESTIONS = 40
+// Room for the studies (up to 8 000 characters) under the server's limit of 20 000.
+private const val MAX_OPTION_REQUEST_CHARACTERS = 10_000
 
 /** [failure] explains why new questions could not be added. The saved [cards] can still be reviewed. */
 internal data class FlashcardReviewDeck(val cards: List<StoredFlashcard>, val failure: Throwable?)
@@ -57,16 +60,28 @@ internal class FlashcardReviewLoader(
         }
     }
 
-    /** Cards saved before multiple choice, whose answer is short enough to be one of the choices. */
-    private fun needsWrongOptions(card: StoredFlashcard) =
-        card.wrongOptions.isEmpty() && card.answer.trim().length <= MAX_OPTION_LENGTH
+    /** Cards saved before multiple choice. A long answer also gets a short version to be one of the choices. */
+    private fun needsWrongOptions(card: StoredFlashcard) = card.wrongOptions.isEmpty()
+
+    /** The first cards that fit one request; the server accepts at most 20 000 characters with the studies. */
+    private fun requestBatch(cards: List<StoredFlashcard>): List<StoredFlashcard> {
+        var remaining = MAX_OPTION_REQUEST_CHARACTERS
+
+        return cards
+            .filter { this.needsWrongOptions(it) }
+            .take(MAX_FLASHCARD_COUNT)
+            .takeWhile { card ->
+                remaining -= card.question.trim().length + card.answer.trim().length
+                remaining >= 0
+            }
+    }
 
     /**
      * Asks the wrong options of the [cards] that have none and saves them, so each card asks only once. A card
      * that does not get them, or a failed request, keeps the card as it was.
      */
     private suspend fun withWrongOptions(subject: String, cards: List<StoredFlashcard>): List<StoredFlashcard> {
-        val pending = cards.filter { this.needsWrongOptions(it) }.take(MAX_FLASHCARD_COUNT)
+        val pending = this.requestBatch(cards)
 
         if (pending.isEmpty()) return cards
 
@@ -82,15 +97,22 @@ internal class FlashcardReviewLoader(
 
             if (current[card.id] != card) continue
 
-            val options = completed
+            val result = completed
                 .firstOrNull { it.question.trim() == card.question.trim() && it.answer.trim() == card.answer.trim() }
-                ?.wrongOptions
-                ?.map { it.trim() }
                 ?: continue
+            val options = result.wrongOptions.map { it.trim() }
+            // Only an answer that does not fit among the choices keeps a short version.
+            val shortAnswer = result.shortAnswer?.trim().takeIf { card.answer.trim().length > MAX_OPTION_LENGTH }
 
-            if (options.size != WRONG_OPTION_COUNT || !areValidWrongOptions(card.answer.trim(), options)) continue
+            if (card.answer.trim().length > MAX_OPTION_LENGTH && shortAnswer == null) continue
 
-            val withOptions = card.copy(wrongOptions = options)
+            if (options.size != WRONG_OPTION_COUNT || !isValidShortAnswer(shortAnswer) ||
+                !areValidWrongOptions(card.answer.trim(), options, shortAnswer)
+            ) {
+                continue
+            }
+
+            val withOptions = card.copy(wrongOptions = options, shortAnswer = shortAnswer)
 
             if (this.studyRepository.saveFlashcard(withOptions, creating = false)) updated[card.id] = withOptions
         }

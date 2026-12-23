@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.MAX_OPTION_LENGTH
 import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
 import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
@@ -229,9 +230,15 @@ internal fun FlashcardForm(
             ArrayList(original?.wrongOptions?.takeIf { it.size == WRONG_OPTION_COUNT } ?: List(WRONG_OPTION_COUNT) { "" })
         )
     }
+    var shortAnswer by rememberSaveable(id) { mutableStateOf(original?.shortAnswer.orEmpty()) }
     // All three blank means a card without its own choices; one or two filled is not valid.
     val chosenOptions = wrongOptions.map { it.trim() }.takeUnless { options -> options.all { it.isEmpty() } }.orEmpty()
-    val card = StoredFlashcard(subject.trim(), question.trim(), answer.trim(), id, chosenOptions)
+    val isLongAnswer = answer.trim().length > MAX_OPTION_LENGTH
+    // Only an answer too long to be a choice keeps a short version.
+    val card = StoredFlashcard(
+        subject.trim(), question.trim(), answer.trim(), id, chosenOptions,
+        shortAnswer.trim().takeIf { isLongAnswer && it.isNotEmpty() }
+    )
     val action = rememberLocalSaveAction(save = { onSave(card) }, onSaved = onDismiss)
 
     AlertDialog(
@@ -249,6 +256,15 @@ internal fun FlashcardForm(
                     label = stringResource(R.string.flashcard_question_label))
                 StudyTextField(answer, { answer = it }, enabled = !action.saving,
                     label = stringResource(R.string.flashcard_answer_label))
+
+                if (isLongAnswer) {
+                    StudyTextField(
+                        shortAnswer, { shortAnswer = it }, enabled = !action.saving,
+                        label = stringResource(R.string.flashcard_short_answer_label),
+                        supportingText = stringResource(R.string.flashcard_short_answer_help),
+                        isError = shortAnswer.trim().length > MAX_OPTION_LENGTH
+                    )
+                }
                 Text(
                     text = stringResource(R.string.flashcard_wrong_options_help),
                     modifier = Modifier.padding(vertical = MaterialTheme.spacing.small),

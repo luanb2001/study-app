@@ -154,11 +154,19 @@ public final class ApiModels {
 
     public record NotionConnectionResponse(String id, String workspaceName, String ownerName, String ownerEmail) {}
 
-    /** [wrongOptions] holds the three wrong choices of a multiple-choice question, or none. */
+    /**
+     * [wrongOptions] holds the three wrong choices of a multiple-choice question, or none. [shortAnswer] is the
+     * right choice when [answer] is too long to be one.
+     */
     public record Flashcard(String question, String answer,
-            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions) {
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer) {
         public Flashcard {
             wrongOptions = wrongOptions == null ? List.of() : List.copyOf(wrongOptions);
+        }
+
+        public Flashcard(String question, String answer, List<String> wrongOptions) {
+            this(question, answer, wrongOptions, null);
         }
 
         public Flashcard(String question, String answer) {
@@ -173,14 +181,28 @@ public final class ApiModels {
             @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer,
             @JsonInclude(JsonInclude.Include.NON_EMPTY)
             @JsonDeserialize(contentUsing = FlashcardGenerationRequest.StrictTextDeserializer.class)
-            List<@NotBlank @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String> wrongOptions
+            List<@NotBlank @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String> wrongOptions,
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String shortAnswer
     ) {
         public SaveFlashcardRequest {
             wrongOptions = wrongOptions == null ? List.of() : wrongOptions;
         }
 
+        public SaveFlashcardRequest(String subject, String question, String answer, List<String> wrongOptions) {
+            this(subject, question, answer, wrongOptions, null);
+        }
+
         public SaveFlashcardRequest(String subject, String question, String answer) {
             this(subject, question, answer, List.of());
+        }
+
+        /** Absent, or a real text: a blank one would be an empty choice. */
+        @JsonIgnore
+        @AssertTrue(message = "Informe um resumo da resposta com texto.")
+        public boolean isShortAnswerValid() {
+            return this.shortAnswer == null || !this.shortAnswer.isBlank();
         }
 
         /** None, or three different choices that also differ from the right answer. */
@@ -199,6 +221,11 @@ public final class ApiModels {
 
             Set<String> choices = new HashSet<>();
             choices.add(this.answer.strip().toLowerCase(Locale.ROOT));
+
+            // The short answer is the right choice on screen, so no wrong option may repeat it either.
+            if (this.shortAnswer != null) {
+                choices.add(this.shortAnswer.strip().toLowerCase(Locale.ROOT));
+            }
 
             for (String option : this.wrongOptions) {
 
@@ -224,12 +251,12 @@ public final class ApiModels {
         }
     }
 
-    /** Only short answers become a choice, so [answer] has the limit of an option. */
+    /** A saved card; an answer longer than an option also gets a short version to stand among the choices. */
     public record FlashcardWithoutOptions(
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String question,
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
-            @NotBlank @Size(max = MAX_OPTION_LENGTH) @Pattern(regexp = "[^\\x00]*") String answer
+            @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer
     ) {}
 
     public record FlashcardReviewRequest(@NotNull ReviewDifficulty difficulty) {}

@@ -16,13 +16,13 @@ import java.util.UUID;
 @Repository
 public class FlashcardRepository {
     private static final TypeReference<List<String>> OPTIONS = new TypeReference<>() {};
-    private static final String COLUMNS = "id, subject, question, answer, wrong_options";
+    private static final String COLUMNS = "id, subject, question, answer, wrong_options, short_answer";
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
     private final RowMapper<StoredFlashcard> flashcardRow = (row, index) -> new StoredFlashcard(
             row.getObject("id", UUID.class), row.getString("subject"), row.getString("question"),
-            row.getString("answer"), this.readOptions(row.getString("wrong_options")));
+            row.getString("answer"), this.readOptions(row.getString("wrong_options")), row.getString("short_answer"));
 
     public FlashcardRepository(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
         this.jdbcTemplate = jdbcTemplate;
@@ -31,10 +31,11 @@ public class FlashcardRepository {
 
     public void insert(String userId, StoredFlashcard flashcard) {
         this.jdbcTemplate.update("""
-                INSERT INTO flashcards (id, user_id, subject, subject_key, question, answer, wrong_options)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO flashcards (id, user_id, subject, subject_key, question, answer, wrong_options, short_answer)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, flashcard.id(), userId, flashcard.subject(), SubjectKey.of(flashcard.subject()),
-                flashcard.question(), flashcard.answer(), this.writeOptions(flashcard.wrongOptions()));
+                flashcard.question(), flashcard.answer(), this.writeOptions(flashcard.wrongOptions()),
+                flashcard.shortAnswer());
     }
 
     public List<StoredFlashcard> list(String userId) {
@@ -58,10 +59,12 @@ public class FlashcardRepository {
 
     public boolean update(String userId, StoredFlashcard flashcard) {
         return this.jdbcTemplate.update("""
-                UPDATE flashcards SET subject = ?, subject_key = ?, question = ?, answer = ?, wrong_options = ?
+                UPDATE flashcards SET subject = ?, subject_key = ?, question = ?, answer = ?, wrong_options = ?,
+                       short_answer = ?
                 WHERE user_id = ? AND id = ?
                 """, flashcard.subject(), SubjectKey.of(flashcard.subject()), flashcard.question(),
-                flashcard.answer(), this.writeOptions(flashcard.wrongOptions()), userId, flashcard.id()) == 1;
+                flashcard.answer(), this.writeOptions(flashcard.wrongOptions()), flashcard.shortAnswer(),
+                userId, flashcard.id()) == 1;
     }
 
     public boolean delete(String userId, UUID id) {

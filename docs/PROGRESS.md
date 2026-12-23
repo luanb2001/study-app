@@ -3541,3 +3541,57 @@ uma alternativa "do mesmo tipo".
 
 **Estado: implementado e validado localmente; correção sem commit. Falta
 publicar o backend.**
+
+## T40 — Resumo da resposta longa na múltipla escolha
+
+Branch `t40-resumo-resposta`, criada a partir da `main` com a T39.
+
+### Motivo
+
+No celular do usuário, 8 dos 10 cartões tinham alternativas. Os 2 restantes
+tinham respostas de 438 e 365 caracteres, acima do limite de 300 de uma
+alternativa, e por isso não eram enviados ao Gemini. O usuário pediu um resumo
+de até 300 caracteres em todos esses casos.
+
+### Mudanças
+
+- **Backend:** migração V9 (`short_answer VARCHAR(300)`, opcional). O cartão,
+  a API e o payload de sync levam `shortAnswer` só quando há um; payloads antigos
+  continuam válidos. As alternativas erradas não podem repetir o resumo.
+- **Rota `wrong-options`:** aceita respostas de até 2 000 caracteres. O prompt
+  `flashcard-wrong-options-v2.txt` e o esquema pedem `shortAnswer` antes das
+  erradas: a própria resposta quando ela cabe, ou um resumo de até 300 sem
+  acrescentar nada. O servidor só guarda o resumo quando a resposta passa de 300.
+  Um resumo vazio ou longo deixa o cartão de fora. O descarte por tamanho compara
+  as erradas com o resumo.
+- **Android:** banco local versão 8 (coluna `short_answer`). O carregador pede
+  alternativas para todos os cartões sem elas, em lotes de até 10 000 caracteres
+  para caber no limite do servidor junto com os estudos. Na revisão, o resumo é a
+  alternativa certa; depois de confirmar, aparece "Resposta completa". O
+  formulário do cartão mostra o campo "Resumo da resposta" quando a resposta
+  passa de 300 caracteres. O diálogo de mudança recusada mantém o resumo, a menos
+  que a resposta tenha sido editada ali, e o de conflito o mostra.
+- **Teste instável corrigido:** a parte final de
+  `olderCardsGetTheirOwnWrongOptionsOnceAndTheOthersKeepRevealing` dependia de
+  qual cartão aparecia primeiro, e a ordem dos cartões salvos não é fixa. Agora
+  ele confere as opções de cada cartão, sem depender da ordem.
+
+### Validação
+
+- Backend `mvn test` (JDK de `~/.jdks/openjdk-25.0.2`, porque o JDK do sistema
+  ficou sem `javac`): 88 testes, 0 falhas. Novos: resumo salvo, validado e
+  sincronizado, e resposta longa com resumo, sem resumo e com resumo grande na
+  rota de alternativas.
+- Android: unitários (novos casos em `FlashcardChoicesTest`), lint sem erros nem
+  avisos novos, build.
+- `emulator-5554`, rede desligada: `FlashcardReviewUiTest` (12, duas vezes;
+  novo `aLongAnswerIsChosenByItsSummaryAndShownInFullAfterConfirming`),
+  `FlashcardSyncTest` (4, inclui a atualização do banco com o resumo),
+  `GeneratedFlashcardsUiTest` (3), `GeneratedFlashcardCollectionUiTest` (1),
+  `FlashcardOfflineUiTest` (1), `NotionConnectionsUiTest` (3),
+  `RejectedSyncChangeTest` (2) e `SyncConflictResolutionTest` (4): OK.
+- **Pendente:** V8 e V9 num PostgreSQL real (sem `pg_ctl` nesta máquina) e um
+  resumo real gerado pelo Gemini.
+
+**Estado: implementado e validado localmente; sem commit. Depois do merge, é
+preciso publicar o backend no Render.**

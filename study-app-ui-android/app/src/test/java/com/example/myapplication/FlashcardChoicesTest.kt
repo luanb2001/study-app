@@ -4,6 +4,7 @@ import com.example.myapplication.feature.study.domain.Flashcard
 import com.example.myapplication.feature.study.domain.FlashcardChoiceBuilder
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
+import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -34,6 +35,36 @@ class FlashcardChoicesTest {
                 this.card.copy(wrongOptions = listOf("Ribossomo", "ribossomo ", "Golgi")), seed = 1
             )
         )
+    }
+
+    @Test
+    fun aLongAnswerIsChosenThroughItsShortVersion() {
+        val long = Flashcard(
+            "ACID ou BASE?", "x".repeat(301), listOf("Só BASE", "Só ACID", "Nenhum dos dois"),
+            shortAnswer = " ACID para transações; BASE para escala "
+        )
+        val choices = checkNotNull(FlashcardChoiceBuilder.build(long, seed = 3))
+
+        assertEquals("ACID para transações; BASE para escala", choices.options[choices.correctIndex])
+        assertFalse(choices.options.contains(long.answer))
+        assertNull(FlashcardChoiceBuilder.build(long.copy(shortAnswer = null), seed = 3))
+        assertNull(FlashcardChoiceBuilder.build(long.copy(shortAnswer = "y".repeat(301)), seed = 3))
+        assertNull(FlashcardChoiceBuilder.build(long.copy(shortAnswer = " só acid "), seed = 3))
+
+        // A short answer is shown as it is, even if a short version was kept.
+        val short = Flashcard("Unidade de força?", "Newton", listOf("Pascal", "Joule", "Watt"), shortAnswer = "N")
+        assertEquals("Newton", FlashcardChoiceBuilder.build(short, seed = 1)!!.let { it.options[it.correctIndex] })
+    }
+
+    @Test
+    fun acceptsAShortAnswerOnlyWhenItIsARealChoice() {
+        assertTrue(isValidShortAnswer(null))
+        assertTrue(isValidShortAnswer("Resumo"))
+        assertFalse(isValidShortAnswer(" "))
+        assertFalse(isValidShortAnswer("x".repeat(301)))
+        assertFalse(areValidWrongOptions("Longa", listOf("Resumo", "b", "c"), shortAnswer = " resumo "))
+        assertFalse(StoredFlashcard("Banco", "Q", "Longa", shortAnswer = " ").isValid())
+        assertTrue(StoredFlashcard("Banco", "Q", "Longa", wrongOptions = listOf("a", "b", "c"), shortAnswer = "R").isValid())
     }
 
     @Test

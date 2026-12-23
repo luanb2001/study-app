@@ -3,6 +3,7 @@ package com.example.myapplication.feature.study.data.remote
 import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.study.domain.Flashcard
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
+import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_COUNT
@@ -97,14 +98,20 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
                 options.get(it) as? String ?: throw JSONException("Invalid flashcard option.")
             }
 
+            val shortAnswer = if (card.isNull("shortAnswer")) {
+                null
+            } else {
+                card.get("shortAnswer") as? String ?: throw JSONException("Invalid short answer.")
+            }
+
             if (question.isNullOrBlank() || question.length > 500 || '\u0000' in question ||
                 answer.isNullOrBlank() || answer.length > 2_000 || '\u0000' in answer ||
-                !areValidWrongOptions(answer, wrongOptions)
+                !isValidShortAnswer(shortAnswer) || !areValidWrongOptions(answer, wrongOptions, shortAnswer)
             ) {
                 throw JSONException("Invalid flashcard.")
             }
 
-            Flashcard(question, answer, wrongOptions)
+            Flashcard(question, answer, wrongOptions, shortAnswer)
         }
     }
 

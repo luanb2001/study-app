@@ -347,6 +347,9 @@
     <string name="flashcard_choice_right_answer">Resposta certa: %1$s) %2$s</string>
     <string name="flashcard_choice_correct_accessibility">Alternativa certa</string>
     <string name="flashcard_choice_wrong_accessibility">Sua resposta, errada</string>
+    <string name="flashcard_full_answer">Resposta completa</string>
+    <string name="flashcard_short_answer_label">Resumo da resposta</string>
+    <string name="flashcard_short_answer_help">Aparece como alternativa certa na múltipla escolha. Use até 300 caracteres.</string>
     <string name="flashcard_choice_wrong_help">Conta como Errei: o cartão volta primeiro na próxima revisão.</string>
     <string name="flashcard_choice_hard">Acertei com dúvida</string>
     <string name="flashcard_choice_easy">Foi fácil</string>

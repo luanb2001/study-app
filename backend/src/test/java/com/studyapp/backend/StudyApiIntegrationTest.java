@@ -233,6 +233,60 @@ class StudyApiIntegrationTest {
     }
 
     @Test
+    void savesAndSyncsTheShortAnswerOfALongAnswer() throws Exception {
+        String token = this.bearer(this.registerAccount());
+        String longAnswer = "ACID garante atomicidade, consistência, isolamento e durabilidade. ".repeat(6).strip();
+        String card = """
+                {"subject":"Banco","question":"ACID ou BASE?","answer":"%s","wrongOptions":["a","b","c"],
+                 "shortAnswer":" ACID para transações; BASE para escala. "}
+                """.formatted(longAnswer);
+        String created = this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(card))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.shortAnswer").value("ACID para transações; BASE para escala."))
+                .andReturn().getResponse().getContentAsString();
+        String id = this.objectMapper.readTree(created).path("id").asText();
+        this.mockMvc.perform(get("/api/flashcards/{id}", id).header("Authorization", token))
+                .andExpect(jsonPath("$.answer").value(longAnswer))
+                .andExpect(jsonPath("$.shortAnswer").value("ACID para transações; BASE para escala."));
+
+        for (String invalid : List.of("\" \"", "\"" + "x".repeat(301) + "\"", "123", "\"A\"")) {
+            this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"subject\":\"Banco\",\"question\":\"Q\",\"answer\":\"Longa\","
+                                    + "\"wrongOptions\":[\"a\",\"b\",\"c\"],\"shortAnswer\":" + invalid + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+
+        JsonNode download = this.objectMapper.readTree(this.mockMvc.perform(post("/api/sync")
+                        .header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cursor\":0,\"changes\":[]}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(download.path("changes").get(0).path("payload").path("shortAnswer").asText())
+                .isEqualTo("ACID para transações; BASE para escala.");
+
+        String edit = """
+                {"cursor":%d,"changes":[{"changeId":"%s","entityType":"FLASHCARD","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":1,"payload":{"subject":"Banco","question":"ACID ou BASE?",
+                 "answer":"%s","wrongOptions":["a","b","c"],"shortAnswer":"Resumo novo"}}]}
+                """.formatted(download.path("cursor").asLong(), UUID.randomUUID(), id, longAnswer);
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isOk());
+        this.mockMvc.perform(get("/api/flashcards/{id}", id).header("Authorization", token))
+                .andExpect(jsonPath("$.shortAnswer").value("Resumo novo"));
+
+        String notText = """
+                {"cursor":0,"changes":[{"changeId":"%s","entityType":"FLASHCARD","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":2,"payload":{"subject":"Banco","question":"ACID ou BASE?",
+                 "answer":"Longa","shortAnswer":7}}]}
+                """.formatted(UUID.randomUUID(), id);
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(notText))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
     void generationRequiresAuthenticationAndValidatesInputBeforeUsingQuota() throws Exception {
         String route = "/api/flashcards/generate";
         String token = this.bearer(this.registerAccount());
@@ -291,7 +345,7 @@ class StudyApiIntegrationTest {
                 "{\"subject\":123,\"cards\":[" + card + "]}",
                 "{\"subject\":\"Astro\",\"cards\":[" + String.join(",", Collections.nCopies(21, card)) + "]}",
                 "{\"subject\":\"Astro\",\"cards\":[{\"question\":\" \",\"answer\":\"a\"}]}",
-                "{\"subject\":\"Astro\",\"cards\":[{\"question\":\"Q\",\"answer\":\"" + "x".repeat(301) + "\"}]}",
+                "{\"subject\":\"Astro\",\"cards\":[{\"question\":\"Q\",\"answer\":\"" + "x".repeat(2_001) + "\"}]}",
                 "{\"subject\":\"Astro\",\"cards\":[{\"question\":\"Q\",\"answer\":true}]}",
                 "{\"subject\":\"Astro\",\"cards\":[null]}",
                 "{\"subject\":\"Astro\",\"cards\":[" + card + "],\"studies\":[{\"date\":\"2026-12-16\"}]}");
