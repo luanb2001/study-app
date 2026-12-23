@@ -46,6 +46,8 @@ class NotionConnectionsUiTest : OfflineStudyUiTest() {
 
             this.notion.next = NotionAuthorizationStatus.CONNECTED
             this.click(this.text(R.string.flashcards_notion_connect), scroll = true)
+            // The choice of how many questions makes the screen longer; the account is near the top.
+            this.scrollToTop()
             this.awaitVisible("Workspace 1", scroll = true)
             assertEquals(2, this.notion.openedUrls.size)
             // With an account, adding or removing one is done in Profile.

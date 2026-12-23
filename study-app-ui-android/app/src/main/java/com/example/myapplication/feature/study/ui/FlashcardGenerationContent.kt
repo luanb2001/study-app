@@ -31,8 +31,9 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.FlashcardPlannedGeneration
+import com.example.myapplication.feature.study.domain.PlannedFlashcards
 import com.example.myapplication.ui.theme.spacing
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
@@ -41,6 +42,8 @@ internal fun FlashcardGenerationContent(
     request: FlashcardGenerationRequest,
     flashcardGenerator: FlashcardGenerator,
     restartOnRecreation: Boolean = true,
+    /** Told how a planned generation went, including the parts that could not be made. */
+    onPlanned: (PlannedFlashcards) -> Unit = {},
     content: @Composable (List<Flashcard>) -> Unit
 ) {
     var attempt by rememberSaveable(request, flashcardGenerator) { mutableIntStateOf(0) }
@@ -50,6 +53,8 @@ internal fun FlashcardGenerationContent(
     var generation by remember(request, flashcardGenerator, attempt) {
         mutableStateOf<Result<List<Flashcard>>?>(null)
     }
+    // The call running in a generation made in parts, as (part, part count).
+    var progress by remember(request, flashcardGenerator, attempt) { mutableStateOf<Pair<Int, Int>?>(null) }
     val restoredMessage = remember(request, flashcardGenerator, attempt) {
         if (!restartOnRecreation && startedAttempt == attempt) {
             lastMessage.takeUnless { it == 0 } ?: R.string.flashcards_generation_interrupted
@@ -64,15 +69,12 @@ internal fun FlashcardGenerationContent(
         startedAttempt = attempt
         lastMessage = 0
         retryAtMillis = 0L
-        val result = try {
-            flashcardGenerator.generate(request)
-        } catch (failure: CancellationException) {
-            throw failure
-        } catch (failure: Exception) {
-            Result.failure(failure)
+        val planned = FlashcardPlannedGeneration.generate(flashcardGenerator, request) { part, partCount ->
+            progress = part to partCount
         }
-        (result.exceptionOrNull() as? CancellationException)?.let { throw it }
         this.ensureActive()
+        planned.getOrNull()?.let(onPlanned)
+        val result = planned.map { it.cards }
         val failure = result.exceptionOrNull() as? FlashcardGenerationFailure
         retryAtMillis = failure?.retryAtMillis ?: 0L
         lastMessage = when {
@@ -93,7 +95,14 @@ internal fun FlashcardGenerationContent(
         ) {
             CircularProgressIndicator()
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
-            Text(stringResource(R.string.flashcards_generating))
+            val running = progress
+            Text(
+                if (running == null) {
+                    stringResource(R.string.flashcards_generating)
+                } else {
+                    stringResource(R.string.flashcards_generating_part, running.first, running.second)
+                }
+            )
         }
 
         cards.isNullOrEmpty() -> {

@@ -10,6 +10,8 @@ const val DEFAULT_FLASHCARD_COUNT = 10
 const val MAX_FLASHCARD_COUNT = 20
 const val MAX_NOTION_FLASHCARD_PAGES = 5
 const val MAX_NOTION_CONNECTIONS = 10
+/** The server accepts this many questions already made, so a new generation does not repeat them. */
+const val MAX_PREVIOUS_QUESTIONS = 40
 
 data class FlashcardGenerationRequest(
     val subject: String,
@@ -20,7 +22,9 @@ data class FlashcardGenerationRequest(
     val cardCount: Int = DEFAULT_FLASHCARD_COUNT,
     val previousQuestions: List<String> = emptyList(),
     /** Pages linked to the subject, possibly of several accounts. */
-    val notionPages: List<NotionPageLink> = emptyList()
+    val notionPages: List<NotionPageLink> = emptyList(),
+    /** How many questions to make; null keeps a single generation of [cardCount]. */
+    val plan: FlashcardGenerationPlan? = null
 )
 
 /** A Notion page and the connected account that reads it. */
@@ -109,6 +113,18 @@ interface FlashcardGenerator {
         subject: String, cards: List<Flashcard>, studies: List<FlashcardStudyMetadata>,
         notionPages: List<NotionPageLink> = emptyList()
     ): Result<List<Flashcard>> = Result.failure(UnsupportedOperationException("Sem geração de alternativas."))
+
+    /**
+     * One call of a generation made in parts. With [split], the material is divided into parts and only part
+     * [part] is used; otherwise the whole material is used again for more questions.
+     */
+    suspend fun generatePart(
+        request: FlashcardGenerationRequest, part: Int, split: Boolean
+    ): Result<FlashcardPart> = Result.failure(UnsupportedOperationException("Sem geração por partes."))
+
+    /** How many generations the server can still make today. */
+    suspend fun generationQuota(): Result<FlashcardGenerationQuota> =
+        Result.failure(UnsupportedOperationException("Sem consulta da cota."))
 
     /** Checks cards made from [page] against its current text. Nothing is saved until the person confirms. */
     suspend fun refreshFlashcards(

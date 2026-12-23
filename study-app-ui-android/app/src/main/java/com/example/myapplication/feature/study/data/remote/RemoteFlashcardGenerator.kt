@@ -10,6 +10,8 @@ import com.example.myapplication.feature.study.domain.FlashcardRefresh
 import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
+import com.example.myapplication.feature.study.domain.FlashcardPart
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.NotionAuthorization
@@ -59,6 +61,37 @@ internal class RemoteFlashcardGenerator(
             } catch (_: JSONException) {
                 Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.REMOTE))
             }
+        }
+    }
+
+    override suspend fun generatePart(
+        request: FlashcardGenerationRequest, part: Int, split: Boolean
+    ) = withContext(Dispatchers.IO) {
+        this@RemoteFlashcardGenerator.generationMutex.withLock {
+            try {
+                Result.success(this@RemoteFlashcardGenerator.requestPart(request, part, split))
+            } catch (failure: StudyApiException) {
+                Result.failure(this@RemoteFlashcardGenerator.generationFailure(failure, request))
+            } catch (failure: FlashcardGenerationFailure) {
+                Result.failure(failure)
+            } catch (_: IOException) {
+                Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.CONNECTION))
+            } catch (_: JSONException) {
+                Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.REMOTE))
+            }
+        }
+    }
+
+    override suspend fun generationQuota(): Result<FlashcardGenerationQuota> = withContext(Dispatchers.IO) {
+        try {
+            // Only shown next to the choices, so a failure here never ends the session.
+            Result.success(this@RemoteFlashcardGenerator.withAuthenticatedSession(signsOutWhenRejected = false) {
+                this@RemoteFlashcardGenerator.flashcardApiClient.generationQuota(it)
+            })
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            Result.failure(failure)
         }
     }
 
@@ -181,6 +214,18 @@ internal class RemoteFlashcardGenerator(
 
         return this.withAuthenticatedSession { accessToken ->
             this.flashcardApiClient.generateFlashcards(accessToken, request)
+        }
+    }
+
+    private suspend fun requestPart(request: FlashcardGenerationRequest, part: Int, split: Boolean): FlashcardPart {
+        val deadline = this.retryAtMillis
+
+        if (SystemClock.elapsedRealtime() < deadline) {
+            throw FlashcardGenerationFailure(FlashcardGenerationError.QUOTA, deadline)
+        }
+
+        return this.withAuthenticatedSession { accessToken ->
+            this.flashcardApiClient.generatePart(accessToken, request, part, split)
         }
     }
 

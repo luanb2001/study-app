@@ -112,7 +112,8 @@ class NotionOAuthIntegrationTest {
         this.search(this.first, personal).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].title").value("Página pessoal"));
         this.preview(this.first, college).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].content").value("Texto faculdade"));
+                // The heading mark that divides the page for generation is not shown in the app.
+                .andExpect(jsonPath("$[0].content").value("Seção\nTexto faculdade"));
 
         NOTION.usedTokens.clear();
         this.generate(this.first, college).andExpect(status().isOk());
@@ -121,7 +122,7 @@ class NotionOAuthIntegrationTest {
         // The page stays with the source on the server, so a generated card can say where it came from.
         assertThat(sources.getValue()).singleElement().satisfies(source -> {
             assertThat(source.title()).isEqualTo("Página faculdade");
-            assertThat(source.content()).isEqualTo("Texto faculdade");
+            assertThat(source.content()).isEqualTo("## Seção\nTexto faculdade");
             assertThat(source.pageId()).isNotBlank();
         });
         assertThat(NOTION.usedTokens).isNotEmpty().allMatch(token -> token.contains("faculdade"));
@@ -468,8 +469,9 @@ class NotionOAuthIntegrationTest {
                 this.reply(exchange, 200, "{\"results\":[" + page + "]}");
             } else if (path.endsWith("/children")) {
                 this.reply(exchange, 200, """
-                        {"results":[{"id":"b","type":"paragraph","has_children":false,"paragraph":{"rich_text":[
-                        {"plain_text":"Texto %s"}]}}],"has_more":false}""".formatted(workspace));
+                        {"results":[{"id":"h","type":"heading_2","has_children":false,"heading_2":{"rich_text":[
+                        {"plain_text":"Seção"}]}},{"id":"b","type":"paragraph","has_children":false,"paragraph":{
+                        "rich_text":[{"plain_text":"Texto %s"}]}}],"has_more":false}""".formatted(workspace));
             } else {
                 this.reply(exchange, 200, page);
             }

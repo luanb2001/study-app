@@ -3898,3 +3898,82 @@ pediu para não implementar agora.
 
 **Estado: propostas com opções escolhidas; não iniciadas. A implementação
 aguarda o usuário pedir, depois da T42.**
+
+## T43 — Escolher quantas perguntas gerar
+
+Iniciada em 2026-12-23 a pedido do usuário ("comece a implementacao"), com a
+opção B escolhida antes. A T44 continua não iniciada.
+
+### Alterações
+
+- Backend:
+  - `FlashcardMaterialParts`: divide o material em até 3 partes de tamanho
+    parecido (uma a cada 4 000 caracteres). Estudos ficam inteiros; páginas do
+    Notion são cortadas nos títulos e, sem títulos, nas linhas. A mesma entrada
+    gera sempre as mesmas partes. A quantidade de perguntas de cada parte segue
+    o tamanho dela (cerca de 1 a cada 250 caracteres, de 3 a 20).
+  - `NotionApiClient` marca os títulos (`heading_*`) com `## ` no texto lido.
+    A prévia mostrada no app (`previewPagesToShow`) tira essas marcas; elas só
+    vão para a geração.
+  - `POST /api/flashcards/generate-part` (`part` 1..3, `split`): com `split`,
+    gera só a parte pedida; sem `split`, usa o material inteiro de novo (a
+    segunda metade de "Até 30"). A parte 1 usa a espera normal entre pedidos;
+    as partes seguintes têm chave própria (`conta#partN`), então seguem sem a
+    espera de 60 s, mas todas contam no limite diário de 10.
+  - `GET /api/flashcards/generation-quota`: gerações que restam no dia
+    (`FlashcardGenerationQuota.remaining`), 0 enquanto o Gemini avisar cota
+    esgotada.
+- Android:
+  - `FlashcardGenerationPlan` (até 10, até 20, até 30, todo o conteúdo) e
+    `FlashcardPlannedGeneration`: 10 e 20 são uma geração comum; 30 pede 20 e
+    depois mais 10 com as perguntas já feitas; "todo o conteúdo" segue o número
+    de partes que o servidor encontrou. Perguntas repetidas entre partes são
+    descartadas; a lista de perguntas anteriores respeita o limite de 40.
+  - Falha na primeira chamada falha a geração como antes. Falha numa parte
+    seguinte (cota, rede) mantém os cartões já feitos: a conferência mostra o
+    aviso "N de M partes geradas", com o motivo e a orientação de gerar de novo
+    mais tarde.
+  - Tela de geração pelos estudos e páginas: lista "Quantas perguntas" (opção
+    B), em que cada opção mostra o que faz e o custo ("1 geração", "2
+    gerações", "Até 3 gerações"), a linha "Restam N das 10 gerações gratuitas
+    de hoje" quando o servidor responde, e um aviso quando a opção pode usar
+    mais gerações do que restam. Durante a geração aparece "Gerando parte N de
+    M...".
+  - `RemoteFlashcardGenerator.generatePart` usa o mesmo mutex e a mesma espera
+    após 429 da geração; `generationQuota` nunca encerra a sessão.
+  - `MAX_PREVIOUS_QUESTIONS` passou a ser compartilhado.
+- Testes: `FlashcardMaterialPartsTest` (novo), dois casos novos em
+  `GeminiFlashcardGeneratorTest`, validação das rotas em
+  `StudyApiIntegrationTest`, títulos e prévia em `NotionOAuthIntegrationTest`,
+  `FlashcardPlannedGenerationTest` (novo, unitário) e `FlashcardPlanUiTest`
+  (novo, instrumentado). `NotionConnectionsUiTest` volta ao topo antes de
+  procurar a conta, porque a tela ficou mais longa e o teste falhava às vezes.
+
+### Comandos e resultados
+
+- Backend `JAVA_HOME=~/.jdks/openjdk-25.0.2 mvn -q -o test`: 101 testes, 0
+  falhas.
+- Android `./gradlew --no-configuration-cache -q :app:testDebugUnitTest
+  :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`: sem falhas.
+- Emulador API 37 sem rede, dados limpos por classe: `FlashcardPlanUiTest`
+  (2), `NotionConnectionsUiTest` (4, três vezes seguidas após o ajuste),
+  `GeneratedFlashcardsUiTest` (3), `FlashcardReviewUiTest` (15),
+  `FlashcardRefreshUiTest` (2), `FlashcardSubjectsUiTest` (2),
+  `GeneratedFlashcardCollectionUiTest` (1) e `RemoteFlashcardGenerationUiTest`
+  (1). A suíte instrumentada completa não foi repetida, por ser uma mudança
+  restrita à geração.
+
+### Pendências
+
+- Gemini real não testado (sem chave nesta máquina): conferir a qualidade das
+  perguntas por parte e se "todo o conteúdo" cobre uma página longa.
+- O backend precisa ser publicado manualmente no Render antes de o app usar
+  as rotas novas; até lá, "Até 30" e "Todo o conteúdo" falham na primeira
+  chamada com a mensagem de erro de geração, e a linha da cota não aparece.
+- A cota é contada em memória no servidor, como antes: reiniciar o serviço
+  zera a contagem.
+
+**Estado: implementada e validada localmente; aguarda aprovação. Próxima
+tarefa recomendada: T44 (revisão em partes), depois da aprovação da T43 e da
+publicação do backend.**
+

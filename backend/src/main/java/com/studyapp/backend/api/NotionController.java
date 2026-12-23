@@ -91,6 +91,6 @@ public class NotionController {
     @PostMapping("/pages/preview")
     public List<NotionPagePreview> preview(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody NotionPagesPreviewRequest request) {
-        return this.notionService.previewPages(principal.id(), request.connectionId(), request.pageIds());
+        return this.notionService.previewPagesToShow(principal.id(), request.connectionId(), request.pageIds());
     }
 }

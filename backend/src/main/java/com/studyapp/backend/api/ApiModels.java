@@ -39,6 +39,7 @@ public final class ApiModels {
     public static final int WRONG_OPTION_COUNT = 3;
     public static final int MAX_OPTION_LENGTH = 300;
     public static final int MAX_STATUS_PAGES = 20;
+    public static final int MAX_GENERATION_PARTS = 3;
     private static final String UUID_PATTERN =
             "(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
@@ -364,6 +365,22 @@ public final class ApiModels {
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer
     ) {}
+
+    /**
+     * One call of a generation made in parts: [part] counts from 1. With [split], the material is divided
+     * into parts ("all the content"); without it, the whole material is used again for more questions.
+     */
+    public record FlashcardPartGenerationRequest(
+            @NotNull @Valid FlashcardStudiesGenerationRequest request,
+            @Min(1) @Max(MAX_GENERATION_PARTS) int part,
+            boolean split
+    ) {}
+
+    /** The cards of one part, and how many parts the material has (1 when it was not split). */
+    public record FlashcardPartResponse(List<Flashcard> cards, int part, int partCount) {}
+
+    /** How many generations the server can still make today, out of [dailyLimit]. */
+    public record FlashcardGenerationQuotaResponse(int remaining, int dailyLimit) {}
 
     /** Cards made from one Notion page that changed since, to be checked against its current text. */
     public record FlashcardRefreshRequest(

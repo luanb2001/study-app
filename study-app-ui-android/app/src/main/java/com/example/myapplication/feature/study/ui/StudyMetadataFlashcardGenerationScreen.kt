@@ -1,5 +1,9 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.runtime.produceState
+import com.example.myapplication.feature.study.domain.FlashcardGenerationPlan
+import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
+import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_COUNT
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
@@ -67,6 +71,11 @@ internal fun StudyMetadataFlashcardGenerationScreen(
         mutableStateOf(notionSources.associate { it.pageId to it.pageTitle })
     }
     var notionPreviewed by remember(subject) { mutableStateOf(false) }
+    var plan by rememberSaveable(subject) { mutableStateOf(FlashcardGenerationPlan.UP_TO_10) }
+    // Shown next to the choices when the server can tell it; offline the choices still work.
+    val quota by produceState<FlashcardGenerationQuota?>(null, flashcardGenerator) {
+        value = flashcardGenerator.generationQuota().getOrNull()
+    }
     // Linked pages were read when they were linked; only a new page needs its preview first.
     val linkedPageIds = notionSources.filter { it.connectionId == notionConnectionId }.map { it.pageId }.toSet()
     // Pages of the other accounts linked to the subject also count, up to the limit.
@@ -80,7 +89,9 @@ internal fun StudyMetadataFlashcardGenerationScreen(
             request = preparedRequest.request.copy(
                 notionConnectionId = notionConnectionId.takeIf { notionPageIds.isNotEmpty() },
                 notionPageIds = notionPageIds,
-                notionPages = otherAccountPages
+                notionPages = otherAccountPages,
+                cardCount = (plan.maxCards ?: MAX_FLASHCARD_COUNT).coerceAtMost(MAX_FLASHCARD_COUNT),
+                plan = plan
             ),
             flashcardGenerator = flashcardGenerator,
             onSave = onSave,
@@ -185,6 +196,8 @@ internal fun StudyMetadataFlashcardGenerationScreen(
             )
         }
 
+        Spacer(Modifier.height(MaterialTheme.spacing.small))
+        FlashcardPlanChoice(selected = plan, onSelect = { plan = it }, quota = quota)
         Spacer(Modifier.height(MaterialTheme.spacing.small))
         Text(
             stringResource(R.string.flashcards_study_generation_privacy),
