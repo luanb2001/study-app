@@ -3874,3 +3874,149 @@ máximo uma vez por hora. Para a conferência, o usuário escolheu a **opção A
 
 **Estado: implementada e validada localmente, na branch
 `t42-atualizar-cartoes-notion`; aguarda aprovação.**
+
+## T43 e T44 — propostas registradas
+
+Pedido em 2026-12-23, para outro momento: opções de quantidade ao gerar
+flashcards (10, 20, 30 ou todo o conteúdo) e dividir em partes uma revisão
+grande, para não ficar cansativa. Ficaram no plano como T43 e T44, sem código.
+
+- Recomendação dada: separar quanto gerar de quanto revisar de uma vez. Gerar
+  bastante não é problema; o cansaço vem da sessão longa.
+- Restrições consideradas: até 20 cartões por chamada ao Gemini e 10
+  gerações gratuitas por dia no servidor; "Todo o conteúdo" gera por partes do
+  material, com limite de 60 cartões e 3 chamadas, e mostra o custo antes.
+- Opções visuais no artifact "Gerar e revisar em partes"
+  (https://claude.ai/artifact/8U2vRSYwJFee6g7V1SCZP2):
+  - T43: A pílulas de quantidade, **B lista com explicação e custo
+    (recomendada)**, C controle deslizante;
+  - T44: **A partes de 10 com pausa e limite de novos por dia
+    (recomendada)**, B escolher antes de começar, C partes por tema.
+
+Em 2026-12-23 o usuário escolheu as opções recomendadas (T43 B e T44 A) e
+pediu para não implementar agora.
+
+**Estado: propostas com opções escolhidas; não iniciadas. A implementação
+aguarda o usuário pedir, depois da T42.**
+
+## T43 — Escolher quantas perguntas gerar
+
+Iniciada em 2026-12-23 a pedido do usuário ("comece a implementacao"), com a
+opção B escolhida antes. A T44 continua não iniciada.
+
+### Alterações
+
+- Backend:
+  - `FlashcardMaterialParts`: divide o material em até 3 partes de tamanho
+    parecido (uma a cada 4 000 caracteres). Estudos ficam inteiros; páginas do
+    Notion são cortadas nos títulos e, sem títulos, nas linhas. A mesma entrada
+    gera sempre as mesmas partes. A quantidade de perguntas de cada parte segue
+    o tamanho dela (cerca de 1 a cada 250 caracteres, de 3 a 20).
+  - `NotionApiClient` marca os títulos (`heading_*`) com `## ` no texto lido.
+    A prévia mostrada no app (`previewPagesToShow`) tira essas marcas; elas só
+    vão para a geração.
+  - `POST /api/flashcards/generate-part` (`part` 1..3, `split`): com `split`,
+    gera só a parte pedida; sem `split`, usa o material inteiro de novo (a
+    segunda metade de "Até 30"). A parte 1 usa a espera normal entre pedidos;
+    as partes seguintes têm chave própria (`conta#partN`), então seguem sem a
+    espera de 60 s, mas todas contam no limite diário de 10.
+  - `GET /api/flashcards/generation-quota`: gerações que restam no dia
+    (`FlashcardGenerationQuota.remaining`), 0 enquanto o Gemini avisar cota
+    esgotada.
+- Android:
+  - `FlashcardGenerationPlan` (até 10, até 20, até 30, todo o conteúdo) e
+    `FlashcardPlannedGeneration`: 10 e 20 são uma geração comum; 30 pede 20 e
+    depois mais 10 com as perguntas já feitas; "todo o conteúdo" segue o número
+    de partes que o servidor encontrou. Perguntas repetidas entre partes são
+    descartadas; a lista de perguntas anteriores respeita o limite de 40.
+  - Falha na primeira chamada falha a geração como antes. Falha numa parte
+    seguinte (cota, rede) mantém os cartões já feitos: a conferência mostra o
+    aviso "N de M partes geradas", com o motivo e a orientação de gerar de novo
+    mais tarde.
+  - Tela de geração pelos estudos e páginas: lista "Quantas perguntas" (opção
+    B), em que cada opção mostra o que faz e o custo ("1 geração", "2
+    gerações", "Até 3 gerações"), a linha "Restam N das 10 gerações gratuitas
+    de hoje" quando o servidor responde, e um aviso quando a opção pode usar
+    mais gerações do que restam. Durante a geração aparece "Gerando parte N de
+    M...".
+  - `RemoteFlashcardGenerator.generatePart` usa o mesmo mutex e a mesma espera
+    após 429 da geração; `generationQuota` nunca encerra a sessão.
+  - `MAX_PREVIOUS_QUESTIONS` passou a ser compartilhado.
+- Testes: `FlashcardMaterialPartsTest` (novo), dois casos novos em
+  `GeminiFlashcardGeneratorTest`, validação das rotas em
+  `StudyApiIntegrationTest`, títulos e prévia em `NotionOAuthIntegrationTest`,
+  `FlashcardPlannedGenerationTest` (novo, unitário) e `FlashcardPlanUiTest`
+  (novo, instrumentado). `NotionConnectionsUiTest` volta ao topo antes de
+  procurar a conta, porque a tela ficou mais longa e o teste falhava às vezes.
+
+### Comandos e resultados
+
+- Backend `JAVA_HOME=~/.jdks/openjdk-25.0.2 mvn -q -o test`: 101 testes, 0
+  falhas.
+- Android `./gradlew --no-configuration-cache -q :app:testDebugUnitTest
+  :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`: sem falhas.
+- Emulador API 37 sem rede, dados limpos por classe: `FlashcardPlanUiTest`
+  (2), `NotionConnectionsUiTest` (4, três vezes seguidas após o ajuste),
+  `GeneratedFlashcardsUiTest` (3), `FlashcardReviewUiTest` (15),
+  `FlashcardRefreshUiTest` (2), `FlashcardSubjectsUiTest` (2),
+  `GeneratedFlashcardCollectionUiTest` (1) e `RemoteFlashcardGenerationUiTest`
+  (1). A suíte instrumentada completa não foi repetida, por ser uma mudança
+  restrita à geração.
+
+### Pendências
+
+- Gemini real não testado (sem chave nesta máquina): conferir a qualidade das
+  perguntas por parte e se "todo o conteúdo" cobre uma página longa.
+- O backend precisa ser publicado manualmente no Render antes de o app usar
+  as rotas novas; até lá, "Até 30" e "Todo o conteúdo" falham na primeira
+  chamada com a mensagem de erro de geração, e a linha da cota não aparece.
+- A cota é contada em memória no servidor, como antes: reiniciar o serviço
+  zera a contagem.
+
+### Ajuste: opções conforme o conteúdo disponível
+
+O usuário aprovou a T43 em 2026-12-23 e pediu, antes da T44, que as opções
+seguissem a quantidade de informação disponível, mantendo o padrão 10, 20, 30
+e tudo. Também confirmou que a revisão em partes (T44) deve aparecer só quando
+a revisão é grande (proposta: acima de uns 15 cartões).
+
+- Backend:
+  - `FlashcardMaterialParts.estimatedCards`: quantas perguntas o material
+    comporta (soma do que cada parte comporta, cerca de 1 a cada 250
+    caracteres, no mínimo 3).
+  - Parágrafo longo sem quebra de linha passa a ser cortado no fim de uma frase
+    (ou num espaço), em vez de virar um bloco único.
+  - `POST /api/flashcards/material-size`: estimativa e número de partes, lidos
+    sem o Gemini e sem gastar cota.
+  - Limite no servidor: a geração pelos estudos e páginas nunca pede ao Gemini
+    mais perguntas do que o material comporta. Na segunda chamada de "Até 30",
+    se a primeira já cobriu o material, o Gemini não é chamado e a cota não é
+    usada.
+- Android:
+  - A tela consulta a estimativa quando o material está pronto para envio.
+    "Até 20" só aparece ativa se o material comporta mais de 10 perguntas; "Até
+    30", se comporta mais de 20. As desativadas ficam na lista com "Pouco
+    conteúdo para N perguntas". "Até 10" e "Todo o conteúdo" ficam sempre
+    disponíveis; "Todo o conteúdo" mostra "cerca de N perguntas" e o custo
+    exato pelo número de partes. Se a opção escolhida deixa de caber, a escolha
+    passa para a maior que cabe.
+  - Sem rede ou sem a rota nova, nada é desativado, como antes.
+- Testes: casos novos em `FlashcardMaterialPartsTest`,
+  `GeminiFlashcardGeneratorTest` (limite e segunda chamada sem Gemini),
+  `StudyApiIntegrationTest` (rota de estimativa),
+  `FlashcardPlannedGenerationTest` (opções que cabem) e `FlashcardPlanUiTest`
+  (pouco conteúdo). `sendsNotionPageTextToGeminiWithoutNotionPageIds` passou a
+  esperar 3 perguntas para um material de duas frases.
+- Resultados: backend 103 testes, 0 falhas; Android unitários, build, build
+  dos testes instrumentados e lint sem falhas; emulador API 37 sem rede:
+  `FlashcardPlanUiTest` (3), `NotionConnectionsUiTest` (4),
+  `GeneratedFlashcardsUiTest` (3) e `RemoteFlashcardGenerationUiTest` (1). Na
+  primeira tentativa o emulador fechou durante a inicialização; a segunda
+  rodou normalmente.
+- A estimativa de 250 caracteres por pergunta é uma aproximação; conferir com
+  o Gemini real se as quantidades ficam boas.
+
+**Estado: T43 aprovada; ajuste implementado e validado localmente, aguarda
+aprovação. Próxima tarefa recomendada: T44 (revisão em partes só para revisões
+grandes), depois da publicação do backend.**
+

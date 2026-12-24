@@ -3,6 +3,9 @@ package com.studyapp.backend.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardMaterialSizeResponse;
+import com.studyapp.backend.api.ApiModels.FlashcardPartGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardPartResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardRefreshRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardRefreshResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
@@ -33,6 +36,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
+import static com.studyapp.backend.api.ApiModels.MAX_GENERATED_FLASHCARDS;
 import static com.studyapp.backend.api.ApiModels.WRONG_OPTION_COUNT;
 
 @Service
@@ -118,6 +122,68 @@ public class GeminiFlashcardGenerator {
 
     public List<Flashcard> generate(String accountId, FlashcardStudiesGenerationRequest request,
             List<NotionSource> notionSources) {
+        return this.generate(accountId, accountId, request, notionSources);
+    }
+
+    /**
+     * One part of a generation made in several calls. With [split], the material is divided into parts and
+     * only part [part] is used, with as many questions as it holds; otherwise the whole material is used
+     * again, as the second half of a larger count. Each part has its own wait between requests, so the
+     * parts of one generation follow each other; all of them count in the daily quota.
+     */
+    public FlashcardPartResponse generatePart(String accountId, FlashcardPartGenerationRequest partRequest,
+            List<NotionSource> notionSources) {
+        var request = partRequest.request();
+        String quotaKey = partRequest.part() == 1 ? accountId : accountId + "#part" + partRequest.part();
+
+        if (!partRequest.split()) {
+            // The first calls already asked for as many questions as one call holds.
+            int alreadyAsked = (partRequest.part() - 1) * MAX_GENERATED_FLASHCARDS;
+            return new FlashcardPartResponse(
+                    this.generate(accountId, quotaKey, request, notionSources, alreadyAsked), partRequest.part(), 1);
+        }
+
+        var parts = FlashcardMaterialParts.split(request.studies(), notionSources);
+
+        if (partRequest.part() > parts.size()) {
+            throw new IllegalArgumentException("O conteúdo tem só %d partes.".formatted(parts.size()));
+        }
+
+        var part = parts.get(partRequest.part() - 1);
+        var partOnly = new FlashcardStudiesGenerationRequest(request.subject(), part.studies(), null, List.of(),
+                part.cardCount(MAX_GENERATED_FLASHCARDS), request.previousQuestions(), List.of());
+        return new FlashcardPartResponse(this.generate(accountId, quotaKey, partOnly, part.notionSources(), 0),
+                partRequest.part(), parts.size());
+    }
+
+    /** How many questions the material holds and in how many parts "all the content" would be made. */
+    public FlashcardMaterialSizeResponse materialSize(FlashcardStudiesGenerationRequest request,
+            List<NotionSource> notionSources) {
+        return new FlashcardMaterialSizeResponse(
+                FlashcardMaterialParts.estimatedCards(request.studies(), notionSources),
+                FlashcardMaterialParts.split(request.studies(), notionSources).size());
+    }
+
+    private List<Flashcard> generate(String accountId, String quotaKey, FlashcardStudiesGenerationRequest request,
+            List<NotionSource> notionSources) {
+        return this.generate(accountId, quotaKey, request, notionSources, 0);
+    }
+
+    /**
+     * Never asks Gemini for more questions than the material holds, so a short page is not stretched into
+     * repeated or trivial questions. When the earlier calls already used it all, Gemini is not called.
+     */
+    private List<Flashcard> generate(String accountId, String quotaKey, FlashcardStudiesGenerationRequest asked,
+            List<NotionSource> notionSources, int alreadyAsked) {
+        int holds = FlashcardMaterialParts.estimatedCards(asked.studies(), notionSources) - alreadyAsked;
+
+        if (holds <= 0) {
+            return List.of();
+        }
+
+        var request = new FlashcardStudiesGenerationRequest(asked.subject(), asked.studies(),
+                asked.notionConnectionId(), asked.notionPageIds(), Math.min(asked.cardCount(), holds),
+                asked.previousQuestions(), asked.notionPages());
 
         int length = request.studies().stream()
                 .mapToInt(study -> study.description().length())
@@ -132,7 +198,7 @@ public class GeminiFlashcardGenerator {
                 "cardCount", request.cardCount(),
                 "previousQuestions", request.previousQuestions());
 
-        return this.generate(accountId, request.subject(), studyMaterial, length, 20_000,
+        return this.generate(accountId, quotaKey, request.subject(), studyMaterial, length, 20_000,
                 request.cardCount(), request.previousQuestions(), notionSources);
     }
 
@@ -156,12 +222,24 @@ public class GeminiFlashcardGenerator {
 
     private List<Flashcard> generate(String accountId, String subject, Object studyMaterial, int length,
             int maximumLength, int cardCount, List<String> previousQuestions, List<NotionSource> notionSources) {
+        return this.generate(accountId, accountId, subject, studyMaterial, length, maximumLength, cardCount,
+                previousQuestions, notionSources);
+    }
+
+    private List<Flashcard> generate(String accountId, String quotaKey, String subject, Object studyMaterial,
+            int length, int maximumLength, int cardCount, List<String> previousQuestions,
+            List<NotionSource> notionSources) {
 
         var items = notionSources.isEmpty() ? CARD_SCHEMA : SOURCED_CARD_SCHEMA;
-        byte[] body = this.call(accountId, accountId, this.prompt, studyMaterial, length, maximumLength,
+        byte[] body = this.call(accountId, quotaKey, this.prompt, studyMaterial, length, maximumLength,
                 Map.of("type", "array", "minItems", 1, "maxItems", cardCount, "items", items));
 
         return this.geminiFlashcardResponse.parse(body, subject, cardCount, previousQuestions, notionSources);
+    }
+
+    /** Generations the server can still make today, shown before a choice that uses several. */
+    public int remainingGenerations() {
+        return this.flashcardGenerationQuota.remaining();
     }
 
     /**

@@ -369,6 +369,31 @@
         <item quantity="other">%d cartões para revisar hoje</item>
     </plurals>
     <string name="flashcards_generating">Preparando perguntas para sua revisão...</string>
+    <string name="flashcards_generating_part">Gerando parte %1$d de %2$d...</string>
+    <string name="flashcards_generation_parts_missing_title">%1$d de %2$d partes geradas</string>
+    <string name="flashcards_generation_parts_missing_help">Confira e salve estes cartões. Para completar o conteúdo, gere de novo mais tarde.</string>
+    <string name="flashcards_plan_title">Quantas perguntas</string>
+    <string name="flashcards_plan_up_to">Até %1$d perguntas</string>
+    <string name="flashcards_plan_all">Todo o conteúdo</string>
+    <string name="flashcards_plan_help_10">Bom para começar um assunto.</string>
+    <string name="flashcards_plan_help_20">O máximo de uma geração.</string>
+    <string name="flashcards_plan_help_30">Gerado em duas partes.</string>
+    <string name="flashcards_plan_help_all">Cobre cada parte do material, até 60 cartões. Para quando o conteúdo acaba.</string>
+    <string name="flashcards_plan_too_little">Pouco conteúdo para %1$d perguntas.</string>
+    <plurals name="flashcards_plan_help_all_estimate">
+        <item quantity="one">Cobre todo o material: cerca de %d pergunta.</item>
+        <item quantity="other">Cobre todo o material: cerca de %d perguntas.</item>
+    </plurals>
+    <plurals name="flashcards_plan_cost">
+        <item quantity="one">%d geração</item>
+        <item quantity="other">%d gerações</item>
+    </plurals>
+    <plurals name="flashcards_plan_cost_up_to">
+        <item quantity="one">Até %d geração</item>
+        <item quantity="other">Até %d gerações</item>
+    </plurals>
+    <string name="flashcards_plan_quota">Restam %1$d das %2$d gerações gratuitas de hoje.</string>
+    <string name="flashcards_plan_quota_short">Talvez não haja gerações suficientes para esta opção hoje. Ela para quando a cota acabar e mantém os cartões já feitos.</string>
     <string name="flashcards_generation_error">Não foi possível preparar os flashcards. Tente novamente.</string>
     <string name="flashcards_generation_empty">Nenhum flashcard foi gerado.</string>
     <string name="flashcards_generate_examples">Gerar cartões das anotações</string>

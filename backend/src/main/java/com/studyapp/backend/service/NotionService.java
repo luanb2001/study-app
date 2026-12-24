@@ -11,11 +11,14 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class NotionService {
+    private static final Pattern HEADING_MARKS =
+            Pattern.compile("^" + Pattern.quote(FlashcardMaterialParts.HEADING_MARK), Pattern.MULTILINE);
     static final int MAX_NOTION_TOTAL_CHARACTERS = 12_000;
 
     private final NotionApiClient notionApiClient;
@@ -33,6 +36,15 @@ public class NotionService {
 
     public List<NotionPagePreview> previewPages(String userId, String connectionId, List<String> pageIds) {
         return this.previewPages(userId, connectionId, pageIds, MAX_NOTION_TOTAL_CHARACTERS);
+    }
+
+    /** The preview shown in the app, without the marks that divide a page into sections for generation. */
+    public List<NotionPagePreview> previewPagesToShow(String userId, String connectionId, List<String> pageIds) {
+        return this.previewPages(userId, connectionId, pageIds).stream()
+                .map(preview -> new NotionPagePreview(preview.pageId(), preview.title(), preview.url(),
+                        HEADING_MARKS.matcher(preview.content()).replaceAll(""), preview.truncated(),
+                        preview.lastEditedTime()))
+                .toList();
     }
 
     private List<NotionPagePreview> previewPages(

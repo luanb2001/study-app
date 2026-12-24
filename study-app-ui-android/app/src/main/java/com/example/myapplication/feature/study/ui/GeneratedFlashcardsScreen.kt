@@ -3,6 +3,7 @@ package com.example.myapplication.feature.study.ui
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.components.SurfaceTone
 import com.example.myapplication.ui.design.PrimaryButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -79,6 +81,10 @@ internal fun GeneratedFlashcardsScreen(
         mutableStateOf(emptyList<FlashcardDraft>())
     }
     var editingId by rememberSaveable(request) { mutableStateOf<String?>(null) }
+    // A generation in parts that stopped early: parts made, parts in all, and why the rest is missing.
+    var partsDone by rememberSaveable(request) { mutableIntStateOf(0) }
+    var partCount by rememberSaveable(request) { mutableIntStateOf(0) }
+    var missingPartsMessage by rememberSaveable(request) { mutableIntStateOf(0) }
 
     Column(
         modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large).padding(bottom = LocalFloatingBarClearance.current),
@@ -88,7 +94,16 @@ internal fun GeneratedFlashcardsScreen(
         Text(subject, style = MaterialTheme.typography.titleMedium)
 
         if (!generated) {
-            FlashcardGenerationContent(request, flashcardGenerator, restartOnRecreation) { cards ->
+            FlashcardGenerationContent(
+                request = request,
+                flashcardGenerator = flashcardGenerator,
+                restartOnRecreation = restartOnRecreation,
+                onPlanned = { planned ->
+                    partsDone = planned.partsDone
+                    partCount = planned.partCount
+                    missingPartsMessage = if (planned.complete) 0 else flashcardGenerationMessage(planned.failure)
+                }
+            ) { cards ->
                 LaunchedEffect(cards) {
                     drafts = cards.map { card ->
                         FlashcardDraft(
@@ -105,6 +120,10 @@ internal fun GeneratedFlashcardsScreen(
             val selected = drafts.filter { it.selected }.map { it.card }
             val action = rememberLocalSaveAction(save = { onSave(selected) }, onSaved = onClose)
             BackHandler(enabled = action.saving) {}
+
+            if (missingPartsMessage != 0) {
+                MissingPartsNotice(partsDone, partCount, missingPartsMessage)
+            }
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -210,5 +229,18 @@ private fun FlashcardDraftItem(
                 ) { Text(stringResource(R.string.flashcard_remove_draft)) }
             }
         }
+    }
+}
+
+/** Some parts were made before the generation stopped; their cards can still be checked and saved. */
+@Composable
+private fun MissingPartsNotice(partsDone: Int, partCount: Int, reason: Int) {
+    SurfaceCard(modifier = Modifier.fillMaxWidth(), tone = SurfaceTone.ATTENTION) {
+        Text(
+            stringResource(R.string.flashcards_generation_parts_missing_title, partsDone, partCount),
+            style = MaterialTheme.typography.titleSmall
+        )
+        Text(stringResource(reason), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.flashcards_generation_parts_missing_help), style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -10,7 +10,6 @@ import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-private const val MAX_PREVIOUS_QUESTIONS = 40
 // Room for the studies (up to 8 000 characters) under the server's limit of 20 000.
 private const val MAX_OPTION_REQUEST_CHARACTERS = 10_000
 

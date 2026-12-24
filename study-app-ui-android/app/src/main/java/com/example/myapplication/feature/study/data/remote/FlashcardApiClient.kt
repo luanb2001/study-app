@@ -11,6 +11,10 @@ import com.example.myapplication.feature.study.domain.model.isValidNotionSource
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
+import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
+import com.example.myapplication.feature.study.domain.FlashcardPart
+import com.example.myapplication.feature.study.domain.MAX_GENERATION_PARTS
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_COUNT
 import com.example.myapplication.feature.study.domain.NotionAuthorization
@@ -29,9 +33,70 @@ import org.json.JSONObject
 
 internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient = StudyHttpClient()) {
     fun generateFlashcards(accessToken: String, request: FlashcardGenerationRequest): List<Flashcard> {
-        val studyMetadata = this.studiesJson(request.studies)
         // Linked Notion pages are enough to generate, even without studies with descriptions.
         val usesSavedStudies = request.studies.isNotEmpty() || request.notionPages.isNotEmpty()
+        val payload = this.generationPayload(request, usesSavedStudies)
+        val path = if (usesSavedStudies) {
+            "/api/flashcards/generate-from-studies"
+        } else {
+            "/api/flashcards/generate"
+        }
+        return this.cards(
+            JSONArray(this.studyHttpClient.request("POST", path, payload, accessToken, expectedStatus = HttpURLConnection.HTTP_OK))
+        )
+    }
+
+    /** One call of a generation in parts; always from the saved studies and linked pages. */
+    fun generatePart(accessToken: String, request: FlashcardGenerationRequest, part: Int, split: Boolean): FlashcardPart {
+        val payload = JSONObject()
+            .put("request", this.generationPayload(request, usesSavedStudies = true))
+            .put("part", part)
+            .put("split", split)
+        val response = JSONObject(
+            this.studyHttpClient.request(
+                "POST", "/api/flashcards/generate-part", payload, accessToken, expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+        val partCount = response.getInt("partCount")
+
+        if (response.getInt("part") != part || partCount !in 1..MAX_GENERATION_PARTS) {
+            throw JSONException("Invalid generation part.")
+        }
+
+        return FlashcardPart(this.cards(response.getJSONArray("cards")), part, partCount)
+    }
+
+    fun flashcardMaterialSize(accessToken: String, request: FlashcardGenerationRequest): FlashcardMaterialSize {
+        val response = JSONObject(
+            this.studyHttpClient.request(
+                "POST", "/api/flashcards/material-size", this.generationPayload(request, usesSavedStudies = true),
+                accessToken, expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+        val estimatedCards = response.getInt("estimatedCards")
+        val partCount = response.getInt("partCount")
+
+        if (estimatedCards < 0 || partCount !in 1..MAX_GENERATION_PARTS) throw JSONException("Invalid material size.")
+
+        return FlashcardMaterialSize(estimatedCards, partCount)
+    }
+
+    fun generationQuota(accessToken: String): FlashcardGenerationQuota {
+        val response = JSONObject(
+            this.studyHttpClient.request(
+                "GET", "/api/flashcards/generation-quota", null, accessToken, expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+        val dailyLimit = response.getInt("dailyLimit")
+        val remaining = response.getInt("remaining")
+
+        if (dailyLimit < 1 || remaining !in 0..dailyLimit) throw JSONException("Invalid generation quota.")
+
+        return FlashcardGenerationQuota(remaining, dailyLimit)
+    }
+
+    private fun generationPayload(request: FlashcardGenerationRequest, usesSavedStudies: Boolean): JSONObject {
+        val studyMetadata = this.studiesJson(request.studies)
         val payload = if (usesSavedStudies) {
             JSONObject()
                 .put("subject", request.subject)
@@ -53,15 +118,7 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
                 .put("subject", request.subject)
                 .put("studySummaries", JSONArray(request.studySummaries))
         }
-        payload.put("cardCount", request.cardCount).put("previousQuestions", JSONArray(request.previousQuestions))
-        val path = if (usesSavedStudies) {
-            "/api/flashcards/generate-from-studies"
-        } else {
-            "/api/flashcards/generate"
-        }
-        return this.cards(
-            JSONArray(this.studyHttpClient.request("POST", path, payload, accessToken, expectedStatus = HttpURLConnection.HTTP_OK))
-        )
+        return payload.put("cardCount", request.cardCount).put("previousQuestions", JSONArray(request.previousQuestions))
     }
 
     fun completeWrongOptions(

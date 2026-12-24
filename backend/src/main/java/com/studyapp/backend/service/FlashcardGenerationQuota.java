@@ -12,6 +12,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 
 final class FlashcardGenerationQuota {
+    static final int DAILY_LIMIT = 10;
     private final Clock clock;
     private final Deque<Attempt> attempts = new ArrayDeque<>();
     private Instant providerReset = Instant.MIN;
@@ -29,7 +30,7 @@ final class FlashcardGenerationQuota {
 
         this.checkWindow(now, this.providerReset, "Cota do Gemini Free esgotada.");
 
-        if (this.attempts.size() >= 10) {
+        if (this.attempts.size() >= DAILY_LIMIT) {
             this.checkWindow(now, this.attempts.getFirst().time().plus(Duration.ofDays(1)),
                     "Limite diário de gerações do servidor atingido.");
         }
@@ -43,6 +44,18 @@ final class FlashcardGenerationQuota {
         }
 
         this.attempts.addLast(new Attempt(accountId, now));
+    }
+
+    /** Generations the server can still make today; none while Gemini reports its quota as exhausted. */
+    synchronized int remaining() {
+        Instant now = this.clock.instant();
+
+        if (this.providerReset.isAfter(now)) {
+            return 0;
+        }
+
+        long recent = this.attempts.stream().filter(attempt -> attempt.time().plus(Duration.ofDays(1)).isAfter(now)).count();
+        return (int) Math.max(0, DAILY_LIMIT - recent);
     }
 
     synchronized FlashcardGenerationException providerExhausted(String retryAfter) {

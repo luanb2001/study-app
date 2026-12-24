@@ -1,7 +1,12 @@
 package com.studyapp.backend.api;
 
 import com.studyapp.backend.api.ApiModels.Flashcard;
+import com.studyapp.backend.api.ApiModels.FlashcardGenerationQuotaResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardMaterialSizeResponse;
+import com.studyapp.backend.api.ApiModels.FlashcardPartGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardPartResponse;
+import com.studyapp.backend.api.ApiModels.NotionSource;
 import com.studyapp.backend.api.ApiModels.FlashcardRefreshRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardRefreshResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
@@ -91,10 +96,34 @@ public class FlashcardController {
     @PostMapping("/generate-from-studies")
     public List<Flashcard> generateFromStudies(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardStudiesGenerationRequest request) {
-        // Pages of one account keep the old checks; linked pages of several accounts skip a disconnected one.
-        var notionSources = request.notionPages().isEmpty()
+        return this.flashcardService.generateFromStudies(principal.id(), request,
+                this.notionSources(principal, request));
+    }
+
+    /** One call of a larger generation: 30 questions in two calls, or all the content part by part. */
+    @PostMapping("/generate-part")
+    public FlashcardPartResponse generatePart(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody FlashcardPartGenerationRequest request) {
+        return this.flashcardService.generatePart(principal.id(), request,
+                this.notionSources(principal, request.request()));
+    }
+
+    /** How much the material holds, read without Gemini, so the app offers only counts that fit it. */
+    @PostMapping("/material-size")
+    public FlashcardMaterialSizeResponse materialSize(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody FlashcardStudiesGenerationRequest request) {
+        return this.flashcardService.materialSize(request, this.notionSources(principal, request));
+    }
+
+    @GetMapping("/generation-quota")
+    public FlashcardGenerationQuotaResponse generationQuota() {
+        return this.flashcardService.generationQuota();
+    }
+
+    // Pages of one account keep the old checks; linked pages of several accounts skip a disconnected one.
+    private List<NotionSource> notionSources(AccountPrincipal principal, FlashcardStudiesGenerationRequest request) {
+        return request.notionPages().isEmpty()
                 ? this.notionService.loadSources(principal.id(), request.notionConnectionId(), request.notionPageIds())
                 : this.notionService.loadSources(principal.id(), request.allNotionPages());
-        return this.flashcardService.generateFromStudies(principal.id(), request, notionSources);
     }
 }

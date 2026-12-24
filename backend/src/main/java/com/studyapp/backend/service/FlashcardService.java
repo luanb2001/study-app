@@ -1,7 +1,11 @@
 package com.studyapp.backend.service;
 
 import com.studyapp.backend.api.ApiModels.Flashcard;
+import com.studyapp.backend.api.ApiModels.FlashcardGenerationQuotaResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardMaterialSizeResponse;
+import com.studyapp.backend.api.ApiModels.FlashcardPartGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardPartResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardRefreshRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardRefreshResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardStudiesGenerationRequest;
@@ -51,6 +55,21 @@ public class FlashcardService {
     public List<Flashcard> generateFromStudies(String userId, FlashcardStudiesGenerationRequest request,
             List<NotionSource> notionSources) {
         return this.geminiFlashcardGenerator.generate(userId, request, notionSources);
+    }
+
+    public FlashcardPartResponse generatePart(String userId, FlashcardPartGenerationRequest request,
+            List<NotionSource> notionSources) {
+        return this.geminiFlashcardGenerator.generatePart(userId, request, notionSources);
+    }
+
+    public FlashcardMaterialSizeResponse materialSize(FlashcardStudiesGenerationRequest request,
+            List<NotionSource> notionSources) {
+        return this.geminiFlashcardGenerator.materialSize(request, notionSources);
+    }
+
+    public FlashcardGenerationQuotaResponse generationQuota() {
+        return new FlashcardGenerationQuotaResponse(this.geminiFlashcardGenerator.remainingGenerations(),
+                FlashcardGenerationQuota.DAILY_LIMIT);
     }
 
     public FlashcardRefreshResponse refresh(String userId, FlashcardRefreshRequest request, NotionSource page) {

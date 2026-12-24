@@ -184,6 +184,11 @@ public class NotionApiClient {
             this.appendText(data.path("title").asText(), readState);
         }
 
+        // Headings are marked so "all the content" can be generated section by section.
+        if (type.startsWith("heading_") && !readState.truncated) {
+            this.appendText(FlashcardMaterialParts.HEADING_MARK, readState);
+        }
+
         this.appendRichText(data, readState);
 
         if (!readState.content.isEmpty() && !readState.truncated) {
