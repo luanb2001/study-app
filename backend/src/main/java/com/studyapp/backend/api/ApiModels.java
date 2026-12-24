@@ -379,6 +379,9 @@ public final class ApiModels {
     /** The cards of one part, and how many parts the material has (1 when it was not split). */
     public record FlashcardPartResponse(List<Flashcard> cards, int part, int partCount) {}
 
+    /** About how many questions the material holds, and in how many parts "all the content" is made. */
+    public record FlashcardMaterialSizeResponse(int estimatedCards, int partCount) {}
+
     /** How many generations the server can still make today, out of [dailyLimit]. */
     public record FlashcardGenerationQuotaResponse(int remaining, int dailyLimit) {}
 

@@ -379,6 +379,11 @@
     <string name="flashcards_plan_help_20">O máximo de uma geração.</string>
     <string name="flashcards_plan_help_30">Gerado em duas partes.</string>
     <string name="flashcards_plan_help_all">Cobre cada parte do material, até 60 cartões. Para quando o conteúdo acaba.</string>
+    <string name="flashcards_plan_too_little">Pouco conteúdo para %1$d perguntas.</string>
+    <plurals name="flashcards_plan_help_all_estimate">
+        <item quantity="one">Cobre todo o material: cerca de %d pergunta.</item>
+        <item quantity="other">Cobre todo o material: cerca de %d perguntas.</item>
+    </plurals>
     <plurals name="flashcards_plan_cost">
         <item quantity="one">%d geração</item>
         <item quantity="other">%d gerações</item>

@@ -71,6 +71,22 @@ class FlashcardMaterialPartsTest {
         assertThat(total).isGreaterThan(content.length() - 40);
     }
 
+    @Test
+    void oneLongParagraphIsCutAtItsSpacesAndHoldsAsManyQuestionsAsItsSize() {
+        String paragraph = "Um fato sobre Lumera. ".repeat(500);
+
+        var parts = FlashcardMaterialParts.split(List.of(), List.of(this.page(paragraph)));
+
+        assertThat(parts).hasSize(FlashcardMaterialParts.MAX_PARTS);
+        assertThat(parts.stream().flatMap(part -> part.notionSources().stream()))
+                .allSatisfy(section -> assertThat(section.content()).startsWith("Um fato").endsWith("Lumera."));
+        // Around one question every 250 characters: 11 000 characters hold far more than one call.
+        assertThat(FlashcardMaterialParts.estimatedCards(List.of(), List.of(this.page(paragraph))))
+                .isGreaterThan(40);
+        assertThat(FlashcardMaterialParts.estimatedCards(List.of(this.study("Lumera tem sete luas.")), List.of()))
+                .isEqualTo(3);
+    }
+
     private FlashcardStudyMetadata study(String description) {
         return new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), description, 30, 1);
     }

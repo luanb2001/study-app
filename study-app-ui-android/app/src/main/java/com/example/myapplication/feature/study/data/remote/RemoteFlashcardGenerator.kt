@@ -11,6 +11,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
+import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
 import com.example.myapplication.feature.study.domain.FlashcardPart
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
@@ -79,6 +80,21 @@ internal class RemoteFlashcardGenerator(
             } catch (_: JSONException) {
                 Result.failure(FlashcardGenerationFailure(FlashcardGenerationError.REMOTE))
             }
+        }
+    }
+
+    override suspend fun flashcardMaterialSize(
+        request: FlashcardGenerationRequest
+    ): Result<FlashcardMaterialSize> = withContext(Dispatchers.IO) {
+        try {
+            // Only used to offer the choices that fit, so a failure here never ends the session.
+            Result.success(this@RemoteFlashcardGenerator.withAuthenticatedSession(signsOutWhenRejected = false) {
+                this@RemoteFlashcardGenerator.flashcardApiClient.flashcardMaterialSize(it, request)
+            })
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            Result.failure(failure)
         }
     }
 

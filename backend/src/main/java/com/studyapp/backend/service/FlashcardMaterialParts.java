@@ -3,6 +3,8 @@ package com.studyapp.backend.service;
 import com.studyapp.backend.api.ApiModels.FlashcardStudyMetadata;
 import com.studyapp.backend.api.ApiModels.NotionSource;
 
+import static com.studyapp.backend.api.ApiModels.MAX_GENERATED_FLASHCARDS;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,6 +35,14 @@ final class FlashcardMaterialParts {
         int cardCount(int maximum) {
             return Math.clamp(Math.ceilDiv(this.length(), CHARACTERS_PER_CARD), Math.min(MIN_CARDS, maximum), maximum);
         }
+    }
+
+    /**
+     * About how many questions the whole material holds: the sum of what each part holds, as "all the
+     * content" would generate. A request never asks Gemini for more than this.
+     */
+    static int estimatedCards(List<FlashcardStudyMetadata> studies, List<NotionSource> notionSources) {
+        return split(studies, notionSources).stream().mapToInt(part -> part.cardCount(MAX_GENERATED_FLASHCARDS)).sum();
     }
 
     static List<Part> split(List<FlashcardStudyMetadata> studies, List<NotionSource> notionSources) {
@@ -71,7 +81,7 @@ final class FlashcardMaterialParts {
         List<String> texts = new ArrayList<>();
         StringBuilder section = new StringBuilder();
 
-        for (String line : source.content().split("\n")) {
+        for (String line : lines(source.content())) {
             boolean heading = line.startsWith(HEADING_MARK);
 
             if ((heading && !section.isEmpty()) || section.length() + line.length() > PART_CHARACTERS) {
@@ -86,6 +96,30 @@ final class FlashcardMaterialParts {
         return texts.stream()
                 .map(text -> new NotionSource(source.title(), text, source.pageId(), source.lastEditedTime()))
                 .toList();
+    }
+
+    /**
+     * The lines of a text. A line longer than [PART_CHARACTERS] is cut at the end of a sentence that fits,
+     * or at the last space when no sentence ends in its second half.
+     */
+    private static List<String> lines(String content) {
+        List<String> lines = new ArrayList<>();
+
+        for (String line : content.split("\n")) {
+            String rest = line;
+
+            while (rest.length() > PART_CHARACTERS) {
+                int sentence = rest.lastIndexOf(". ", PART_CHARACTERS - 1);
+                int space = rest.lastIndexOf(' ', PART_CHARACTERS);
+                int end = sentence > PART_CHARACTERS / 2 ? sentence + 1 : space > 0 ? space : PART_CHARACTERS;
+                lines.add(rest.substring(0, end));
+                rest = rest.substring(end).stripLeading();
+            }
+
+            lines.add(rest);
+        }
+
+        return lines;
     }
 
     private static void addSection(List<String> texts, StringBuilder section) {

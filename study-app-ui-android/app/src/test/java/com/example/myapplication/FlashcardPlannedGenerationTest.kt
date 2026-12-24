@@ -6,6 +6,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationPlan
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
 import com.example.myapplication.feature.study.domain.FlashcardPart
 import com.example.myapplication.feature.study.domain.FlashcardPlannedGeneration
 import com.example.myapplication.feature.study.domain.MAX_PREVIOUS_QUESTIONS
@@ -104,6 +105,26 @@ class FlashcardPlannedGenerationTest {
         assertEquals(listOf(7), generator.single.map { it.cardCount })
         assertNull(result.failure)
     }
+
+    @Test
+    fun choicesFollowHowMuchTheMaterialHolds() {
+        val halfPage = FlashcardMaterialSize(estimatedCards = 6, partCount = 1)
+        val mediumPage = FlashcardMaterialSize(estimatedCards = 20, partCount = 2)
+        val longPage = FlashcardMaterialSize(estimatedCards = 45, partCount = 3)
+
+        assertEquals(listOf(FlashcardGenerationPlan.UP_TO_10, FlashcardGenerationPlan.ALL_CONTENT), this.fitting(halfPage))
+        assertEquals(listOf(FlashcardGenerationPlan.UP_TO_10, FlashcardGenerationPlan.UP_TO_20,
+            FlashcardGenerationPlan.ALL_CONTENT), this.fitting(mediumPage))
+        assertEquals(FlashcardGenerationPlan.entries, this.fitting(longPage))
+        // Offline nothing is known, so every choice stays.
+        assertEquals(FlashcardGenerationPlan.entries, this.fitting(null))
+        // "All the content" uses one generation per part, once the parts are known.
+        assertEquals(1, FlashcardGenerationPlan.ALL_CONTENT.calls(halfPage))
+        assertEquals(3, FlashcardGenerationPlan.ALL_CONTENT.calls(null))
+        assertEquals(2, FlashcardGenerationPlan.UP_TO_30.calls(halfPage))
+    }
+
+    private fun fitting(size: FlashcardMaterialSize?) = FlashcardGenerationPlan.entries.filter { it.fits(size) }
 
     private class FakeGenerator(
         private val partCount: Int = 1,

@@ -12,6 +12,7 @@ import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
+import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
 import com.example.myapplication.feature.study.domain.FlashcardPart
 import com.example.myapplication.feature.study.domain.MAX_GENERATION_PARTS
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
@@ -63,6 +64,21 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
         }
 
         return FlashcardPart(this.cards(response.getJSONArray("cards")), part, partCount)
+    }
+
+    fun flashcardMaterialSize(accessToken: String, request: FlashcardGenerationRequest): FlashcardMaterialSize {
+        val response = JSONObject(
+            this.studyHttpClient.request(
+                "POST", "/api/flashcards/material-size", this.generationPayload(request, usesSavedStudies = true),
+                accessToken, expectedStatus = HttpURLConnection.HTTP_OK
+            )
+        )
+        val estimatedCards = response.getInt("estimatedCards")
+        val partCount = response.getInt("partCount")
+
+        if (estimatedCards < 0 || partCount !in 1..MAX_GENERATION_PARTS) throw JSONException("Invalid material size.")
+
+        return FlashcardMaterialSize(estimatedCards, partCount)
     }
 
     fun generationQuota(accessToken: String): FlashcardGenerationQuota {

@@ -10,6 +10,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
 import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
 import com.example.myapplication.feature.study.domain.FlashcardPart
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.StudyEntry
@@ -65,6 +66,21 @@ class FlashcardPlanUiTest : OfflineStudyUiTest() {
         }
     }
 
+    @Test
+    fun littleContentTurnsOffTheLargerChoicesAndShowsWhatAllTheContentMakes() {
+        this.generator.size = FlashcardMaterialSize(estimatedCards = 6, partCount = 1)
+        this.launch {
+            this.awaitVisible(this.text(R.string.flashcards_plan_too_little, 20), scroll = true)
+            this.awaitVisible(this.text(R.string.flashcards_plan_too_little, 30), scroll = true)
+            this.awaitVisible(this.context.resources.getQuantityString(
+                R.plurals.flashcards_plan_help_all_estimate, 6, 6), scroll = true)
+            this.assertDisabled(this.text(R.string.flashcards_plan_up_to, 30))
+            // One part fits in the two generations left, so there is no warning for all the content.
+            this.click(this.text(R.string.flashcards_plan_all), scroll = true)
+            this.assertNotVisible(this.text(R.string.flashcards_plan_quota_short))
+        }
+    }
+
     private fun launch(test: () -> Unit) {
         ActivityScenario.launch(ComponentActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
@@ -108,6 +124,7 @@ class FlashcardPlanUiTest : OfflineStudyUiTest() {
         val single = CopyOnWriteArrayList<FlashcardGenerationRequest>()
         val parts = CopyOnWriteArrayList<Triple<FlashcardGenerationRequest, Int, Boolean>>()
         @Volatile var failAt = 0
+        @Volatile var size: FlashcardMaterialSize? = null
 
         override suspend fun generate(request: FlashcardGenerationRequest): Result<List<Flashcard>> {
             this.single += request
@@ -126,6 +143,9 @@ class FlashcardPlanUiTest : OfflineStudyUiTest() {
             val cards = (1..2).map { Flashcard("Parte $part, pergunta $it?", "Resposta $it.") }
             return Result.success(FlashcardPart(cards, part, 3))
         }
+
+        override suspend fun flashcardMaterialSize(request: FlashcardGenerationRequest): Result<FlashcardMaterialSize> =
+            this.size?.let { Result.success(it) } ?: Result.failure(IllegalStateException("Sem estimativa."))
 
         override suspend fun generationQuota(): Result<FlashcardGenerationQuota> =
             Result.success(FlashcardGenerationQuota(remaining = 2, dailyLimit = 10))

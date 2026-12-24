@@ -1,5 +1,7 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
 import androidx.compose.runtime.produceState
 import com.example.myapplication.feature.study.domain.FlashcardGenerationPlan
 import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
@@ -83,6 +85,32 @@ internal fun StudyMetadataFlashcardGenerationScreen(
         .filter { it.connectionId != notionConnectionId }
         .map { NotionPageLink(it.connectionId, it.pageId) }
         .take((MAX_NOTION_FLASHCARD_PAGES - notionPageIds.size).coerceAtLeast(0))
+
+    // How much the chosen material holds, read on the server without Gemini, once the pages are ready to send.
+    val materialRequest = preparedRequest.request.copy(
+        notionConnectionId = notionConnectionId.takeIf { notionPageIds.isNotEmpty() },
+        notionPageIds = notionPageIds,
+        notionPages = otherAccountPages
+    )
+    val materialReady = (materialRequest.studies.isNotEmpty() || notionPageIds.isNotEmpty() ||
+        otherAccountPages.isNotEmpty()) && (notionPageIds.all { it in linkedPageIds } || notionPreviewed)
+    val materialSize by produceState<FlashcardMaterialSize?>(null, flashcardGenerator, materialRequest, materialReady) {
+        value = null
+
+        if (materialReady) {
+            value = flashcardGenerator.flashcardMaterialSize(materialRequest).getOrNull()
+        }
+
+    }
+    // A choice the material cannot fill falls back to the largest one it can.
+    LaunchedEffect(materialSize) {
+
+        if (!plan.fits(materialSize)) {
+            plan = FlashcardGenerationPlan.entries.filter { it.maxCards != null && it.fits(materialSize) }
+                .maxByOrNull { it.maxCards ?: 0 } ?: FlashcardGenerationPlan.UP_TO_10
+        }
+
+    }
 
     if (confirmed) {
         GeneratedFlashcardsScreen(
@@ -197,7 +225,7 @@ internal fun StudyMetadataFlashcardGenerationScreen(
         }
 
         Spacer(Modifier.height(MaterialTheme.spacing.small))
-        FlashcardPlanChoice(selected = plan, onSelect = { plan = it }, quota = quota)
+        FlashcardPlanChoice(selected = plan, onSelect = { plan = it }, quota = quota, size = materialSize)
         Spacer(Modifier.height(MaterialTheme.spacing.small))
         Text(
             stringResource(R.string.flashcards_study_generation_privacy),

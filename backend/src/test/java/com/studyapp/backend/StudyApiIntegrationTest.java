@@ -816,6 +816,17 @@ class StudyApiIntegrationTest {
         this.mockMvc.perform(post(route).header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
                         .content(body.formatted(1)))
                 .andExpect(status().isServiceUnavailable());
+        // The size of the material is read without Gemini, so it answers even with Gemini off.
+        this.mockMvc.perform(post("/api/flashcards/material-size").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"subject":"Astro","studies":[{"date":"2026-12-16","description":"Lumera tem sete luas.",
+                                 "durationMinutes":30,"sessionCount":1}]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.estimatedCards").value(3))
+                .andExpect(jsonPath("$.partCount").value(1));
+        this.mockMvc.perform(post("/api/flashcards/material-size").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"subject\":\"Astro\",\"studies\":[]}"))
+                .andExpect(status().isBadRequest());
         this.mockMvc.perform(get("/api/flashcards/generation-quota").header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.dailyLimit").value(10))

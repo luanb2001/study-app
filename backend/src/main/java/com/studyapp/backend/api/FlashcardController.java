@@ -3,6 +3,7 @@ package com.studyapp.backend.api;
 import com.studyapp.backend.api.ApiModels.Flashcard;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationQuotaResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardGenerationRequest;
+import com.studyapp.backend.api.ApiModels.FlashcardMaterialSizeResponse;
 import com.studyapp.backend.api.ApiModels.FlashcardPartGenerationRequest;
 import com.studyapp.backend.api.ApiModels.FlashcardPartResponse;
 import com.studyapp.backend.api.ApiModels.NotionSource;
@@ -105,6 +106,13 @@ public class FlashcardController {
             @Valid @RequestBody FlashcardPartGenerationRequest request) {
         return this.flashcardService.generatePart(principal.id(), request,
                 this.notionSources(principal, request.request()));
+    }
+
+    /** How much the material holds, read without Gemini, so the app offers only counts that fit it. */
+    @PostMapping("/material-size")
+    public FlashcardMaterialSizeResponse materialSize(@AuthenticationPrincipal AccountPrincipal principal,
+            @Valid @RequestBody FlashcardStudiesGenerationRequest request) {
+        return this.flashcardService.materialSize(request, this.notionSources(principal, request));
     }
 
     @GetMapping("/generation-quota")

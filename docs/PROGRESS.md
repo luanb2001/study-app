@@ -3973,7 +3973,50 @@ opção B escolhida antes. A T44 continua não iniciada.
 - A cota é contada em memória no servidor, como antes: reiniciar o serviço
   zera a contagem.
 
-**Estado: implementada e validada localmente; aguarda aprovação. Próxima
-tarefa recomendada: T44 (revisão em partes), depois da aprovação da T43 e da
-publicação do backend.**
+### Ajuste: opções conforme o conteúdo disponível
+
+O usuário aprovou a T43 em 2026-12-23 e pediu, antes da T44, que as opções
+seguissem a quantidade de informação disponível, mantendo o padrão 10, 20, 30
+e tudo. Também confirmou que a revisão em partes (T44) deve aparecer só quando
+a revisão é grande (proposta: acima de uns 15 cartões).
+
+- Backend:
+  - `FlashcardMaterialParts.estimatedCards`: quantas perguntas o material
+    comporta (soma do que cada parte comporta, cerca de 1 a cada 250
+    caracteres, no mínimo 3).
+  - Parágrafo longo sem quebra de linha passa a ser cortado no fim de uma frase
+    (ou num espaço), em vez de virar um bloco único.
+  - `POST /api/flashcards/material-size`: estimativa e número de partes, lidos
+    sem o Gemini e sem gastar cota.
+  - Limite no servidor: a geração pelos estudos e páginas nunca pede ao Gemini
+    mais perguntas do que o material comporta. Na segunda chamada de "Até 30",
+    se a primeira já cobriu o material, o Gemini não é chamado e a cota não é
+    usada.
+- Android:
+  - A tela consulta a estimativa quando o material está pronto para envio.
+    "Até 20" só aparece ativa se o material comporta mais de 10 perguntas; "Até
+    30", se comporta mais de 20. As desativadas ficam na lista com "Pouco
+    conteúdo para N perguntas". "Até 10" e "Todo o conteúdo" ficam sempre
+    disponíveis; "Todo o conteúdo" mostra "cerca de N perguntas" e o custo
+    exato pelo número de partes. Se a opção escolhida deixa de caber, a escolha
+    passa para a maior que cabe.
+  - Sem rede ou sem a rota nova, nada é desativado, como antes.
+- Testes: casos novos em `FlashcardMaterialPartsTest`,
+  `GeminiFlashcardGeneratorTest` (limite e segunda chamada sem Gemini),
+  `StudyApiIntegrationTest` (rota de estimativa),
+  `FlashcardPlannedGenerationTest` (opções que cabem) e `FlashcardPlanUiTest`
+  (pouco conteúdo). `sendsNotionPageTextToGeminiWithoutNotionPageIds` passou a
+  esperar 3 perguntas para um material de duas frases.
+- Resultados: backend 103 testes, 0 falhas; Android unitários, build, build
+  dos testes instrumentados e lint sem falhas; emulador API 37 sem rede:
+  `FlashcardPlanUiTest` (3), `NotionConnectionsUiTest` (4),
+  `GeneratedFlashcardsUiTest` (3) e `RemoteFlashcardGenerationUiTest` (1). Na
+  primeira tentativa o emulador fechou durante a inicialização; a segunda
+  rodou normalmente.
+- A estimativa de 250 caracteres por pergunta é uma aproximação; conferir com
+  o Gemini real se as quantidades ficam boas.
+
+**Estado: T43 aprovada; ajuste implementado e validado localmente, aguarda
+aprovação. Próxima tarefa recomendada: T44 (revisão em partes só para revisões
+grandes), depois da publicação do backend.**
 

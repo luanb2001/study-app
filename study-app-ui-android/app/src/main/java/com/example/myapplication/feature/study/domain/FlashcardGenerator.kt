@@ -122,6 +122,10 @@ interface FlashcardGenerator {
         request: FlashcardGenerationRequest, part: Int, split: Boolean
     ): Result<FlashcardPart> = Result.failure(UnsupportedOperationException("Sem geração por partes."))
 
+    /** How much the material of [request] holds, read on the server without Gemini. */
+    suspend fun flashcardMaterialSize(request: FlashcardGenerationRequest): Result<FlashcardMaterialSize> =
+        Result.failure(UnsupportedOperationException("Sem estimativa do conteúdo."))
+
     /** How many generations the server can still make today. */
     suspend fun generationQuota(): Result<FlashcardGenerationQuota> =
         Result.failure(UnsupportedOperationException("Sem consulta da cota."))

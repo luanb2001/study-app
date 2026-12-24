@@ -13,8 +13,28 @@ enum class FlashcardGenerationPlan(val maxCards: Int?, val maxCalls: Int) {
     UP_TO_10(10, 1),
     UP_TO_20(20, 1),
     UP_TO_30(30, 2),
-    ALL_CONTENT(null, MAX_GENERATION_PARTS)
+    ALL_CONTENT(null, MAX_GENERATION_PARTS);
+
+    /**
+     * Whether the material holds more questions than the choice below this one, so the choice is worth
+     * offering. "Up to 10" and "all the content" always fit; without an estimate (offline) every choice does.
+     */
+    fun fits(size: FlashcardMaterialSize?): Boolean {
+        val maxCards = this.maxCards ?: return true
+
+        return size == null || maxCards <= PLAN_STEP || size.estimatedCards > maxCards - PLAN_STEP
+    }
+
+    /** The generations this choice uses: "all the content" uses one per part of the material, once known. */
+    fun calls(size: FlashcardMaterialSize?): Int =
+        if (this == ALL_CONTENT) size?.partCount?.coerceIn(1, MAX_GENERATION_PARTS) ?: this.maxCalls else this.maxCalls
 }
+
+/** The choices go 10 by 10. */
+private const val PLAN_STEP = 10
+
+/** About how many questions the material holds, and in how many parts "all the content" is made. */
+data class FlashcardMaterialSize(val estimatedCards: Int, val partCount: Int)
 
 /** The cards of one part, and how many parts the material has (1 when it was not split). */
 data class FlashcardPart(val cards: List<Flashcard>, val part: Int, val partCount: Int)

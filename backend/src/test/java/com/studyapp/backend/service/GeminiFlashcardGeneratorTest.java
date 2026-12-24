@@ -151,9 +151,10 @@ class GeminiFlashcardGeneratorTest {
         assertThat(material.path("notionSources").get(0).path("title").asText()).isEqualTo("Equações");
         assertThat(material.path("notionSources").get(0).path("content").asText())
                 .isEqualTo("Uma equação preserva a igualdade.");
-        assertThat(material.path("cardCount").asInt()).isEqualTo(10);
+        // Ten were asked, but two short sentences hold only a few questions, so Gemini is asked for those.
+        assertThat(material.path("cardCount").asInt()).isEqualTo(3);
         assertThat(material.path("previousQuestions").get(0).asText()).isEqualTo("O que é uma igualdade?");
-        assertThat(body.at("/generationConfig/responseJsonSchema/maxItems").asInt()).isEqualTo(10);
+        assertThat(body.at("/generationConfig/responseJsonSchema/maxItems").asInt()).isEqualTo(3);
         assertThat(body.toString()).contains("Uma equação preserva a igualdade.").doesNotContain(notionPageId)
                 .doesNotContain("4b6f3a0e-7a39-4c55-9d0b-5f6f0c1d2e3f");
     }
@@ -462,9 +463,10 @@ class GeminiFlashcardGeneratorTest {
         var request = new FlashcardStudiesGenerationRequest("Astro",
                 List.of(new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), "Lumera tem sete luas.", 30, 1)),
                 null, null, 10, List.of("De que cor é Lumera?"));
+        var longPage = List.of(new NotionSource("Astro", "Um fato sobre Lumera. ".repeat(500)));
 
         var response = this.geminiFlashcardGenerator.generatePart("conta",
-                new FlashcardPartGenerationRequest(request, 2, false), List.of());
+                new FlashcardPartGenerationRequest(request, 2, false), longPage);
 
         assertThat(response.partCount()).isEqualTo(1);
         JsonNode material = this.objectMapper.readTree(this.received.get().at("/contents/0/parts/0/text").textValue());
@@ -472,6 +474,24 @@ class GeminiFlashcardGeneratorTest {
         assertThat(material.path("cardCount").asInt()).isEqualTo(10);
         assertThat(material.path("previousQuestions").get(0).asText()).isEqualTo("De que cor é Lumera?");
         assertThat(response.cards()).extracting(Flashcard::question).containsExactly("Quantas luas tem Lumera?");
+    }
+
+    @Test
+    void materialThatTheFirstCallAlreadyCoveredSkipsTheSecondWithoutUsingTheQuota() throws Exception {
+        this.listen(exchange -> this.reply(exchange, 200, this.envelope(CARDS, "STOP")), Duration.ofSeconds(5));
+        var request = new FlashcardStudiesGenerationRequest("Astro",
+                List.of(new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), "Lumera tem sete luas.", 30, 1)),
+                null, null, 10, null);
+
+        var size = this.geminiFlashcardGenerator.materialSize(request, List.of());
+        var response = this.geminiFlashcardGenerator.generatePart("conta",
+                new FlashcardPartGenerationRequest(request, 2, false), List.of());
+
+        assertThat(size.estimatedCards()).isEqualTo(3);
+        assertThat(size.partCount()).isEqualTo(1);
+        assertThat(response.cards()).isEmpty();
+        assertThat(this.calls.get()).isZero();
+        assertThat(this.geminiFlashcardGenerator.remainingGenerations()).isEqualTo(10);
     }
 
     @Test
