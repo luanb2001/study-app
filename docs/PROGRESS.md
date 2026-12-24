@@ -4016,8 +4016,7 @@ a revisão é grande (proposta: acima de uns 15 cartões).
 - A estimativa de 250 caracteres por pergunta é uma aproximação; conferir com
   o Gemini real se as quantidades ficam boas.
 
-**Estado: T43 aprovada; ajuste implementado e validado localmente, aguarda
-aprovação. Próxima tarefa recomendada: T44 (revisão em partes só para revisões
+**Estado: T43 aprovada; ajuste aprovado junto com a T44 em 2026-12-23. Próxima tarefa recomendada: T44 (revisão em partes só para revisões
 grandes), depois da publicação do backend.**
 
 ## T44 — Continuar a revisão com mais cartões
@@ -4070,5 +4069,6 @@ grande. Apresentadas três opções; o usuário escolheu "Continuar com mais 10"
 - Publicar o backend no Render (necessário para a T43; a T44 é só local).
 - Gemini real e TalkBack não verificados.
 
-**Estado: implementada e validada localmente; aguarda aprovação.**
+**Estado: aprovada pelo usuário em 2026-12-23. Próximo passo: merge do PR #6
+(T42) e um PR único com T43 + T44; depois, publicar o backend no Render.**
 
