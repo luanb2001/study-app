@@ -372,6 +372,13 @@
     <string name="flashcards_generating_part">Gerando parte %1$d de %2$d...</string>
     <string name="flashcards_generation_parts_missing_title">%1$d de %2$d partes geradas</string>
     <string name="flashcards_generation_parts_missing_help">Confira e salve estes cartões. Para completar o conteúdo, gere de novo mais tarde.</string>
+    <string name="flashcards_review_part_label">Flashcards · parte %1$d</string>
+    <plurals name="flashcards_continue_part">
+        <item quantity="one">Continuar com mais %d</item>
+        <item quantity="other">Continuar com mais %d</item>
+    </plurals>
+    <string name="flashcards_stop_for_today">Parar por hoje</string>
+    <string name="flashcards_stop_for_today_help">O que ficou volta nas próximas revisões.</string>
     <string name="flashcards_plan_title">Quantas perguntas</string>
     <string name="flashcards_plan_up_to">Até %1$d perguntas</string>
     <string name="flashcards_plan_all">Todo o conteúdo</string>

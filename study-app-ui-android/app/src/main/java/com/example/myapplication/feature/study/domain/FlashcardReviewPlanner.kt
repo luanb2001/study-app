@@ -24,6 +24,8 @@ data class FlashcardReviewState(
 data class FlashcardReviewResult(val schedule: ReviewSchedule, val nextCardCount: Int)
 
 object FlashcardReviewPlanner {
+    /** A review continued by choice adds parts of this many cards. */
+    const val EXTRA_PART_SIZE = 10
     private const val MIN_CARDS = 5
     private const val COUNT_STEP = 2
     private const val MILLIS_PER_MINUTE = 60_000L
@@ -47,6 +49,23 @@ object FlashcardReviewPlanner {
         val unseen = state.cards.filter { it.id !in state.ratings }
 
         return this.separateRelated(emptyList(), (difficult + unseen).take(count))
+    }
+
+    /**
+     * The next part of a review that continues by choice: up to [EXTRA_PART_SIZE] saved cards not yet shown in
+     * this sitting ([shownIds]), never reviewed ones first, then difficult ones. Empty when nothing is left, so
+     * the review is not stretched into cards already known. No question is generated for it.
+     */
+    fun nextPart(state: FlashcardReviewState, shownIds: Set<String>): List<StoredFlashcard> {
+        val available = state.cards.filter { it.id !in shownIds }
+        val unseen = available.filter { it.id !in state.ratings }
+        val difficult = available
+            .filter { state.ratings[it.id]?.difficulty in setOf(ReviewDifficulty.AGAIN, ReviewDifficulty.HARD) }
+            .sortedWith(
+                compareBy({ state.ratings.getValue(it.id).difficulty }, { state.ratings.getValue(it.id).reviewedAtMillis })
+            )
+
+        return this.separateRelated(emptyList(), (unseen + difficult).take(EXTRA_PART_SIZE))
     }
 
     /** Completes a short selection with the remaining saved cards, least recently reviewed first. */

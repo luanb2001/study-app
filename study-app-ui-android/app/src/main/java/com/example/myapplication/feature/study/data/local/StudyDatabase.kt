@@ -485,10 +485,13 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         super.writableDatabase.replaceOrThrow("flashcard_review_settings", null, values)
     }
 
-    /** Applies a review session once. Repeating the same [sessionId] returns the result already saved. */
+    /**
+     * Applies a review session once. Repeating the same [sessionId] returns the result already saved. An
+     * [extraPart] keeps the size of the next review, which follows the reviews the calendar asks for.
+     */
     fun completeFlashcardReviewAndEnqueue(
         accountId: String, sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>,
-        durationMinutes: Int
+        durationMinutes: Int, extraPart: Boolean = false
     ): FlashcardReviewResult = this.inTransaction {
         val subjectKey = studySubjectKey(subject)
         val (settings, lastSessionId) = this.loadFlashcardReviewSettings(accountId, subjectKey)
@@ -523,7 +526,11 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
             intervalIndex = interval,
             id = review?.id ?: stableReviewId(accountId, subject)
         )
-        val cardCount = FlashcardReviewPlanner.nextCardCount(settings.cardCount, ratings.values)
+        val cardCount = if (extraPart) {
+            settings.cardCount
+        } else {
+            FlashcardReviewPlanner.nextCardCount(settings.cardCount, ratings.values)
+        }
 
         // Without a description, so the review is not sent as study material when generating questions.
         val study = StudyEntry(today, next.subject, description = "", durationMinutes = durationMinutes, id = sessionId)

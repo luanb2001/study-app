@@ -47,9 +47,13 @@ interface StudyRepository {
      */
     suspend fun replaceNotionPages(subject: String, connectionId: String, pages: Map<String, String>): Boolean
 
-    /** Applies the session and records it as a study at most once. Returns null when the local write needs a retry. */
+    /**
+     * Applies the session and records it as a study at most once. Returns null when the local write needs a
+     * retry. An [extraPart], continued by choice after a review, keeps the size of the next review.
+     */
     suspend fun completeFlashcardReview(
-        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int
+        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int,
+        extraPart: Boolean = false
     ): FlashcardReviewResult?
 
     // Backend: GET /api/studies

@@ -93,11 +93,12 @@ class LocalStudyRepository(
     }
 
     override suspend fun completeFlashcardReview(
-        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int
+        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int,
+        extraPart: Boolean
     ): FlashcardReviewResult? {
         var result: FlashcardReviewResult? = null
         val saved = this.saveLocalChange {
-            result = this.studyDataStore.completeFlashcardReview(sessionId, subject, ratings, durationMinutes)
+            result = this.studyDataStore.completeFlashcardReview(sessionId, subject, ratings, durationMinutes, extraPart)
             true
         }
         return result.takeIf { saved }

@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -273,6 +274,44 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
             this.click(this.context.getString(R.string.flashcard_choice_easy), scroll = true)
             this.awaitVisible(this.context.getString(R.string.flashcards_completed_title))
         }
+    }
+
+    @Test
+    fun continuesWithMoreCardsByChoiceUntilOnlyKnownOnesAreLeft() {
+        val saved = (1..25).map { StoredFlashcard(this.subject, "Salva $it", "Resposta $it") }
+        runBlocking { assertTrue(this@FlashcardReviewUiTest.studyRepository.saveGeneratedFlashcards(saved)) }
+        val more = { count: Int -> this.context.resources.getQuantityString(R.plurals.flashcards_continue_part, count, count) }
+
+        this.launch {
+            this.rate(1..10, 10, R.string.flashcard_easy)
+            this.awaitVisible(this.context.getString(R.string.flashcards_completed_title))
+            this.awaitVisible(this.context.getString(R.string.flashcards_stop_for_today), scroll = true)
+            this.click(more(10), scroll = true)
+
+            this.awaitVisible(this.context.getString(R.string.flashcards_review_part_label, 2))
+            this.rate(1..10, 10, R.string.flashcard_hard)
+            this.click(more(5), scroll = true)
+
+            this.awaitVisible(this.context.getString(R.string.flashcards_review_part_label, 3))
+            this.rate(1..5, 5, R.string.flashcard_easy)
+            this.awaitVisible(this.context.getString(R.string.flashcards_completed_title))
+            // The hard cards of part 2 were already shown today, so nothing else follows.
+            this.awaitVisible(this.context.getString(R.string.flashcards_finish), scroll = true)
+            this.assertNotVisible(this.context.getString(R.string.flashcards_stop_for_today))
+            // Only the review the calendar asked for sets the size of the next one: ten easy answers, two fewer.
+            this.awaitVisible(this.context.getString(R.string.flashcards_next_count, 8), scroll = true)
+        }
+
+        assertTrue(this.generator.requests.isEmpty())
+        val state = this.studyDatabase.loadFlashcardReviewState(this.owner, this.subject)
+        assertEquals(25, state.ratings.size)
+        assertEquals(8, state.settings.cardCount)
+        // Each part is recorded as its own study, and the extra ones keep the calendar of the first.
+        assertEquals(3, this.studyDatabase.loadStudies(this.owner).count { it.description.isEmpty() })
+        val afterFirstPart = SpacedRepetitionSchedule.dueDate(
+            LocalDate.now(), SpacedRepetitionSchedule.intervalIndexAfterReview(1, ReviewDifficulty.EASY)
+        )
+        assertEquals(afterFirstPart, this.studyDatabase.loadReviews(this.owner).single().dueDate)
     }
 
     @Test

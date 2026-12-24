@@ -74,4 +74,24 @@ class FlashcardReviewPlannerTest {
         assertEquals(5, FlashcardReviewPlanner.nextCardCount(6, mostlyEasy))
         assertEquals(20, FlashcardReviewPlanner.nextCardCount(19, forgotten))
     }
+
+    @Test
+    fun aContinuedPartTakesUnseenCardsThenDifficultOnesNeverRepeatingThisSitting() {
+        // c0..c4 easy, c5..c7 difficult, c8..c19 never reviewed; c8..c12 were shown in the first part.
+        val ratings = (0 until 8).associate { "c$it" to FlashcardRating(if (it < 5) EASY else if (it < 7) HARD else AGAIN, it.toLong()) }
+        val state = FlashcardReviewState(this.cards, ratings, FlashcardReviewSettings())
+        val shown = (8..12).map { "c$it" }.toSet()
+
+        val part = FlashcardReviewPlanner.nextPart(state, shown)
+
+        assertEquals(FlashcardReviewPlanner.EXTRA_PART_SIZE, part.size)
+        assertTrue(part.none { it.id in shown })
+        // The seven cards never seen come first, then the difficult ones, the forgotten one before the hard ones.
+        assertEquals((13..19).map { "c$it" }.toSet(), part.take(7).map { it.id }.toSet())
+        assertEquals(listOf("c7", "c5", "c6"), part.drop(7).map { it.id })
+
+        // Once only easy cards are left, there is no next part.
+        val everythingShown = shown + part.map { it.id }
+        assertTrue(FlashcardReviewPlanner.nextPart(state, everythingShown).isEmpty())
+    }
 }
