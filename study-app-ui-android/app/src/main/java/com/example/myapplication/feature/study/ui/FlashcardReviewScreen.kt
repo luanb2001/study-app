@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.runtime.produceState
 import com.example.myapplication.ui.design.PrimaryButton
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -75,7 +76,10 @@ internal fun FlashcardReviewScreen(
     onBack: () -> Unit,
     onFinish: () -> Unit
 ) {
-    val sessionId = rememberSaveable(subject) { UUID.randomUUID().toString() }
+    // Each part of a review continued by choice is saved as its own session.
+    var sessionId by rememberSaveable(subject) { mutableStateOf(UUID.randomUUID().toString()) }
+    var part by rememberSaveable(subject) { mutableIntStateOf(1) }
+    var shownIds by rememberSaveable(subject) { mutableStateOf(emptyList<String>()) }
     var attempt by rememberSaveable(subject) { mutableIntStateOf(0) }
     var startedAttempt by rememberSaveable(subject) { mutableIntStateOf(-1) }
     var preparing by rememberSaveable(subject) { mutableStateOf(true) }
@@ -151,9 +155,33 @@ internal fun FlashcardReviewScreen(
         saveFailed = false
         result = studyRepository.completeFlashcardReview(
             sessionId, subject, cards.map { it.id }.zip(ratings).toMap(),
-            FlashcardReviewPlanner.studyMinutes(activeMillis)
+            FlashcardReviewPlanner.studyMinutes(activeMillis), extraPart = part > 1
         )
         saveFailed = result == null
+    }
+
+    // Once a part is saved, up to ten saved cards not shown yet can follow, if the person wants.
+    val nextPart by produceState(emptyList<StoredFlashcard>(), result) {
+        value = if (result == null) {
+            emptyList()
+        } else {
+            FlashcardReviewPlanner.nextPart(
+                studyRepository.flashcardReviewState(subject), (shownIds + cards.map { it.id }).toSet()
+            )
+        }
+    }
+
+    fun continueWithNextPart() {
+        shownIds = shownIds + cards.map { it.id }
+        cards = nextPart
+        ratings = emptyList()
+        sessionId = UUID.randomUUID().toString()
+        part += 1
+        activeMillis = 0L
+        isAnswerRevealed = false
+        message = 0
+        result = null
+        saveFailed = false
     }
 
     if (showExitConfirmation) {
@@ -184,7 +212,15 @@ internal fun FlashcardReviewScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large)) {
-        FlashcardReviewHeader(subject, stringResource(R.string.flashcards_title), requestExit)
+        FlashcardReviewHeader(
+            subject,
+            if (part == 1) {
+                stringResource(R.string.flashcards_title)
+            } else {
+                stringResource(R.string.flashcards_review_part_label, part)
+            },
+            requestExit
+        )
         Spacer(Modifier.height(MaterialTheme.spacing.medium))
 
         if (ratings.size < cards.size) {
@@ -214,7 +250,9 @@ internal fun FlashcardReviewScreen(
 
                 when {
                     completed != null -> CompletedReviewContent(
-                        completed.schedule, dateFormatter, onFinish, completed.nextCardCount
+                        completed.schedule, dateFormatter, onFinish, completed.nextCardCount,
+                        nextPartSize = nextPart.size,
+                        onContinue = ::continueWithNextPart.takeIf { nextPart.isNotEmpty() }
                     )
 
                     saveFailed -> RetryMessage(R.string.study_change_save_error) { saveAttempt += 1 }

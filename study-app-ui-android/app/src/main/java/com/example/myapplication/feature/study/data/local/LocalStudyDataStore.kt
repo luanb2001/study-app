@@ -46,9 +46,10 @@ class LocalStudyDataStore(
         this.studyDatabase.replaceNotionPages(this.accountId, subject, connectionId, pages)
 
     fun completeFlashcardReview(
-        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int
+        sessionId: String, subject: String, ratings: Map<String, ReviewDifficulty>, durationMinutes: Int,
+        extraPart: Boolean = false
     ) = this.studyDatabase.completeFlashcardReviewAndEnqueue(
-        this.accountId, sessionId, subject, ratings, durationMinutes
+        this.accountId, sessionId, subject, ratings, durationMinutes, extraPart
     )
 
     fun recordStudy(entry: StudyEntry, review: ReviewSchedule) =

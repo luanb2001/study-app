@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.ui.res.pluralStringResource
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -129,7 +130,10 @@ internal fun CompletedReviewContent(
     schedule: ReviewSchedule?,
     dateFormatter: DateTimeFormatter,
     onFinish: () -> Unit,
-    nextCardCount: Int? = null
+    nextCardCount: Int? = null,
+    nextPartSize: Int = 0,
+    /** Offered when saved cards not shown yet can follow; finishing then reads "stop for today". */
+    onContinue: (() -> Unit)? = null
 ) {
     SurfaceCard(
         modifier = Modifier.fillMaxWidth(),
@@ -171,9 +175,27 @@ internal fun CompletedReviewContent(
             }
 
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.large))
-            PrimaryButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (schedule == null) R.string.flashcards_demo_exit else R.string.flashcards_finish))
+
+            if (onContinue != null) {
+                PrimaryButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
+                    Text(pluralStringResource(R.plurals.flashcards_continue_part, nextPartSize, nextPartSize))
+                }
+                Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+                FilledTonalButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.flashcards_stop_for_today))
+                }
+                Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
+                Text(
+                    text = stringResource(R.string.flashcards_stop_for_today_help),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                PrimaryButton(onClick = onFinish, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(if (schedule == null) R.string.flashcards_demo_exit else R.string.flashcards_finish))
+                }
             }
+
         }
     }
 }

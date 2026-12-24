@@ -4016,7 +4016,59 @@ a revisão é grande (proposta: acima de uns 15 cartões).
 - A estimativa de 250 caracteres por pergunta é uma aproximação; conferir com
   o Gemini real se as quantidades ficam boas.
 
-**Estado: T43 aprovada; ajuste implementado e validado localmente, aguarda
-aprovação. Próxima tarefa recomendada: T44 (revisão em partes só para revisões
+**Estado: T43 aprovada; ajuste aprovado junto com a T44 em 2026-12-23. Próxima tarefa recomendada: T44 (revisão em partes só para revisões
 grandes), depois da publicação do backend.**
+
+## T44 — Continuar a revisão com mais cartões
+
+Aprovada para início em 2026-12-23 ("Aprovo, começar T44").
+
+### Escopo revisto
+
+Ao ler o código, a proposta registrada (partes de 10 numa revisão grande e
+limite de 15 cartões novos por dia) não se aplicava: cada revisão já tem no
+máximo `cardCount` cartões, entre 5 e 20, ajustado ao desempenho
+(`FlashcardReviewPlanner`), e os cartões novos já entram aos poucos. O que
+faltava era poder passar por mais cartões quando se quer, depois de uma geração
+grande. Apresentadas três opções; o usuário escolheu "Continuar com mais 10".
+
+### Alterações
+
+- `FlashcardReviewPlanner.nextPart`: até 10 cartões salvos ainda não mostrados
+  nesta sessão, primeiro os nunca revisados, depois os difíceis (esquecidos
+  antes dos difíceis). Vazio quando só restam cartões fáceis.
+- `completeFlashcardReview(..., extraPart)` em `StudyRepository`,
+  `LocalStudyRepository`, `LocalStudyDataStore` e `StudyDatabase`: uma parte
+  extra grava as respostas e o estudo como sessão própria (mesma idempotência
+  por `sessionId`), mantém o calendário (já era a regra da revisão antecipada)
+  e não altera o tamanho da próxima revisão.
+- `FlashcardReviewScreen`: cada parte tem seu `sessionId`; ao terminar uma
+  parte, se houver próxima, o cartão de conclusão mostra "Continuar com mais
+  N" e "Parar por hoje", com "O que ficou volta nas próximas revisões". Durante
+  as partes extras o cabeçalho mostra "Flashcards · parte N". As partes extras
+  não geram perguntas nem usam a cota.
+- `CompletedReviewContent` aceita `onContinue` e `nextPartSize`; sem eles fica
+  como antes.
+
+### Testes e resultados
+
+- Novo: `FlashcardReviewPlannerTest.aContinuedPartTakesUnseenCardsThenDifficultOnesNeverRepeatingThisSitting`
+  e `FlashcardReviewUiTest.continuesWithMoreCardsByChoiceUntilOnlyKnownOnesAreLeft`
+  (25 cartões: partes de 10, 10 e 5; sem gerar perguntas; 25 respostas; 3
+  estudos; tamanho da próxima revisão definido só pela primeira parte;
+  calendário da primeira parte mantido).
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 sem rede, dados limpos por classe, suíte instrumentada
+  completa (fechamento de T43 + T44): 28 de 28 classes OK, incluindo
+  `DesignScreenshotsTest`.
+- Backend não foi alterado na T44.
+
+### Pendências
+
+- Publicar o backend no Render (necessário para a T43; a T44 é só local).
+- Gemini real e TalkBack não verificados.
+
+**Estado: aprovada pelo usuário em 2026-12-23. Próximo passo: merge do PR #6
+(T42) e um PR único com T43 + T44; depois, publicar o backend no Render.**
 
