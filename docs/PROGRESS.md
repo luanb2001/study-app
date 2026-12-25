@@ -4072,3 +4072,35 @@ grande. Apresentadas três opções; o usuário escolheu "Continuar com mais 10"
 **Estado: aprovada pelo usuário em 2026-12-23. Próximo passo: merge do PR #6
 (T42) e um PR único com T43 + T44; depois, publicar o backend no Render.**
 
+
+## Correção — Revisões e meses na grade "Sua atividade" do Perfil
+
+Relato do usuário (2026-12-25): a revisão feita no dia não aparecia em "Sua
+atividade" e o mês "dez" não estava escrito.
+
+### Causa
+
+- A revisão era gravada e contada (o Início mostrava "1 sessão"), mas um dia
+  com uma sessão usava uma cor quase igual à de um dia vazio no tema claro
+  (contraste 1,01 entre os níveis 0 e 1).
+- Os meses eram escritos um sim, um não (jan, mar, …, nov), então "dez" nunca
+  aparecia.
+
+### Alterações
+
+- `Color.kt`: novos tons dos níveis 1 a 3 da atividade nos temas claro e
+  escuro; cada nível se distingue do anterior (contraste mínimo 1,25).
+- `ProfileScreen.MonthLabels`: os meses são posicionados de dezembro para
+  trás, medindo cada nome; um mês só fica de fora se encostar no seguinte.
+  Em telas comuns aparecem os 12; o mês mais recente sempre aparece.
+- Novo teste `StudyThemeColorsTest.eachActivityLevelStandsOutFromTheOneBelowInBothThemes`.
+
+### Testes e resultados
+
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 sem rede: `DesignScreenshotsTest#captureMainScreensInBothThemes`
+  OK; nas capturas do Perfil aparecem os 12 meses e o dia com uma sessão fica
+  visível nos dois temas.
+
+**Estado: aguardando aprovação do usuário.**
