@@ -42,18 +42,19 @@ internal val SeixoDarkOverdueContainer = Color(0xFF4A2420)
 internal val SeixoDarkAttention = Color(0xFFF3C97A)
 internal val SeixoDarkAttentionContainer = Color(0xFF3D2E10)
 
-// Atividade do Perfil, do nível 0 ao 4
+// Atividade do Perfil, do nível 0 ao 4. Cada nível se distingue do anterior: um dia com uma só sessão
+// não pode parecer um dia vazio.
 internal val SeixoLightActivity = listOf(
     Color(0xFFE2E2DA),
-    Color(0xFFDFE3C8),
-    Color(0xFFBAC28F),
-    Color(0xFF8A9558),
+    Color(0xFFC5CF94),
+    Color(0xFFA3AF6A),
+    Color(0xFF7E8A4A),
     Color(0xFF5E6A2E)
 )
 internal val SeixoDarkActivity = listOf(
     Color(0xFF22231E),
-    Color(0xFF2C301C),
-    Color(0xFF4A5228),
+    Color(0xFF3A4221),
+    Color(0xFF5B6531),
     Color(0xFF8C9750),
     Color(0xFFCBD58F)
 )

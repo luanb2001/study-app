@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.profile.ui
 
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
@@ -670,25 +671,49 @@ private fun activityLevel(sessions: Int): Int = when {
     else -> 4
 }
 
-/** Month initials above the columns where each month starts. */
+/**
+ * Month initials above the columns where each month starts. Placed from December backwards, a month is left
+ * out only when its name would touch the next one, so the latest months, the current one included, always show.
+ */
 @Composable
 private fun MonthLabels(year: Year, firstWeek: LocalDate, columnStep: androidx.compose.ui.unit.Dp) {
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val style = StudyTextStyles.label
+    val labels = remember(year, firstWeek, columnStep, textMeasurer, style, density) {
+        var nextStart: androidx.compose.ui.unit.Dp? = null
+
+        (12 downTo 1).mapNotNull { monthNumber ->
+            val monthDate = year.atMonth(monthNumber).atDay(1)
+            val text = monthLabel(monthDate)
+            val x = columnStep * (ChronoUnit.DAYS.between(firstWeek, monthDate).toInt() / 7)
+            val width = with(density) { textMeasurer.measure(text, style).size.width.toDp() }
+            val limit = nextStart
+
+            if (limit != null && x + width + MONTH_LABEL_GAP > limit) return@mapNotNull null
+
+            nextStart = x
+            text to x
+        }
+    }
+
     Box(Modifier.fillMaxWidth().height(18.dp).clearAndSetSemantics {}) {
 
-        for (monthNumber in 1..12 step 2) {
-            val monthDate = year.atMonth(monthNumber).atDay(1)
-            val column = ChronoUnit.DAYS.between(firstWeek, monthDate).toInt() / 7
-
+        for ((text, x) in labels) {
             Text(
-                text = monthDate.format(contributionMonthFormatter).removeSuffix("."),
-                modifier = Modifier.offset(x = columnStep * column),
-                style = StudyTextStyles.label,
+                text = text,
+                modifier = Modifier.offset(x = x),
+                style = style,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
 
     }
 }
+
+private val MONTH_LABEL_GAP = 4.dp
+
+private fun monthLabel(date: LocalDate): String = date.format(contributionMonthFormatter).removeSuffix(".")
 
 @Composable
 private fun ProfileStatCard(

@@ -93,6 +93,20 @@ class StudyThemeColorsTest {
         "atrasada sobre superfície" to (scheme.error to scheme.surfaceContainer)
     )
 
+    @Test
+    fun eachActivityLevelStandsOutFromTheOneBelowInBothThemes() {
+
+        for (extra in listOf(LightStudyExtraColors, DarkStudyExtraColors)) {
+
+            for (level in 1 until extra.activity.size) {
+                val ratio = this.contrast(extra.activityLevel(level), extra.activityLevel(level - 1))
+                // A day with one session was once almost the colour of an empty day (1.01).
+                assertTrue("Nível $level: contraste $ratio", ratio >= 1.25)
+            }
+
+        }
+    }
+
     private fun contrast(foreground: Color, background: Color): Double {
         val lighter = maxOf(foreground.luminance(), background.luminance()) + 0.05
         val darker = minOf(foreground.luminance(), background.luminance()) + 0.05
