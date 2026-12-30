@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.subjects.ui
 
+import com.example.myapplication.ui.components.dateFormatter
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import com.example.myapplication.ui.design.RoundIconButton
@@ -58,8 +59,6 @@ import com.example.myapplication.ui.components.ConfirmActionDialog
 import com.example.myapplication.ui.components.EmptyState
 import com.example.myapplication.ui.theme.spacing
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun SubjectDetailScreen(
@@ -78,7 +77,6 @@ fun SubjectDetailScreen(
     val entries = studyRepository.forSubject(subject).sortedByDescending { it.date }
     val review = studyRepository.reviewSchedules()
         .firstOrNull { it.subject.equals(subject, ignoreCase = true) }
-    val locale = Locale.forLanguageTag("pt-BR")
 
     studyPendingDeletion?.let { studyId ->
         ConfirmActionDialog(
@@ -170,7 +168,6 @@ fun SubjectDetailScreen(
                             StudyHistoryRow(
                                 subject = subject,
                                 entry = entry,
-                                locale = locale,
                                 onDelete = { studyPendingDeletion = entry.id }
                             )
                             Spacer(modifier = Modifier.height(MaterialTheme.spacing.small))
@@ -232,7 +229,7 @@ private fun SubjectOverview(
 ) {
     val totalMinutes = entries.sumOf { it.durationMinutes }
     val totalSessions = entries.sumOf { it.sessionCount }
-    val dateFormatter = DateTimeFormatter.ofPattern("dd MMM yyyy", Locale.forLanguageTag("pt-BR"))
+    val dateFormatter = dateFormatter(R.string.date_format_short)
 
     Text(
         text = stringResource(R.string.subject_overview_title),
@@ -326,7 +323,7 @@ private fun ReviewCard(review: ReviewSchedule?) {
             Spacer(modifier = Modifier.height(MaterialTheme.spacing.extraSmall))
             Text(
                 text = review?.let {
-                    it.dueDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR")))
+                    it.dueDate.format(dateFormatter(R.string.date_format_numeric))
                 } ?: stringResource(R.string.subject_no_review),
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (review?.dueDate?.isBefore(LocalDate.now()) == true) {
@@ -343,7 +340,6 @@ private fun ReviewCard(review: ReviewSchedule?) {
 private fun StudyHistoryRow(
     subject: String,
     entry: StudyEntry,
-    locale: Locale,
     onDelete: () -> Unit
 ) {
     SurfaceCard(
@@ -375,7 +371,7 @@ private fun StudyHistoryRow(
                     .padding(MaterialTheme.spacing.medium)
             ) {
                 Text(
-                    text = entry.date.format(DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy", locale)),
+                    text = entry.date.format(dateFormatter(R.string.date_format_history)),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurface

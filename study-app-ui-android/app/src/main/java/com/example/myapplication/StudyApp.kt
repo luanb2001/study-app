@@ -641,7 +641,7 @@ fun StudyApp(
                         studyRepository = studyRepository,
                         dataScopeId = dataScopeId,
                         activePomodoro = activePomodoro,
-                        demoFlashcardGenerator = MockFlashcardGenerator,
+                        demoFlashcardGenerator = remember(context) { MockFlashcardGenerator(context) },
                         remoteFlashcardGenerator = remoteFlashcardGenerator,
                         themeMode = themeMode,
                         onPomodoroRunningChange = onPomodoroRunningChange,

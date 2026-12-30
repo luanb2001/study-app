@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.ui.components.SurfaceTone
+import com.example.myapplication.ui.components.dateFormatter
 import com.example.myapplication.ui.design.ActivityGrid
 import com.example.myapplication.ui.design.HeroCard
 import com.example.myapplication.ui.design.HeroPrimaryButton
@@ -112,14 +113,9 @@ import com.example.myapplication.ui.theme.spacing
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Year
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 import kotlin.math.roundToInt
-
-private val contributionMonthFormatter =
-    DateTimeFormatter.ofPattern("MMM", Locale.forLanguageTag("pt-BR"))
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
@@ -680,12 +676,13 @@ private fun MonthLabels(year: Year, firstWeek: LocalDate, columnStep: androidx.c
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val style = StudyTextStyles.label
-    val labels = remember(year, firstWeek, columnStep, textMeasurer, style, density) {
+    val monthFormatter = dateFormatter(R.string.date_format_month_abbreviation)
+    val labels = remember(year, firstWeek, columnStep, textMeasurer, style, density, monthFormatter) {
         var nextStart: androidx.compose.ui.unit.Dp? = null
 
         (12 downTo 1).mapNotNull { monthNumber ->
             val monthDate = year.atMonth(monthNumber).atDay(1)
-            val text = monthLabel(monthDate)
+            val text = monthDate.format(monthFormatter).removeSuffix(".")
             val x = columnStep * (ChronoUnit.DAYS.between(firstWeek, monthDate).toInt() / 7)
             val width = with(density) { textMeasurer.measure(text, style).size.width.toDp() }
             val limit = nextStart
@@ -712,8 +709,6 @@ private fun MonthLabels(year: Year, firstWeek: LocalDate, columnStep: androidx.c
 }
 
 private val MONTH_LABEL_GAP = 4.dp
-
-private fun monthLabel(date: LocalDate): String = date.format(contributionMonthFormatter).removeSuffix(".")
 
 @Composable
 private fun ProfileStatCard(
