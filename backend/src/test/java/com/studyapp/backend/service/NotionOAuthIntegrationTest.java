@@ -191,6 +191,8 @@ class NotionOAuthIntegrationTest {
         this.callback("code", "pessoal", expired);
         this.callback("code", "pessoal", "desconhecido");
         this.mockMvc.perform(get("/api/notion/oauth/callback")).andExpect(status().isOk());
+        this.mockMvc.perform(get("/api/notion/oauth/callback").header("Accept-Language", "en-US"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Couldn’t connect to Notion")));
 
         assertThat(NOTION.exchanges.get()).isZero();
         assertThat(this.connectionCount(this.first)).isZero();

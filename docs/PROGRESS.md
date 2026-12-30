@@ -4187,3 +4187,40 @@ Branch `t47-ingles-e-espanhol`, a partir da `main` com a T46.
   precisam levá-los aos três arquivos.
 
 **Estado: concluída, com PR e merge autorizados pelo usuário em 2026-12-30.**
+
+## T49a — Flashcards e página do Notion no idioma do usuário
+
+Branch `t49-servidor-e-ia-no-idioma`, a partir da `main` com T46 e T47.
+
+### Alterações
+
+- O app envia `Accept-Language` em todas as chamadas (`StudyHttpClient`).
+- `RequestLanguage` (backend) escolhe português, inglês ou espanhol. Sem o
+  cabeçalho, usa português, por causa dos apps já instalados; outros idiomas
+  usam inglês. O texto recebido nunca entra no prompt nem na página.
+- Cartões novos saem no idioma do pedido (`flashcards-v5.txt`). Correções e
+  alternativas de cartões existentes seguem o idioma do próprio cartão
+  (`flashcard-refresh-v2.txt`, `flashcard-wrong-options-v4.txt`).
+- A página de retorno do Notion segue o idioma do navegador.
+
+### Testes e resultados
+
+- `mvn test` com o JDK 25 de `~/.jdks`: 114 testes, 0 falhas. Incluem o idioma
+  escolhido pelo cabeçalho, o prompt em espanhol e a página em inglês.
+- `testDebugUnitTest`, `assembleDebug` e `lintDebug`: OK.
+- Não executados: geração real no Gemini com os prompts novos (sem chave neste
+  ambiente), testes com PostgreSQL e testes instrumentados.
+
+### Pendências
+
+- **T49b:** erros por código e e-mails no idioma. A branch local
+  `corrigir-sincronizacao-mensagens-banco` já altera esses arquivos; fazer
+  depois que ela entrar na `main`. Ela fixa a validação em `pt_BR`
+  (`spring.web.locale-resolver=fixed`), o que precisa ser revisto na T49b.
+- **T48:** opções visuais prontas, aguardando a escolha do usuário. Ao trocar o
+  idioma no app, `Locale.getDefault()` precisa acompanhar, pois é ele que vai no
+  `Accept-Language`.
+- Só passa a valer depois de publicar o backend no Render.
+
+**Estado: T49a implementada, com PR e merge autorizados pelo usuário em
+2026-12-30; T49 continua aberta pela T49b.**
