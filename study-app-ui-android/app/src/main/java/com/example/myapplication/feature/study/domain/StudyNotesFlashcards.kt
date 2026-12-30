@@ -14,20 +14,28 @@ internal object StudyNotesFlashcards {
     private const val MAX_ANSWER_LENGTH = 400
 
     private val sentenceEnd = Regex("""(?<=[.!?;])\s+|\n+""")
-    // How definitions are written in the notes, which is a matter of the notes and not of the app language.
+    // Notes can be in any language of the app, whatever the one on screen.
     private val definitions = listOf<Pair<Regex, StudyNotesTexts.(String) -> String>>(
-        Regex("""^(.{2,60}?)\s+significa\s+(.+)$""", RegexOption.IGNORE_CASE) to StudyNotesTexts::meaning,
-        Regex("""^(.{2,60}?)\s+serve para\s+(.+)$""", RegexOption.IGNORE_CASE) to StudyNotesTexts::purpose,
-        Regex("""^(.{2,60}?)\s+são\s+(.+)$""", RegexOption.IGNORE_CASE) to StudyNotesTexts::pluralDefinition,
-        Regex("""^(.{2,60}?)\s+é\s+(.+)$""", RegexOption.IGNORE_CASE) to StudyNotesTexts::definition,
+        this.definedBy("significa|means") to StudyNotesTexts::meaning,
+        this.definedBy("serve para|sirve para|is used for|is used to") to StudyNotesTexts::purpose,
+        this.definedBy("são|son|are") to StudyNotesTexts::pluralDefinition,
+        this.definedBy("é|es|is") to StudyNotesTexts::definition,
         Regex("""^([^:]{2,60}):\s*(.+)$""") to StudyNotesTexts::definition,
         Regex("""^(.{2,60}?)\s+[-–—]\s+(.+)$""") to StudyNotesTexts::definition
     )
     private val commonWords = setOf(
         "sobre", "entre", "quando", "porque", "também", "depois", "antes", "ainda", "outro", "outra",
         "outros", "outras", "sempre", "nunca", "muito", "muitos", "muita", "muitas", "estudo", "estudei",
-        "aprendi", "revisei", "foram", "sendo", "tinha", "podem", "pode", "deve", "devem", "cada", "todos"
+        "aprendi", "revisei", "foram", "sendo", "tinha", "podem", "pode", "deve", "devem", "cada", "todos",
+        "about", "between", "because", "after", "before", "still", "other", "others", "always", "never",
+        "study", "studied", "learned", "reviewed", "being", "could", "should", "would", "every", "which",
+        "where", "there", "their", "these", "those", "through", "cuando", "también", "después", "todavía",
+        "otros", "otras", "siempre", "mucho", "muchos", "mucha", "muchas", "estudio", "estudié", "aprendí",
+        "repasé", "fueron", "siendo", "tenía", "pueden", "puede", "deben", "donde"
     )
+
+    private fun definedBy(verbs: String): Regex =
+        Regex("""^(.{2,60}?)\s+(?:$verbs)\s+(.+)$""", RegexOption.IGNORE_CASE)
 
     fun build(request: FlashcardGenerationRequest, texts: StudyNotesTexts): List<Flashcard> {
         val notes = this.notesOf(request)

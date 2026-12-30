@@ -4153,3 +4153,37 @@ do idioma) e T49 (servidor e IA). Só a T46 foi autorizada.
 
 **Estado: aprovada pelo usuário em 2026-12-30, que autorizou também T47 a T49
 com commit, PR e merge de cada uma.**
+
+
+## T47 — Textos em inglês e espanhol
+
+Branch `t47-ingles-e-espanhol`, a partir da `main` com a T46.
+
+### Alterações
+
+- `strings.xml` nos três idiomas: `values` (inglês, padrão para os demais
+  idiomas), `values-pt` (os textos que já existiam) e `values-es`.
+- O app segue o idioma do aparelho. Em inglês as datas usam o mês por extenso
+  ou abreviado (`Dec 7, 2026`), sem ambiguidade entre dia e mês.
+- `StudyNotesFlashcards` reconhece definições em português, inglês e espanhol.
+- `TranslationsTest` (novo): os três arquivos têm os mesmos textos e parâmetros.
+- Os testes instrumentados que fixavam `pt-BR` seguem o idioma do aparelho.
+
+### Testes e resultados
+
+- `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: 0 erros. O lint avisa da quantidade `many` em português e
+  espanhol, que só vale para milhões e não ocorre no app.
+- Emulador temporário API 37 sem rede, em inglês e com o sistema em espanhol:
+  `BookshelfUiTest`, `ManualStudyOfflineE2eTest` e `CalendarStudyOfflineE2eTest`
+  OK. Em inglês, também `StudyNotesTextsTest`.
+- Capturas de `DesignScreenshotsTest` em inglês e espanhol conferidas: sem texto
+  cortado nas telas principais.
+
+### Pendências
+
+- Mensagens do servidor, e-mails e flashcards do Gemini: T49.
+- Branches abertas que acrescentam textos em `values/strings.xml` (como a T45)
+  precisam levá-los aos três arquivos.
+
+**Estado: concluída, com PR e merge autorizados pelo usuário em 2026-12-30.**

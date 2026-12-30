@@ -12,7 +12,6 @@ import com.example.myapplication.feature.study.data.sync.PendingSyncChange
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -106,7 +105,7 @@ class ManualStudyOfflineE2eTest : OfflineStudyUiTest() {
         this.click(subject, scroll = true)
         this.awaitVisible(this.context.getString(R.string.subject_history_title))
         this.awaitVisible(summary)
-        val historyDate = studyDate.format(DateTimeFormatter.ofPattern("dd 'de' MMMM 'de' yyyy", this.locale))
+        val historyDate = this.format(studyDate, R.string.date_format_history)
         this.awaitVisible(historyDate)
         this.awaitVisible(this.context.resources.getQuantityString(R.plurals.study_entry_sessions_and_duration, 1, 1, 25))
         this.assertOneVisible(this.context.getString(R.string.delete_study_accessibility, subject))
