@@ -85,10 +85,10 @@ public class GeminiFlashcardGenerator {
         this.endpoint = endpoint;
         this.timeout = timeout;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        this.prompt = new ClassPathResource("prompts/flashcards-v4.txt").getContentAsString(StandardCharsets.UTF_8);
-        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v3.txt")
+        this.prompt = new ClassPathResource("prompts/flashcards-v5.txt").getContentAsString(StandardCharsets.UTF_8);
+        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v4.txt")
                 .getContentAsString(StandardCharsets.UTF_8);
-        this.refreshPrompt = new ClassPathResource("prompts/flashcard-refresh-v1.txt")
+        this.refreshPrompt = new ClassPathResource("prompts/flashcard-refresh-v2.txt")
                 .getContentAsString(StandardCharsets.UTF_8);
     }
 
@@ -231,7 +231,8 @@ public class GeminiFlashcardGenerator {
             List<NotionSource> notionSources) {
 
         var items = notionSources.isEmpty() ? CARD_SCHEMA : SOURCED_CARD_SCHEMA;
-        byte[] body = this.call(accountId, quotaKey, this.prompt, studyMaterial, length, maximumLength,
+        String localizedPrompt = this.prompt.replace("{language}", RequestLanguage.current().nameInPrompt());
+        byte[] body = this.call(accountId, quotaKey, localizedPrompt, studyMaterial, length, maximumLength,
                 Map.of("type", "array", "minItems", 1, "maxItems", cardCount, "items", items));
 
         return this.geminiFlashcardResponse.parse(body, subject, cardCount, previousQuestions, notionSources);
