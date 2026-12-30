@@ -115,6 +115,14 @@ A tela **Assuntos** mostra **Minha estante**: cada assunto estudado é um livro 
 
 O detalhe do assunto mostra os registros do mais recente para o mais antigo, com data, descrição, sessões e duração. Um registro pode ser apagado após confirmação. A exclusão é permanente no histórico local. Se era o último registro daquele assunto, o calendário de revisão do assunto também é removido; se ainda houver outros registros, a revisão é mantida.
 
+### Começar estudo
+
+- Em **Começar estudo** ficam o assunto, as **Fontes do Notion** dele e a escolha entre **Pomodoro** e **Flashcards**. O Pomodoro vem escolhido, e seus campos de tempo só aparecem com ele.
+- As páginas podem ser vinculadas a um assunto ainda sem estudos. O vínculo é o mesmo da tela do assunto em **Flashcards**, com o limite de cinco páginas, e vale para as próximas revisões.
+- **Flashcards** é liberado quando o assunto tem pelo menos cinco cartões salvos, mesmo sem rede ou sem conta, ou quando os resumos de estudos e as páginas rendem pelo menos cinco perguntas, cerca de 1.000 caracteres. A medida é feita no servidor, sem usar o Gemini nem a cota. Sem isso, a opção fica desativada e a tela diz o que falta, com **Conferir de novo**.
+- O estudo com flashcards segue as regras da revisão com flashcards, descritas na seção 5, inclusive a permissão antes de gerar perguntas.
+- Os estudos agendados continuam abrindo no Pomodoro.
+
 ## 4. Pomodoro
 
 Uma sessão Pomodoro possui um assunto, duração de estudo, duração de intervalo e quantidade de sessões. Os valores padrão são **25 minutos**, **5 minutos** e **4 sessões**.
@@ -236,7 +244,7 @@ Na primeira vez em que a conta for gerar perguntas em uma revisão neste aparelh
 
 A primeira revisão de cada assunto tem dez perguntas. Ao terminar, a quantidade da próxima aumenta em duas quando pelo menos um terço foi **Errei** ou metade foi **Errei** ou **Difícil**. Ela diminui em duas quando pelo menos 80% foi **Fácil**. O intervalo é de 5 a 20.
 
-O mesmo critério define o calendário: um terço de **Errei** volta ao primeiro intervalo, metade de **Errei** ou **Difícil** mantém o intervalo e os demais casos avançam. A conclusão é gravada uma única vez, com as avaliações, a quantidade, a revisão e o registro de estudo na mesma transação. Sair antes do fim pede confirmação quando há respostas, não altera o calendário, e os cartões gerados ficam para a próxima vez. A barra inferior fica oculta durante a revisão.
+O mesmo critério define o calendário: um terço de **Errei** volta ao primeiro intervalo, metade de **Errei** ou **Difícil** mantém o intervalo e os demais casos avançam. Num assunto ainda sem calendário, a primeira revisão fica para o dia seguinte, qualquer que seja o resultado. A conclusão é gravada uma única vez, com as avaliações, a quantidade, a revisão e o registro de estudo na mesma transação. Sair antes do fim pede confirmação quando há respostas, não altera o calendário, e os cartões gerados ficam para a próxima vez. A barra inferior fica oculta durante a revisão.
 
 Em **Assuntos → Flashcards**, **Revisar este assunto** abre a mesma revisão. Antes da data prevista, ela salva as avaliações e a quantidade, mas mantém a data e o intervalo do calendário.
 

@@ -411,12 +411,14 @@ private fun GenerateChoice(title: String, help: String, onClick: () -> Unit) {
 
 /** [connections] is null while unknown, for example offline; then no link is called disconnected. */
 @Composable
-private fun NotionSourcesCard(
+internal fun NotionSourcesCard(
     sources: List<SubjectNotionSource>,
     connections: List<NotionConnection>?,
     canLink: Boolean,
     onLink: () -> Unit,
-    onUnlink: (SubjectNotionSource) -> Unit
+    onUnlink: (SubjectNotionSource) -> Unit,
+    emptyText: String = stringResource(R.string.flashcards_notion_sources_empty),
+    linkEnabled: Boolean = true
 ) {
     SurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
@@ -429,7 +431,7 @@ private fun NotionSourcesCard(
 
             if (sources.isEmpty()) {
                 Text(
-                    stringResource(R.string.flashcards_notion_sources_empty),
+                    emptyText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -458,7 +460,9 @@ private fun NotionSourcesCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                else -> QuietButton(text = stringResource(R.string.flashcards_notion_link_page), onClick = onLink)
+                else -> QuietButton(
+                    text = stringResource(R.string.flashcards_notion_link_page), onClick = onLink, enabled = linkEnabled
+                )
             }
         }
     }
@@ -574,7 +578,7 @@ private fun FlashcardLine(
  * Pages of other accounts stay linked and count toward the limit.
  */
 @Composable
-private fun NotionLinkDialog(
+internal fun NotionLinkDialog(
     subject: String,
     sources: List<SubjectNotionSource>,
     notionPageSourceProvider: NotionPageSourceProvider,

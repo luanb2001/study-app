@@ -226,7 +226,7 @@
     <string name="active_session_title">Sessão em andamento</string>
     <string name="notifications">Notificações</string>
     <string name="view_all">Ver todas</string>
-    <string name="start_study_subtitle">Defina o assunto e as configurações do Pomodoro.</string>
+    <string name="start_study_subtitle">Escolha o assunto e como quer estudar.</string>
     <string name="your_plan">Seu plano</string>
     <string name="choose_plan_item">Selecione um item do plano</string>
     <string name="start_review">Começar revisão</string>
@@ -617,6 +617,23 @@
     <string name="break_duration">Intervalo (min)</string>
     <string name="break_duration_short">Intervalo (min)</string>
     <string name="number_of_sessions">Número de sessões</string>
+    <string name="start_study_prompt">O que você vai estudar?</string>
+    <string name="study_notion_empty">Opcional. Vincule uma página para estudar o texto dela com flashcards.</string>
+    <string name="study_notion_subject_first">Digite o assunto para vincular uma página.</string>
+    <string name="study_method_title">Como quer estudar?</string>
+    <string name="study_method_pomodoro">Pomodoro</string>
+    <string name="study_method_flashcards">Flashcards</string>
+    <string name="study_flashcards_saved">Este assunto já tem cartões suficientes para estudar com flashcards.</string>
+    <plurals name="study_flashcards_estimate">
+        <item quantity="one">O conteúdo deste assunto rende cerca de %1$d pergunta.</item>
+        <item quantity="other">O conteúdo deste assunto rende cerca de %1$d perguntas.</item>
+    </plurals>
+    <string name="study_flashcards_signed_out">Entre na sua conta para criar flashcards a partir do Notion e dos seus estudos.</string>
+    <string name="study_flashcards_no_material">Para estudar com flashcards, vincule uma página do Notion.</string>
+    <string name="study_flashcards_too_little">Ainda há pouco texto para flashcards. Eles são liberados com cerca de 1.000 caracteres.</string>
+    <string name="study_flashcards_checking">Conferindo se o conteúdo é suficiente para flashcards…</string>
+    <string name="study_flashcards_check_again">Conferir de novo</string>
+    <string name="study_flashcards_help">Você responde perguntas sobre este assunto. As que faltarem são criadas com o Google Gemini, e a quantidade se ajusta às suas respostas.</string>
     <string name="study_prompt">O que você estudou?</string>
     <string name="subject_example">Ex: Java Streams</string>
     <string name="learning_prompt">O que você aprendeu?</string>

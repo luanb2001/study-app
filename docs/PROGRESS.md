@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-23 (America/Sao_Paulo).
+Atualizado em 2026-12-30 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -4104,3 +4104,47 @@ atividade" e o mês "dez" não estava escrito.
   visível nos dois temas.
 
 **Estado: aguardando aprovação do usuário.**
+
+
+## T45 — Estudar com flashcards ao começar um estudo
+
+Pedido do usuário (2026-12-30): usar flashcards também ao iniciar um estudo,
+vincular o assunto a uma página do Notion e liberar o estudo por flashcards
+quando a página já tiver informações suficientes. Opções comparadas no artifact
+"Estudar com flashcards"; aprovada a **opção A** (escolha na mesma tela) com as
+regras propostas.
+
+### Alterações
+
+- `StartStudyScreen`: assunto, Fontes do Notion e a escolha Pomodoro ou
+  Flashcards. O Pomodoro vem escolhido, para que o fim da conferência não mude o
+  que o botão abre. Reutiliza `NotionSourcesCard` e `NotionLinkDialog` da tela
+  do assunto; abre a revisão com flashcards já existente.
+- `StudyMethodChoice.kt` (novo): seletor dos métodos e o que falta para liberar.
+- `FlashcardStudyAvailability.kt` (novo): libera com 5 cartões salvos ou com
+  material para 5 perguntas, medido por `/api/flashcards/material-size`, sem
+  Gemini. Conexão do Notion perdida: mede só os estudos, como na revisão.
+- `StudyDatabase.completeFlashcardReviewAndEnqueue`: assunto sem calendário tem
+  a primeira revisão no dia seguinte (antes, ir bem pulava para 7 dias). Vale
+  também para a primeira revisão aberta em Assuntos → Flashcards.
+- O backend não mudou. Estudos agendados continuam abrindo no Pomodoro.
+
+### Testes e resultados
+
+- `:app:testDebugUnitTest`: 60 testes, sem falhas (4 novos em
+  `FlashcardStudyCheckTest`). `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem erros (114 avisos no projeto, nenhum nos arquivos novos nem
+  em `StartStudyScreen`).
+- Emulador API 37 sem rede, `adb shell am instrument`: `StartStudyUiTest` (2,
+  nova) e `FlashcardSubjectsUiTest` (2) OK; `FlashcardReviewUiTest`,
+  `StudyReviewIdentityTest` e `LocalStudyRepositoryAtomicityTest`: 37 OK.
+- Tela conferida por captura no tema claro.
+
+### Pendências
+
+- Notion e Gemini reais não usados: os testes usam respostas simuladas.
+- Suíte instrumentada completa, tema escuro e TalkBack não verificados.
+- Depende do backend com `/material-size` (T43) publicado no Render. Sem ele, só
+  os assuntos com 5 cartões salvos são liberados.
+
+**Estado: implementada; aguardando aprovação do usuário.**

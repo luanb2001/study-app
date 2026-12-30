@@ -574,7 +574,11 @@ fun AppNavigation(
                 initialSubject = backStackEntry.arguments
                     ?.getString(Routes.SUBJECT_ARGUMENT)
                     .orEmpty(),
+                studyRepository = studyRepository,
+                flashcardGenerator = remoteFlashcardGenerator,
+                notionPageSourceProvider = remoteFlashcardGenerator as? NotionPageSourceProvider,
                 onBack = { navController.popBackStack() },
+                onStartFlashcards = { subject -> navController.navigate(Routes.flashcardReview(subject)) },
                 onStartStudy = { subject, durationMinutes, breakMinutes, sessions ->
                     navigateToPomodoro(
                         navController,
