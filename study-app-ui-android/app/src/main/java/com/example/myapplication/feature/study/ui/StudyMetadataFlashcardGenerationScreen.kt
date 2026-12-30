@@ -8,6 +8,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
 import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_COUNT
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.components.dateFormatter
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import com.example.myapplication.ui.design.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +45,6 @@ import com.example.myapplication.feature.study.domain.prepareStudyFlashcardReque
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.ui.theme.spacing
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @Composable
@@ -130,9 +130,7 @@ internal fun StudyMetadataFlashcardGenerationScreen(
         return
     }
 
-    val dateFormatter = remember {
-        DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
-    }
+    val dateFormatter = dateFormatter(R.string.date_format_numeric)
     Column(
         modifier = Modifier
             .fillMaxSize()

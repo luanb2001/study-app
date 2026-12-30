@@ -2,6 +2,7 @@ package com.example.myapplication.feature.study.ui
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import com.example.myapplication.ui.components.dateFormatter
 import com.example.myapplication.ui.design.RoundIconButton
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import com.example.myapplication.ui.design.StudyTextField
@@ -53,8 +54,6 @@ import com.example.myapplication.ui.theme.spacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.UUID
 
 @Composable
@@ -170,9 +169,7 @@ fun RegisterStudiedStudyScreen(
         Spacer(modifier = Modifier.height(MaterialTheme.spacing.medium))
 
         StudyTextField(
-            value = selectedDate.format(
-                DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
-            ),
+            value = selectedDate.format(dateFormatter(R.string.date_format_numeric)),
             onValueChange = {},
             modifier = Modifier.fillMaxWidth(),
             fieldModifier = Modifier.keepVisibleWhileTyping(),

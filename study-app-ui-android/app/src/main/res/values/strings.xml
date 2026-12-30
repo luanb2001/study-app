@@ -1,5 +1,45 @@
 <resources>
     <string name="app_name">Study App</string>
+    <!-- Idioma dos textos deste arquivo; as datas seguem o mesmo idioma. -->
+    <string name="app_language_tag">pt-BR</string>
+    <!-- Formatos de data (java.time): cada idioma define a própria ordem. -->
+    <string name="date_format_numeric">dd/MM/yyyy</string>
+    <string name="date_format_day_and_month">dd/MM</string>
+    <string name="date_format_short">dd MMM yyyy</string>
+    <string name="date_format_weekday">EEEE, d \'de\' MMMM</string>
+    <string name="date_format_long">d \'de\' MMMM \'de\' yyyy</string>
+    <string name="date_format_long_without_year">d \'de\' MMMM</string>
+    <string name="date_format_history">dd \'de\' MMMM \'de\' yyyy</string>
+    <string name="date_format_calendar_title">MMMM yyyy</string>
+    <string name="date_format_month_and_year">MMMM \'de\' yyyy</string>
+    <string name="date_format_month">MMMM</string>
+    <string name="date_format_month_abbreviation">MMM</string>
+    <!-- Período na estante: "7–13 dez" e "28 nov – 4 dez". -->
+    <string name="shelf_days_in_month">%1$d–%2$d %3$s</string>
+    <string name="shelf_days_across_months">%1$d %2$s – %3$d %4$s</string>
+    <!-- Cartões criados no aparelho a partir dos resumos, sem IA. -->
+    <string name="notes_card_meaning">O que significa %1$s?</string>
+    <string name="notes_card_purpose">Para que serve %1$s?</string>
+    <string name="notes_card_plural_definition">O que são %1$s?</string>
+    <string name="notes_card_definition">O que é %1$s?</string>
+    <string name="notes_card_gap">Complete: %1$s</string>
+    <string name="notes_card_studied_on">O que você estudou de %1$s em %2$s?</string>
+    <string name="notes_card_progress">Quanto você já se dedicou a %1$s?</string>
+    <string name="notes_card_progress_answer">%1$s, %2$s e %3$s, %4$s.</string>
+    <plurals name="notes_card_studies">
+        <item quantity="one">%1$d estudo</item>
+        <item quantity="other">%1$d estudos</item>
+    </plurals>
+    <plurals name="notes_card_sessions">
+        <item quantity="one">%1$d sessão</item>
+        <item quantity="other">%1$d sessões</item>
+    </plurals>
+    <string name="notes_card_on_day">em %1$s</string>
+    <string name="notes_card_between_days">de %1$s a %2$s</string>
+    <string name="notes_card_main_idea">Qual foi a ideia principal que você estudou em %1$s?</string>
+    <string name="notes_card_explain">Explique %1$s com suas palavras, como se ensinasse alguém.</string>
+    <string name="notes_card_doubt">Que dúvida sobre %1$s você ainda precisa resolver?</string>
+    <string name="notes_card_without_notes">Escreva um resumo ao registrar o próximo estudo de %1$s para ter respostas aqui.</string>
     <string name="account_auth_title">Sua conta Study App</string>
     <string name="account_auth_subtitle">Entre ou crie uma conta para manter seus estudos sincronizados e privados.</string>
     <string name="account_register_subtitle">Crie sua conta. Enviaremos um código para verificar seu e-mail.</string>

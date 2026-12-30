@@ -4106,6 +4106,55 @@ atividade" e o mês "dez" não estava escrito.
 **Estado: aguardando aprovação do usuário.**
 
 
+## T46 — Base para mais de um idioma
+
+Pedido do usuário (2026-12-30): traduzir o app para inglês, português do Brasil
+e espanhol. O trabalho foi dividido em T46 (base), T47 (traduções), T48 (escolha
+do idioma) e T49 (servidor e IA). Só a T46 foi autorizada.
+
+### Decisões
+
+- Numeração a partir de T46, por decisão do usuário: há outras sessões em
+  andamento e a T45 fica reservada.
+- As datas seguem o idioma dos textos carregados (`app_language_tag`), não o do
+  aparelho. Um aparelho em inglês não mostra data em inglês com tela em português.
+
+### Alterações
+
+- `ui/components/DateFormats.kt` (novo): `appLocale` e `dateFormatter`. As telas
+  Início, Calendário, Assuntos, Perfil e de estudos deixam de fixar `pt-BR`.
+- `strings.xml`: idioma, formatos de data, períodos da estante e textos dos
+  cartões criados no aparelho.
+- `StudyNotesFlashcards` recebe os textos por `StudyNotesTexts`;
+  `ResourceStudyNotesTexts` os lê dos recursos. O reconhecimento de definições
+  nos resumos continua só em português até a T47.
+- Mudança visível em português: o cartão de progresso com uma única sessão diz
+  "1 sessão" (antes, "1 sessões").
+- `APP_RULES.md` e `IMPLEMENTATION_PLAN.md` atualizados.
+
+### Testes e resultados
+
+- Android `testDebugUnitTest` (56 testes), `assembleDebug`,
+  `assembleDebugAndroidTest` e `lintDebug`: sem falhas.
+- Emulador temporário API 37, sem rede e em inglês (`en-US`), com o app zerado
+  antes de cada classe: `StudyNotesTextsTest` (novo) e `BookshelfUiTest` OK.
+- `ManualStudyOfflineE2eTest`: 7 de 9 execuções OK. As duas falhas foram na
+  espera pelo aviso "Salvando…", uma delas com um build em paralelo. Alternando
+  com o código original sem carga, ambos passaram 6 de 6.
+- `CalendarStudyOfflineE2eTest`: OK com a data em 11/01/2027. Em 30/12 falha
+  igual no código original: o teste procura o dia de hoje no seletor sem
+  considerar que o rótulo é diferente. Defeito do teste, não corrigido aqui.
+
+### Pendências
+
+- Mensagens do servidor, `AccountScreen` e `StudySyncWorker` não foram alterados:
+  outra sessão mexe neles e o restante pertence à T49.
+- T47 a T49.
+
+**Estado: aprovada pelo usuário em 2026-12-30, que autorizou também T47 a T49
+com commit, PR e merge de cada uma.**
+
+
 ## Correção — Sincronização silenciosa, mensagens em inglês e banco aberto
 
 Pedido do usuário (2026-12-30), após a conferência geral do código: corrigir os

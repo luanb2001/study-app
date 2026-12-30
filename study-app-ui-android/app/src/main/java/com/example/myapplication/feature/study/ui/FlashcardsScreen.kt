@@ -2,6 +2,7 @@ package com.example.myapplication.feature.study.ui
 
 import androidx.compose.ui.res.pluralStringResource
 import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.components.dateFormatter
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import com.example.myapplication.ui.design.RoundIconButton
@@ -60,7 +61,6 @@ import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.ui.theme.spacing
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun FlashcardsScreen(
@@ -81,9 +81,7 @@ fun FlashcardsScreen(
     }
     var isCompleted by remember(subject) { mutableStateOf(false) }
     var completedSchedule by remember(subject) { mutableStateOf<ReviewSchedule?>(null) }
-    val dateFormatter = remember {
-        DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
-    }
+    val dateFormatter = dateFormatter(R.string.date_format_numeric)
     Column(modifier = Modifier.fillMaxSize().padding(MaterialTheme.spacing.large)) {
         FlashcardReviewHeader(
             subject = subject,
