@@ -14,26 +14,29 @@ import com.example.myapplication.feature.study.ui.reviewStatusLabel
 import com.example.myapplication.feature.study.ui.studyTimeLabel
 import com.example.myapplication.feature.study.ui.BOOK_STAGES
 import com.example.myapplication.feature.study.ui.BookMarker
+import com.example.myapplication.ui.components.appLocale
+import com.example.myapplication.ui.components.dateFormatter
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val locale = Locale.forLanguageTag("pt-BR")
-private val shortMonth = DateTimeFormatter.ofPattern("MMM", locale)
-private val monthName = DateTimeFormatter.ofPattern("MMMM", locale)
-private val monthAndYear = DateTimeFormatter.ofPattern("MMMM 'de' yyyy", locale)
-
-internal fun fullMonthLabel(month: YearMonth): String = capitalize(month.atDay(1).format(monthAndYear))
+@Composable
+internal fun fullMonthLabel(month: YearMonth): String =
+    capitalize(month.atDay(1).format(dateFormatter(R.string.date_format_month_and_year)))
 
 /** "Dez" for a month and "7–13 dez" for a week. */
+@Composable
 internal fun blockName(block: ShelfBlock): String {
     val month = monthAbbreviation(block.end)
 
     return when {
         isWholeMonth(block) -> capitalize(month)
-        block.start.month == block.end.month -> "${block.start.dayOfMonth}–${block.end.dayOfMonth} $month"
-        else -> "${block.start.dayOfMonth} ${monthAbbreviation(block.start)} – ${block.end.dayOfMonth} $month"
+        block.start.month == block.end.month -> stringResource(
+            R.string.shelf_days_in_month, block.start.dayOfMonth, block.end.dayOfMonth, month
+        )
+        else -> stringResource(
+            R.string.shelf_days_across_months,
+            block.start.dayOfMonth, monthAbbreviation(block.start), block.end.dayOfMonth, month
+        )
     }
 }
 
@@ -69,6 +72,8 @@ internal fun bookcaseTitle(period: ShelfPeriod, blocks: List<ShelfBlock>): Strin
     else -> {
         val first = blocks.first().start
         val last = blocks.last().start
+        val monthAndYear = dateFormatter(R.string.date_format_month_and_year)
+        val monthName = dateFormatter(R.string.date_format_month)
         val start = first.format(if (first.year == last.year) monthName else monthAndYear)
         stringResource(R.string.shelf_month_range, capitalize(start), last.format(monthAndYear))
     }
@@ -105,6 +110,13 @@ private fun reviewWithStage(book: ShelfBook, today: LocalDate): String {
 private fun isWholeMonth(block: ShelfBlock): Boolean =
     block.start.dayOfMonth == 1 && block.end == YearMonth.from(block.start).atEndOfMonth()
 
-private fun monthAbbreviation(date: LocalDate): String = date.format(shortMonth).removeSuffix(".")
+@Composable
+private fun monthAbbreviation(date: LocalDate): String =
+    date.format(dateFormatter(R.string.date_format_month_abbreviation)).removeSuffix(".")
 
-private fun capitalize(text: String): String = text.replaceFirstChar { it.titlecase(locale) }
+@Composable
+private fun capitalize(text: String): String {
+    val locale = appLocale()
+
+    return text.replaceFirstChar { it.titlecase(locale) }
+}

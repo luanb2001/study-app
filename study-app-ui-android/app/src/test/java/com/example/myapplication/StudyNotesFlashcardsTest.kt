@@ -3,7 +3,10 @@ package com.example.myapplication
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.StudyNotesFlashcards
+import com.example.myapplication.feature.study.domain.StudyNotesProgress
+import com.example.myapplication.feature.study.domain.StudyNotesTexts
 import java.time.LocalDate
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,11 +23,12 @@ class StudyNotesFlashcardsTest {
         val cards = StudyNotesFlashcards.build(
             this.request(
                 FlashcardStudyMetadata(this.first, "Índice é uma estrutura que acelera buscas. NoSQL: bancos sem esquema fixo.", 50, 2)
-            )
+            ),
+            FakeStudyNotesTexts
         )
 
-        assertTrue(cards.any { it.question == "O que é Índice?" && it.answer == "Uma estrutura que acelera buscas" })
-        assertTrue(cards.any { it.question == "O que é NoSQL?" && it.answer == "Bancos sem esquema fixo" })
+        assertTrue(cards.any { it.question == "definition Índice" && it.answer == "Uma estrutura que acelera buscas" })
+        assertTrue(cards.any { it.question == "definition NoSQL" && it.answer == "Bancos sem esquema fixo" })
     }
 
     @Test
@@ -33,29 +37,31 @@ class StudyNotesFlashcardsTest {
             this.request(
                 FlashcardStudyMetadata(this.last, "Transações garantem atomicidade entre várias operações do banco.", 25, 1),
                 FlashcardStudyMetadata(this.first, "", 75, 3)
-            )
+            ),
+            FakeStudyNotesTexts
         )
-        val progress = cards.single { it.question == "Quanto você já se dedicou a Database?" }
+        val progress = cards.single { it.question == "progress Database" }
 
-        assertEquals("2 estudos, 4 sessões e 1 h 40 min, de 01/12/2026 a 07/12/2026.", progress.answer)
-        assertTrue(cards.any { it.question == "O que você estudou de Database em 07/12/2026?" })
-        assertTrue(cards.none { it.question.contains("01/12/2026") })
+        assertEquals("2 studies, 4 sessions, 100 minutes, 2026-12-01 to 2026-12-07", progress.answer)
+        assertTrue(cards.any { it.question == "studied Database on 2026-12-07" })
+        assertTrue(cards.none { it.question.contains("2026-12-01") })
     }
 
     @Test
     fun longSentencesBecomeGapsWithTheirMostSpecificWordHidden() {
         val cards = StudyNotesFlashcards.build(
-            this.request(FlashcardStudyMetadata(this.first, "Usei normalização para remover dados duplicados das tabelas", 30, 1))
+            this.request(FlashcardStudyMetadata(this.first, "Usei normalização para remover dados duplicados das tabelas", 30, 1)),
+            FakeStudyNotesTexts
         )
-        val gap = cards.single { it.question.startsWith("Complete:") }
+        val gap = cards.single { it.question.startsWith("gap ") }
 
-        assertEquals("Complete: Usei _____ para remover dados duplicados das tabelas", gap.question)
+        assertEquals("gap Usei _____ para remover dados duplicados das tabelas", gap.question)
         assertTrue(gap.answer.startsWith("normalização"))
     }
 
     @Test
     fun withoutNotesThereAreStillThreeCardsAboutTheSubject() {
-        val cards = StudyNotesFlashcards.build(this.request())
+        val cards = StudyNotesFlashcards.build(this.request(), FakeStudyNotesTexts)
 
         assertEquals(3, cards.size)
         assertTrue(cards.all { it.question.contains("Database") })
@@ -65,9 +71,28 @@ class StudyNotesFlashcardsTest {
     fun theCardCountIsRespected() {
         val notes = (1..30).joinToString(". ") { "Conceito$it é a definição número $it" }
         val cards = StudyNotesFlashcards.build(
-            this.request(FlashcardStudyMetadata(this.first, notes, 30, 1)).copy(cardCount = 5)
+            this.request(FlashcardStudyMetadata(this.first, notes, 30, 1)).copy(cardCount = 5),
+            FakeStudyNotesTexts
         )
 
         assertEquals(5, cards.size)
     }
+}
+
+/** Texts that only show which one was chosen; the real ones are checked in StudyNotesTextsTest. */
+private object FakeStudyNotesTexts : StudyNotesTexts {
+    override val locale: Locale = Locale.ROOT
+
+    override fun meaning(term: String) = "meaning $term"
+    override fun purpose(term: String) = "purpose $term"
+    override fun pluralDefinition(term: String) = "plural definition $term"
+    override fun definition(term: String) = "definition $term"
+    override fun gap(sentence: String) = "gap $sentence"
+    override fun studiedOn(subject: String, date: LocalDate) = "studied $subject on $date"
+    override fun progressQuestion(subject: String) = "progress $subject"
+    override fun progressAnswer(progress: StudyNotesProgress) =
+        "${progress.studies} studies, ${progress.sessions} sessions, ${progress.minutes} minutes, " +
+            "${progress.firstDay} to ${progress.lastDay}"
+    override fun reflections(subject: String) = listOf("idea $subject", "explain $subject", "doubt $subject")
+    override fun withoutNotes(subject: String) = "no notes $subject"
 }

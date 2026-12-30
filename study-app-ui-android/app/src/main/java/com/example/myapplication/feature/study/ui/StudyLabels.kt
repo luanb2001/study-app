@@ -7,10 +7,9 @@ import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import com.example.myapplication.feature.study.domain.StudyShelf
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
+import com.example.myapplication.ui.components.dateFormatter
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /** Review stages of a subject: one per interval of [SpacedRepetitionSchedule]. */
 const val BOOK_STAGES = 4
@@ -46,10 +45,13 @@ internal fun futureDateLabel(date: LocalDate, today: LocalDate): String =
     if (date == today.plusDays(1)) {
         stringResource(R.string.date_tomorrow)
     } else {
-        val pattern = if (date.isBefore(today.plusMonths(MONTHS_WITHOUT_YEAR))) "d 'de' MMMM" else "d 'de' MMMM 'de' yyyy"
-        stringResource(
-            R.string.date_on, date.format(DateTimeFormatter.ofPattern(pattern, Locale.forLanguageTag("pt-BR")))
-        )
+        val pattern = if (date.isBefore(today.plusMonths(MONTHS_WITHOUT_YEAR))) {
+            R.string.date_format_long_without_year
+        } else {
+            R.string.date_format_long
+        }
+
+        stringResource(R.string.date_on, date.format(dateFormatter(pattern)))
     }
 
 @Composable

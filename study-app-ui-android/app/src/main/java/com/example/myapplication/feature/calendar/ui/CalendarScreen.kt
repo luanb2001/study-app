@@ -9,6 +9,8 @@ import androidx.compose.material.icons.outlined.EditCalendar
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.components.appLocale
+import com.example.myapplication.ui.components.dateFormatter
 import com.example.myapplication.ui.design.CalendarDay
 import com.example.myapplication.ui.design.CalendarDayState
 import com.example.myapplication.ui.design.FloatingTextButton
@@ -96,10 +98,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
-
-private val calendarDayDescription = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)
-    .withLocale(Locale.forLanguageTag("pt-BR"))
 
 @Composable
 fun CalendarScreen(
@@ -120,7 +118,6 @@ fun CalendarScreen(
     var studyPendingDeletion by rememberSaveable { mutableStateOf<String?>(null) }
     var schedulePendingCancellation by rememberSaveable { mutableStateOf<String?>(null) }
     val selectedDate = LocalDate.parse(selectedDateValue)
-    val locale = Locale.forLanguageTag("pt-BR")
     val studyRecords = studyRepository.all().groupBy { it.date }
     val scheduledRecords = studyRepository.scheduled().groupBy { it.date }
     val reviewRecords = studyRepository.reviewSchedules().groupBy { it.dueDate }
@@ -264,13 +261,12 @@ private fun CalendarSelectedDayCard(
     onCancelScheduledStudy: (ScheduledStudy) -> Unit,
     onRescheduleReview: suspend (String, LocalDate) -> Boolean
 ) {
-    val locale = Locale.forLanguageTag("pt-BR")
     SurfaceCard {
         Column {
             Text(
                 text = stringResource(
                     R.string.calendar_selected_day,
-                    selectedDate.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", locale))
+                    selectedDate.format(dateFormatter(R.string.date_format_numeric))
                 ),
                 modifier = Modifier.semantics { heading() },
                 style = StudyTextStyles.cardTitle,
@@ -408,7 +404,7 @@ private fun CalendarMonthCard(
     onNextMonth: () -> Unit,
     onSelectDate: (LocalDate) -> Unit
 ) {
-    val locale = Locale.forLanguageTag("pt-BR")
+    val locale = appLocale()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -421,7 +417,7 @@ private fun CalendarMonthCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", locale))
+                    text = month.format(dateFormatter(R.string.date_format_calendar_title))
                         .replaceFirstChar { it.titlecase(locale) },
                     modifier = Modifier.weight(1f).semantics { heading() },
                     style = StudyTextStyles.screenTitle.copy(fontSize = 22.sp, lineHeight = 28.sp),
@@ -576,7 +572,7 @@ private fun CalendarDay(
         state = if (isToday) CalendarDayState.TODAY else CalendarDayState.NORMAL,
         selected = isSelected,
         markers = markers,
-        description = date.format(calendarDayDescription),
+        description = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(appLocale())),
         onClick = onClick,
         modifier = modifier
     )
@@ -622,7 +618,7 @@ private fun ReviewScheduleRow(
     onReschedule: suspend (LocalDate) -> Boolean
 ) {
     var showDatePicker by rememberSaveable(review.id) { mutableStateOf(false) }
-    val dateFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR"))
+    val dateFormatter = dateFormatter(R.string.date_format_numeric)
 
     DayItem(
         title = review.subject,

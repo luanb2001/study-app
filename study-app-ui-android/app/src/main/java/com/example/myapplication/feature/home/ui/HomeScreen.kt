@@ -63,6 +63,8 @@ import com.example.myapplication.ui.components.SectionHeader
 import com.example.myapplication.ui.components.StatTile
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.components.TextLink
+import com.example.myapplication.ui.components.appLocale
+import com.example.myapplication.ui.components.dateFormatter
 import com.example.myapplication.ui.design.DueTag
 import com.example.myapplication.ui.design.DueTagKind
 import com.example.myapplication.ui.design.HeroCard
@@ -81,10 +83,8 @@ import com.example.myapplication.ui.theme.spacing
 import com.example.myapplication.ui.theme.tabularNumbers
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
 private const val MAX_PILE = 4
 private const val MAX_UPCOMING_REVIEWS = 3
@@ -150,11 +150,11 @@ private val CARD_GAP = 12.dp
 
 @Composable
 private fun HomeHeader(reviewCount: Int, today: LocalDate) {
-    val locale = Locale.forLanguageTag("pt-BR")
+    val locale = appLocale()
 
     Column(Modifier.padding(bottom = 4.dp)) {
         Text(
-            text = today.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", locale))
+            text = today.format(dateFormatter(R.string.date_format_weekday))
                 .replaceFirstChar { it.titlecase(locale) },
             style = StudyTextStyles.secondary,
             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -344,7 +344,7 @@ private fun UpcomingReviews(reviews: List<ReviewSchedule>, today: LocalDate) {
 /** This week from Monday: the days with study, the streak and the time studied. */
 @Composable
 private fun WeekOverview(studies: List<StudyEntry>, today: LocalDate) {
-    val locale = Locale.forLanguageTag("pt-BR")
+    val locale = appLocale()
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val week = (0 until DAYS_PER_WEEK).map { monday.plusDays(it) }
     val studyDates = studies.map { it.date }.toSet()
@@ -398,7 +398,7 @@ private fun ScheduledStudyRow(study: ScheduledStudy, today: LocalDate, enabled: 
     val date = if (study.date == today) {
         stringResource(R.string.calendar_today_status)
     } else {
-        study.date.format(DateTimeFormatter.ofPattern("dd/MM", Locale.forLanguageTag("pt-BR")))
+        study.date.format(dateFormatter(R.string.date_format_day_and_month))
     }
     val startLabel = stringResource(R.string.start)
 

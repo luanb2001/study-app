@@ -1,6 +1,7 @@
 package com.example.myapplication.feature.study.ui
 
 import androidx.compose.runtime.produceState
+import com.example.myapplication.ui.components.dateFormatter
 import com.example.myapplication.ui.design.PrimaryButton
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
@@ -45,7 +46,6 @@ import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.ui.components.ConfirmActionDialog
 import com.example.myapplication.ui.theme.spacing
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.UUID
 import java.time.Instant
 
@@ -98,7 +98,7 @@ internal fun FlashcardReviewScreen(
     var saveFailed by remember(subject) { mutableStateOf(false) }
     val isCompleted = !preparing && cards.isNotEmpty() && ratings.size == cards.size
     val hasUnsavedAnswers = ratings.isNotEmpty() && result == null && (!isCompleted || saveFailed)
-    val dateFormatter = remember { DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.forLanguageTag("pt-BR")) }
+    val dateFormatter = dateFormatter(R.string.date_format_numeric)
     val cardShownAt = rememberSaveable(subject, cards.getOrNull(ratings.size)?.id) { SystemClock.elapsedRealtime() }
     val requestExit = { if (hasUnsavedAnswers) showExitConfirmation = true else onBack() }
 
