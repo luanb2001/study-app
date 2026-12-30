@@ -1,12 +1,12 @@
 package com.studyapp.backend.service;
 
 enum AccountEmailMessage {
-    VERIFICATION("Verify your Study App email",
-            "Your Study App verification code is %s. It expires in 15 minutes. "
-                    + "If you did not create this account, ignore this email."),
-    PASSWORD_RESET("Reset your Study App password",
-            "Your Study App password reset code is %s. It expires in 15 minutes. "
-                    + "If you did not request this change, ignore this email.");
+    VERIFICATION("Confirme seu e-mail no Study App",
+            "Seu código de verificação do Study App é %s. Ele vale por 15 minutos. "
+                    + "Se você não criou esta conta, ignore este e-mail."),
+    PASSWORD_RESET("Redefina sua senha do Study App",
+            "Seu código para redefinir a senha do Study App é %s. Ele vale por 15 minutos. "
+                    + "Se você não pediu essa mudança, ignore este e-mail.");
 
     private final String subject;
     private final String template;

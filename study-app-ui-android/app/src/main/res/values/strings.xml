@@ -36,6 +36,12 @@
     <string name="account_already_have_account">Já tenho uma conta</string>
     <string name="account_need_account">Criar uma conta nova</string>
     <string name="account_unexpected_response">O servidor retornou uma resposta inválida.</string>
+    <string name="account_invalid_credentials">E-mail ou senha incorretos.</string>
+    <string name="account_email_not_verified">Confirme seu e-mail antes de entrar. Se precisar, peça um novo código de verificação.</string>
+    <string name="account_invalid_email_or_password">Confira o e-mail e use uma senha de 8 a 72 caracteres.</string>
+    <string name="account_invalid_email">Confira o e-mail informado.</string>
+    <string name="account_invalid_code">Código inválido ou vencido. Confira ou peça outro código.</string>
+    <string name="account_invalid_code_or_password">Confira o código, que vale por 15 minutos, e use uma senha de 8 a 72 caracteres.</string>
     <string name="account_rate_limited">Muitas tentativas. Aguarde antes de tentar novamente.</string>
     <string name="account_link_failed">Não foi possível vincular os dados deste aparelho. Tente entrar novamente.</string>
     <string name="account_loading">Carregando a sessão da conta…</string>
@@ -87,6 +93,8 @@
     </plurals>
     <string name="sync_error_label">Sincronização pausada: %1$s</string>
     <string name="sync_error_auth_required">Sua sessão expirou. Saia e entre novamente para retomar a sincronização.</string>
+    <string name="sync_error_unknown_data">O servidor enviou dados que esta versão do aplicativo não reconhece. Atualize o Study App para voltar a sincronizar. Seus registros continuam salvos neste aparelho.</string>
+    <string name="sync_error_refused">o servidor recusou o envio (erro %1$d).</string>
     <string name="sync_error_conflict">Há alterações conflitantes. Toque para comparar e escolher qual manter.</string>
     <string name="sync_rejected_banner">Uma alteração bloqueou a sincronização. Toque para corrigir ou descartar o envio.</string>
     <string name="sync_rejected_title">Alteração pendente inválida</string>

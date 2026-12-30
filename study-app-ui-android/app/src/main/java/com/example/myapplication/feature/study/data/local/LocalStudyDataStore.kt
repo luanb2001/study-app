@@ -16,7 +16,7 @@ class LocalStudyDataStore(
     private val accountId: String =
         AccountSessionStore(context).load()?.accountId
             ?: DeviceIdentityStore(context).installationId(),
-    private val studyDatabase: StudyDatabase = StudyDatabase(context)
+    private val studyDatabase: StudyDatabase = StudyDatabase.shared(context)
 ) {
 
     fun flashcards() = this.studyDatabase.loadFlashcards(this.accountId)

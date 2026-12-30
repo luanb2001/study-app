@@ -1737,6 +1737,16 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         .put("intervalIndex", intervalIndex)
 
     companion object {
+        private var sharedInstance: StudyDatabase? = null
+
+        /**
+         * The connection kept for the whole process by the screens and the reminder. Never close it: a write can
+         * still be running when a screen leaves. Short jobs can open their own instance with `use`.
+         */
+        @Synchronized
+        fun shared(context: Context): StudyDatabase =
+            this.sharedInstance ?: StudyDatabase(context).also { this.sharedInstance = it }
+
         const val STUDY = "STUDY"
         const val SCHEDULED_STUDY = "SCHEDULED_STUDY"
         const val FLASHCARD = "FLASHCARD"

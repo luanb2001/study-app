@@ -160,13 +160,17 @@ internal class AccountDeletion(
         if (statusCode != 401) return false
 
         return try {
-            JSONObject(responseBody).optString("detail") == "Email or password is incorrect."
+            val body = JSONObject(responseBody)
+            // The text is only for a server published before it started sending the code.
+            body.optString("code") == INVALID_CREDENTIALS_CODE ||
+                body.optString("detail") == "Email or password is incorrect."
         } catch (_: JSONException) {
             false
         }
     }
 
     private companion object {
+        const val INVALID_CREDENTIALS_CODE = "INVALID_CREDENTIALS"
         val deletionMutex = Mutex()
     }
 }

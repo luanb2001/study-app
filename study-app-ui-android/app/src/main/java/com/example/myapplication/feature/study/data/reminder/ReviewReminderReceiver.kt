@@ -9,30 +9,70 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.sqlite.SQLiteException
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.example.myapplication.MainActivity
 import com.example.myapplication.R
+import com.example.myapplication.feature.account.data.local.AccountSessionStore
+import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.study.data.local.LocalStudyDataStore
 import com.example.myapplication.feature.study.data.local.ReviewScheduleStore
+import com.example.myapplication.feature.study.domain.model.ReviewSchedule
+import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ReviewReminderReceiver : BroadcastReceiver() {
-    @SuppressLint("MissingPermission")
     override fun onReceive(context: Context, intent: Intent) {
         ReviewReminderScheduler.scheduleDaily(context)
         this.createNotificationChannel(context)
 
         if (!this.hasNotificationPermission(context)) return
 
+        val pendingResult = super.goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                this@ReviewReminderReceiver.remind(context)
+            } catch (_: SQLiteException) {
+                // Today's reminder is lost, but tomorrow's is already scheduled.
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    /** Reads the database outside the main thread and notifies on it, in turn with the account cleanup. */
+    internal suspend fun remind(context: Context) {
         val today = LocalDate.now()
-        val dueReviews = ReviewScheduleStore(context)
-            .load()
-            .filter { !it.dueDate.isAfter(today) }
-        val scheduledStudies = LocalStudyDataStore(context)
-            .loadScheduledStudies()
-            .filter { !it.date.isAfter(today) }
+        val (owner, dueReviews, scheduledStudies) = withContext(Dispatchers.IO) {
+            val owner = this@ReviewReminderReceiver.currentOwner(context)
+            Triple(
+                owner,
+                ReviewScheduleStore(context, owner).load().filter { !it.dueDate.isAfter(today) },
+                LocalStudyDataStore(context, owner).loadScheduledStudies().filter { !it.date.isAfter(today) }
+            )
+        }
+
+        withContext(Dispatchers.Main) {
+
+            // The account may have been left or deleted while its data was being read.
+            if (this@ReviewReminderReceiver.currentOwner(context) == owner) {
+                this@ReviewReminderReceiver.notify(context, dueReviews, scheduledStudies)
+            }
+
+        }
+    }
+
+    private fun currentOwner(context: Context): String =
+        AccountSessionStore(context).load()?.accountId ?: DeviceIdentityStore(context).installationId()
+
+    @SuppressLint("MissingPermission")
+    private fun notify(context: Context, dueReviews: List<ReviewSchedule>, scheduledStudies: List<ScheduledStudy>) {
 
         if (dueReviews.isEmpty() && scheduledStudies.isEmpty()) {
             Companion.cancelNotification(context)

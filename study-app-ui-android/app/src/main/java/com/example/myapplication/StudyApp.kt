@@ -398,17 +398,14 @@ fun StudyApp(
             val session = accountSession
             try {
                 loadedStudies = withContext(Dispatchers.IO) {
-                    val database = StudyDatabase(context.applicationContext)
+                    val database = StudyDatabase.shared(context)
 
                     if (session == null) {
                         database.assignLegacyTrialData(installationId)
                     } else {
                         val claimed = accountDataLink.claimForCurrentSession(installationId, session, database)
 
-                        if (!claimed) {
-                            database.close()
-                            return@withContext null
-                        }
+                        if (!claimed) return@withContext null
 
                     }
 
@@ -599,6 +596,8 @@ fun StudyApp(
                         syncRunning -> stringResource(R.string.sync_running)
                         syncError == StudySyncWorker.AUTH_REQUIRED_STATUS ->
                             stringResource(R.string.sync_error_auth_required)
+                        syncError == StudySyncWorker.UNKNOWN_DATA_STATUS ->
+                            stringResource(R.string.sync_error_unknown_data)
                         syncError == StudySyncWorker.RETRY_STATUS ->
                             stringResource(R.string.sync_error_auto_retry)
                         syncError != null && syncError != StudySyncWorker.CONFLICT_STATUS ->

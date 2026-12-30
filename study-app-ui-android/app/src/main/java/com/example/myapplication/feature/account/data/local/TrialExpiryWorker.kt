@@ -17,14 +17,14 @@ class TrialExpiryWorker(
     override suspend fun doWork(): Result {
         val installationId = super.inputData.getString(INSTALLATION_ID_KEY) ?: return Result.failure()
         val trial = TrialPeriodStore(super.applicationContext)
-        val studyDatabase = StudyDatabase(super.applicationContext)
-
         val sessionStore = AccountSessionStore(super.applicationContext)
         val session = sessionStore.load()
 
         if (session != null) {
             sessionStore.ifCurrent(session) {
-                studyDatabase.claimDeviceData(installationId, session.accountId)
+                StudyDatabase(super.applicationContext).use { studyDatabase ->
+                    studyDatabase.claimDeviceData(installationId, session.accountId)
+                }
                 PomodoroSessionStore.claimDeviceSession(
                     super.applicationContext,
                     installationId,

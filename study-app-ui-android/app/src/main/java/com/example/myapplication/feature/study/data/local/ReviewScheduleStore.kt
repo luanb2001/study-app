@@ -10,7 +10,7 @@ class ReviewScheduleStore(
     private val accountId: String =
         AccountSessionStore(context).load()?.accountId
             ?: DeviceIdentityStore(context).installationId(),
-    private val studyDatabase: StudyDatabase = StudyDatabase(context)
+    private val studyDatabase: StudyDatabase = StudyDatabase.shared(context)
 ) {
 
     fun load(): List<ReviewSchedule> = this@ReviewScheduleStore.studyDatabase.loadReviews(this@ReviewScheduleStore.accountId)

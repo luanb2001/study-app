@@ -26,11 +26,11 @@ public class AuthenticationService {
     private static final long REFRESH_TOKEN_LIFETIME_SECONDS = 30L * 24 * 60 * 60;
 
     public static final MessageResponse REGISTRATION_RESPONSE =
-            new MessageResponse("If the address can be registered, a verification code will be sent.");
+            new MessageResponse("Se o endereço puder ser cadastrado, um código de verificação será enviado.");
     public static final MessageResponse VERIFICATION_RESPONSE =
-            new MessageResponse("If the account requires verification, a code will be sent.");
+            new MessageResponse("Se a conta precisar de verificação, um código será enviado.");
     public static final MessageResponse PASSWORD_RESET_RESPONSE =
-            new MessageResponse("If a verified account exists, a reset code will be sent.");
+            new MessageResponse("Se existir uma conta verificada, um código de recuperação será enviado.");
 
     private final AuthenticationRepository authenticationRepository;
     private final PasswordEncoder passwordEncoder;
@@ -152,7 +152,7 @@ public class AuthenticationService {
         this.authenticationRepository.updatePassword(userId, this.passwordEncoder.encode(newPassword));
         this.authenticationRepository.revokeRefreshTokensForUser(userId);
         this.authenticationRepository.deleteActionCodesForUser(userId);
-        return new MessageResponse("Password updated. Sign in again with the new password.");
+        return new MessageResponse("Senha atualizada. Entre novamente com a nova senha.");
     }
 
     @Transactional
@@ -183,7 +183,7 @@ public class AuthenticationService {
                     .ifPresent(account -> this.authenticationRepository.revokeSession(account.userId(), account.sessionId()));
         }
 
-        return new MessageResponse("Signed out.");
+        return new MessageResponse("Você saiu da conta.");
     }
 
     private AuthenticationResponse createSession(AccountPrincipal principal) {
@@ -249,7 +249,7 @@ public class AuthenticationService {
     private void validatePassword(String password) {
 
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("Password must not exceed 72 UTF-8 bytes.");
+            throw new IllegalArgumentException("A senha é longa demais. Use uma senha mais curta.");
         }
 
     }

@@ -26,6 +26,7 @@ import java.util.stream.IntStream;
 import org.mockito.ArgumentCaptor;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -222,6 +223,14 @@ class StudyApiIntegrationTest {
                  "operation":"UPSERT","baseVersion":1,"payload":{"subject":"Biologia","question":"O que é DNA?",
                  "answer":"Material genético","wrongOptions":["Proteína","Lipídio","Açúcar"]}}]}
                 """.formatted(download.path("cursor").asLong(), UUID.randomUUID(), plainId);
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"cursor":0,"changes":[{"changeId":"%s","entityType":"STUDY","entityId":"%s",
+                                 "operation":"UPSERT","baseVersion":0}]}
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("A alteração está sem conteúdo."));
+
         this.mockMvc.perform(post("/api/sync").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(edit))
                 .andExpect(status().isOk());
@@ -448,6 +457,35 @@ class StudyApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(this.objectMapper.writeValueAsString(new CodeRequest("person@study.test", "123"))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void refusalsAreInPortugueseWhateverTheDeviceLanguage() throws Exception {
+        this.mockMvc.perform(post("/api/auth/register").header("Accept-Language", "en-US")
+                        .with(request -> {
+                            // Its own origin, so the limit shared by the other tests is not used up.
+                            request.setRemoteAddr("192.0.2.10");
+                            return request;
+                        })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(this.objectMapper.writeValueAsString(
+                                new AccountRequest("not-an-email", "correct-horse-battery"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value(containsString("deve ser um")));
+    }
+
+    @Test
+    void wrongPasswordHasAStableCodeAndKeepsTheTextOfOlderApps() throws Exception {
+        this.mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .with(request -> {
+                            request.setRemoteAddr("192.0.2.11");
+                            return request;
+                        })
+                        .content(this.objectMapper.writeValueAsString(
+                                new AccountRequest(UUID.randomUUID() + "@study.test", "incorrect-password"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
+                .andExpect(jsonPath("$.detail").value("Email or password is incorrect."));
     }
 
     @Test

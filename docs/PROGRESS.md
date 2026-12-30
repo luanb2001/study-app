@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-23 (America/Sao_Paulo).
+Atualizado em 2026-12-30 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -4104,3 +4104,56 @@ atividade" e o mês "dez" não estava escrito.
   visível nos dois temas.
 
 **Estado: aguardando aprovação do usuário.**
+
+
+## Correção — Sincronização silenciosa, mensagens em inglês e banco aberto
+
+Pedido do usuário (2026-12-30), após a conferência geral do código: corrigir os
+três primeiros pontos, com testes e sem limpeza de estilo.
+
+### Alterações
+
+- `StudySyncWorker`: resposta malformada, conflito sem detalhes e erro do SQLite
+  agora mostram o aviso e são tentados de novo. Dados que esta versão não
+  reconhece param a sincronização com o pedido de atualizar o app: a página é
+  desfeita inteira e o cursor não avança, então nada é pulado nem perdido.
+- `AccountScreen`: os erros usam textos do app conforme a etapa e o código HTTP,
+  em vez do texto do servidor.
+- Backend: respostas de autenticação e sincronização e os e-mails de código em
+  português; mensagens de validação sempre em `pt_BR`.
+- Senha errada: o servidor envia `"code": "INVALID_CREDENTIALS"` e o app compara
+  esse código na exclusão da conta (aprovado pelo usuário em 2026-12-30). O texto
+  "Email or password is incorrect." continua nos dois lados por enquanto: no
+  servidor, para apps antigos; no app, para o servidor ainda não publicado.
+  Remover depois de publicar o backend e atualizar o app do telefone.
+- `StudyDatabase.shared`: uma conexão única no processo para as telas e o
+  lembrete, sem abrir outra a cada troca de conta. Trabalhos curtos continuam
+  com `use`; `TrialExpiryWorker` agora fecha a dele.
+- `ReviewReminderReceiver`: lê o banco fora da thread principal (`goAsync`) e só
+  notifica se a conta ainda for a mesma.
+
+### Testes e resultados
+
+- Novos: `SyncFailureTest` (5), `ReviewReminderTest` (1),
+  `AccountDeletionPasswordTest` (3),
+  `AccountErrorMessageTest` (2) e casos em `StudyApiIntegrationTest`.
+- Backend `mvn test` com JDK 25: 105 testes, sem falhas.
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 descartável, sem rede: 15 classes de sincronização, banco,
+  conta, período gratuito, lembrete e Pomodoro OK. Quatro delas falharam na
+  primeira execução com o aviso "System UI isn't responding" sobre a tela
+  (máquina sobrecarregada) e passaram depois de reiniciar o emulador.
+
+### Problemas e pendências
+
+- Parte dos primeiros testes rodou por engano no emulador de outra sessão
+  (`Medium_Phone_API_37.0`): os dados do app nele foram apagados.
+- Não executados: suíte instrumentada completa, testes que pedem backend real
+  (`RejectedSyncChangeTest`, `SyncConflictResolutionTest` e `FlashcardSyncTest`
+  os ignoram sem ele), `*PostgresIT` e o envio real de e-mail.
+- Os textos do backend só mudam para o usuário depois da publicação no Render.
+- Fora do escopo: chamadas HTTP dentro de transação e `markAccepted` O(n²).
+
+**Estado: aguardando aprovação do usuário. Próxima tarefa recomendada: publicar
+o backend no Render.**

@@ -76,7 +76,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
-import org.json.JSONObject
 
 @Composable
 fun AccountScreen(
@@ -90,19 +89,15 @@ fun AccountScreen(
     val scope = rememberCoroutineScope()
     val studyApiClient = remember { StudyApiClient() }
     val accountDataLink = remember(context) { AccountDataLink(context, AccountSessionStore(context)) }
-    val unexpectedResponseMessage = stringResource(R.string.account_unexpected_response)
-    val rateLimitMessage = stringResource(R.string.account_rate_limited)
-    val linkFailedMessage = stringResource(R.string.account_link_failed)
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(AccountFlow.SIGN_IN) }
     var isSubmitting by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember { mutableStateOf<Int?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showPassword by remember { mutableStateOf(false) }
     var serverIsSlow by remember { mutableStateOf(false) }
-    val connectionMessage = stringResource(R.string.server_connection_failed)
     val verificationSentMessage = stringResource(R.string.account_verification_sent)
     val resetSentMessage = stringResource(R.string.account_reset_sent)
     val passwordUpdatedMessage = stringResource(R.string.account_password_updated)
@@ -265,7 +260,7 @@ fun AccountScreen(
         errorMessage?.let { message ->
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
             Text(
-                text = message,
+                text = stringResource(message),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = StudyTextStyles.secondary,
                 color = MaterialTheme.colorScheme.error
@@ -347,15 +342,15 @@ fun AccountScreen(
                         }
 
                     } catch (exception: IOException) {
-                        errorMessage = when {
-                            exception is StudyApiException && exception.statusCode == 429 -> rateLimitMessage
-                            exception is StudyApiException -> exception.userMessage()
-                            else -> connectionMessage
+                        errorMessage = if (exception is StudyApiException) {
+                            mode.errorMessage(exception.statusCode)
+                        } else {
+                            R.string.server_connection_failed
                         }
                     } catch (exception: JSONException) {
-                        errorMessage = unexpectedResponseMessage
+                        errorMessage = R.string.account_unexpected_response
                     } catch (exception: AccountDataLinkException) {
-                        errorMessage = linkFailedMessage
+                        errorMessage = R.string.account_link_failed
                     } finally {
                         isSubmitting = false
                     }
@@ -439,16 +434,25 @@ private const val SLOW_SERVER_HINT_MILLIS = 3_000L
 
 private class AccountDataLinkException(cause: Throwable) : RuntimeException(cause)
 
-private enum class AccountFlow(val subtitle: Int, val action: Int) {
-    SIGN_IN(R.string.account_auth_subtitle, R.string.account_sign_in),
-    REGISTER(R.string.account_register_subtitle, R.string.account_create),
-    VERIFY(R.string.account_verify_subtitle, R.string.account_verify_email),
-    RESEND(R.string.account_resend_subtitle, R.string.account_send_verification_code),
-    FORGOT(R.string.account_forgot_subtitle, R.string.account_send_reset_code),
-    RESET(R.string.account_reset_subtitle, R.string.account_reset_password);
+internal enum class AccountFlow(val subtitle: Int, val action: Int, private val invalidRequest: Int) {
+    SIGN_IN(R.string.account_auth_subtitle, R.string.account_sign_in, R.string.account_invalid_email_or_password),
+    REGISTER(R.string.account_register_subtitle, R.string.account_create, R.string.account_invalid_email_or_password),
+    VERIFY(R.string.account_verify_subtitle, R.string.account_verify_email, R.string.account_invalid_code),
+    RESEND(R.string.account_resend_subtitle, R.string.account_send_verification_code, R.string.account_invalid_email),
+    FORGOT(R.string.account_forgot_subtitle, R.string.account_send_reset_code, R.string.account_invalid_email),
+    RESET(R.string.account_reset_subtitle, R.string.account_reset_password, R.string.account_invalid_code_or_password);
 
     val asksEmail: Boolean
         get() = this != VERIFY && this != RESET
+
+    /** What to tell the person when the server refuses the request of this step. */
+    fun errorMessage(statusCode: Int): Int = when (statusCode) {
+        400 -> this.invalidRequest
+        401 -> R.string.account_invalid_credentials
+        403 -> R.string.account_email_not_verified
+        429 -> R.string.account_rate_limited
+        else -> R.string.account_unexpected_response
+    }
 
     fun canSubmit(email: String, password: String, code: String): Boolean {
 
@@ -461,16 +465,5 @@ private enum class AccountFlow(val subtitle: Int, val action: Int) {
             RESET -> code.length == 6 && password.isNotBlank()
         }
 
-    }
-}
-
-private fun IOException.userMessage(): String {
-
-    if (this !is StudyApiException || responseBody.isBlank()) return message.orEmpty()
-
-    return try {
-        JSONObject(responseBody).optString("detail").ifBlank { message.orEmpty() }
-    } catch (exception: JSONException) {
-        message.orEmpty()
     }
 }

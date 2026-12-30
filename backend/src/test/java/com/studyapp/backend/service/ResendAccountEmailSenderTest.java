@@ -134,17 +134,17 @@ class ResendAccountEmailSenderTest {
         assertThat(this.login(PASSWORD).getStatus()).isEqualTo(403);
         assertThat(this.requestCode("/resend-verification", RECIPIENT).getStatus()).isEqualTo(200);
         assertThat(REQUESTS).hasSize(1);
-        this.assertEmail(0, "Verify your Study App email");
+        this.assertEmail(0, "Confirme seu e-mail no Study App");
 
         this.ageCode();
         assertThat(this.requestCode("/resend-verification", RECIPIENT).getStatus()).isEqualTo(200);
-        String verificationCode = this.assertEmail(1, "Verify your Study App email");
+        String verificationCode = this.assertEmail(1, "Confirme seu e-mail no Study App");
         assertThat(this.existingCodeHash()).isNotEqualTo(verificationCode);
         assertThat(this.verifyEmail(verificationCode).getStatus()).isEqualTo(200);
         assertThat(this.verifyEmail(verificationCode).getStatus()).isEqualTo(400);
 
         assertThat(this.requestCode("/password/forgot", RECIPIENT).getStatus()).isEqualTo(200);
-        String resetCode = this.assertEmail(2, "Reset your Study App password");
+        String resetCode = this.assertEmail(2, "Redefina sua senha do Study App");
         assertThat(this.resetPassword(resetCode).getStatus()).isEqualTo(200);
         assertThat(this.resetPassword(resetCode).getStatus()).isEqualTo(400);
         assertThat(this.login(PASSWORD).getStatus()).isEqualTo(401);
@@ -165,9 +165,9 @@ class ResendAccountEmailSenderTest {
 
         this.respond(200, ACCEPTED);
         assertThat(this.register(RECIPIENT).getStatus()).isEqualTo(201);
-        assertThat(this.verifyEmail(this.assertEmail(1, "Verify your Study App email")).getStatus()).isEqualTo(200);
+        assertThat(this.verifyEmail(this.assertEmail(1, "Confirme seu e-mail no Study App")).getStatus()).isEqualTo(200);
         assertThat(this.requestCode("/password/forgot", RECIPIENT).getStatus()).isEqualTo(200);
-        String validReset = this.assertEmail(2, "Reset your Study App password");
+        String validReset = this.assertEmail(2, "Redefina sua senha do Study App");
         String savedHash = this.existingCodeHash();
         this.ageCode();
         this.respond(503, "{\"message\":\"synthetic provider detail\"}");
@@ -202,7 +202,7 @@ class ResendAccountEmailSenderTest {
         NOW.updateAndGet(now -> now.plusSeconds(8));
         this.respond(200, ACCEPTED);
         assertThat(this.register(RECIPIENT).getStatus()).isEqualTo(201);
-        assertThat(this.verifyEmail(this.assertEmail(1, "Verify your Study App email")).getStatus()).isEqualTo(200);
+        assertThat(this.verifyEmail(this.assertEmail(1, "Confirme seu e-mail no Study App")).getStatus()).isEqualTo(200);
     }
 
     @Test
@@ -300,7 +300,7 @@ class ResendAccountEmailSenderTest {
         assertThat(request.body().path("from").asText()).isEqualTo("Study App <onboarding@resend.dev>");
         assertThat(request.body().path("to")).containsExactly(JSON.getNodeFactory().textNode(RECIPIENT));
         assertThat(request.body().path("subject").asText()).isEqualTo(subject);
-        var matcher = Pattern.compile("code is (\\d{6})\\. It expires in 15 minutes\\.")
+        var matcher = Pattern.compile("é (\\d{6})\\. Ele vale por 15 minutos\\.")
                 .matcher(request.body().path("text").asText());
         assertThat(matcher.find()).isTrue();
         return matcher.group(1);
