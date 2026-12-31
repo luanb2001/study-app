@@ -13,7 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Detalhe flutuante da estante: cartão de 28 dp com sombra, acima da barra. */
 @Composable
 fun FloatingDetail(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = MaterialTheme.shapes.extraLarge

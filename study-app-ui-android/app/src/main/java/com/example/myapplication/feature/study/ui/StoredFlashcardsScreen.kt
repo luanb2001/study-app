@@ -1,5 +1,6 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -38,15 +38,14 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.clickable
 import com.example.myapplication.R
-import com.example.myapplication.ui.components.BackTitleHeader
 import com.example.myapplication.feature.study.domain.FlashcardSubjectSummary
 import com.example.myapplication.feature.study.domain.FlashcardSubjects
 import com.example.myapplication.feature.study.domain.model.MAX_OPTION_LENGTH
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
+import com.example.myapplication.ui.components.BackTitleHeader
 import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.components.SurfaceTone
@@ -54,16 +53,11 @@ import com.example.myapplication.ui.components.rememberLocalSaveAction
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import com.example.myapplication.ui.design.PrimaryButton
 import com.example.myapplication.ui.design.QuietButton
-import com.example.myapplication.ui.design.RoundIconButton
 import com.example.myapplication.ui.design.SecondaryButton
 import com.example.myapplication.ui.design.StudyTextField
 import com.example.myapplication.ui.theme.spacing
 import java.util.UUID
 
-/**
- * Flashcards organized by subject: a line per subject with what is due today, and a shortcut to review it.
- * The cards, generation and Notion pages of each subject are on its own screen.
- */
 @Composable
 internal fun StoredFlashcardsScreen(
     studyRepository: StudyRepository,
@@ -172,10 +166,10 @@ internal fun StoredFlashcardsScreen(
                 QuietButton(text = stringResource(R.string.flashcards_generate_from_any_text), onClick = onGenerateFromText)
             }
         }
+
     }
 }
 
-/** Reviews are per subject, so the shortcut starts with the first subject that has cards for today. */
 @Composable
 private fun DueTodayCard(dueSubjects: List<FlashcardSubjectSummary>, onReviewSubject: (String) -> Unit) {
     val due = dueSubjects.sumOf { it.dueCount }
@@ -200,7 +194,6 @@ private fun DueTodayCard(dueSubjects: List<FlashcardSubjectSummary>, onReviewSub
     }
 }
 
-/** Without any card yet: create one, or try the examples made on the device from the notes. */
 @Composable
 private fun NoCardsCard(subjects: List<String>, onCreate: () -> Unit, onGenerateExamples: (String) -> Unit) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
@@ -237,6 +230,7 @@ private fun NoCardsCard(subjects: List<String>, onCreate: () -> Unit, onGenerate
                     }
                 }
             }
+
         }
     }
 }
@@ -295,11 +289,11 @@ private fun FlashcardSubjectLine(summary: FlashcardSubjectSummary, onOpen: () ->
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
         }
     }
 }
 
-/** The wrong choices of a card, in one line under its answer. */
 @Composable
 internal fun WrongOptionsSummary(wrongOptions: List<String>) {
 
@@ -367,6 +361,7 @@ internal fun FlashcardForm(
                         isError = shortAnswer.trim().length > MAX_OPTION_LENGTH
                     )
                 }
+
                 Text(
                     text = stringResource(R.string.flashcard_wrong_options_help),
                     modifier = Modifier.padding(vertical = MaterialTheme.spacing.small),

@@ -6,7 +6,9 @@ import com.studyapp.backend.repository.AuthenticationRepository;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -14,6 +16,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -26,17 +29,18 @@ public class AuthenticationService {
     private static final long REFRESH_TOKEN_LIFETIME_SECONDS = 30L * 24 * 60 * 60;
 
     public static final MessageResponse REGISTRATION_RESPONSE =
-            new MessageResponse("If the address can be registered, a verification code will be sent.");
+            new MessageResponse("Se o endereço puder ser cadastrado, um código de verificação será enviado.");
     public static final MessageResponse VERIFICATION_RESPONSE =
-            new MessageResponse("If the account requires verification, a code will be sent.");
+            new MessageResponse("Se a conta precisar de verificação, um código será enviado.");
     public static final MessageResponse PASSWORD_RESET_RESPONSE =
-            new MessageResponse("If a verified account exists, a reset code will be sent.");
+            new MessageResponse("Se existir uma conta verificada, um código de recuperação será enviado.");
 
     private final AuthenticationRepository authenticationRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final AccountEmailSender accountEmailSender;
     private final AuthenticationRateLimiter authenticationRateLimiter;
+    private final TransactionTemplate transactionTemplate;
     private final String dummyHash;
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -45,29 +49,36 @@ public class AuthenticationService {
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
             AccountEmailSender accountEmailSender,
-            AuthenticationRateLimiter authenticationRateLimiter) {
+            AuthenticationRateLimiter authenticationRateLimiter,
+            PlatformTransactionManager transactionManager) {
         this.authenticationRepository = authenticationRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.accountEmailSender = accountEmailSender;
         this.authenticationRateLimiter = authenticationRateLimiter;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
-    @Transactional
     public MessageResponse register(String email, String password) {
         String normalizedEmail = normalizeEmail(email);
         this.validatePassword(password);
         this.accountEmailSender.checkSendingLimit();
         String userId = UUID.randomUUID().toString();
+        String passwordHash = this.passwordEncoder.encode(password);
+        Optional<IssuedCode> issuedCode;
 
         try {
-            this.authenticationRepository.insertUser(userId, normalizedEmail, this.passwordEncoder.encode(password));
+            issuedCode = this.transactionTemplate.execute(status -> {
+                this.authenticationRepository.insertUser(userId, normalizedEmail, passwordHash);
+                return this.issueActionCode(userId, normalizedEmail, VERIFY_EMAIL);
+            });
         } catch (DuplicateKeyException exception) {
             return REGISTRATION_RESPONSE;
         }
 
-        this.issueActionCode(userId, normalizedEmail, VERIFY_EMAIL);
+        issuedCode.ifPresent(code -> this.deliver(code,
+                () -> this.authenticationRepository.deleteUnverifiedAccount(userId)));
         return REGISTRATION_RESPONSE;
     }
 
@@ -131,14 +142,12 @@ public class AuthenticationService {
         return this.createSession(principal);
     }
 
-    @Transactional
     public MessageResponse resendVerification(String email) {
         this.accountEmailSender.checkSendingLimit();
         this.resendActionCode(email, false, VERIFY_EMAIL);
         return VERIFICATION_RESPONSE;
     }
 
-    @Transactional
     public MessageResponse requestPasswordReset(String email) {
         this.accountEmailSender.checkSendingLimit();
         this.resendActionCode(email, true, RESET_PASSWORD);
@@ -152,7 +161,7 @@ public class AuthenticationService {
         this.authenticationRepository.updatePassword(userId, this.passwordEncoder.encode(newPassword));
         this.authenticationRepository.revokeRefreshTokensForUser(userId);
         this.authenticationRepository.deleteActionCodesForUser(userId);
-        return new MessageResponse("Password updated. Sign in again with the new password.");
+        return new MessageResponse("Senha atualizada. Entre novamente com a nova senha.");
     }
 
     @Transactional
@@ -165,6 +174,7 @@ public class AuthenticationService {
         String hash = this.sha256(refreshToken);
         AuthenticationRepository.RefreshAccount account = this.authenticationRepository.refreshAccountForUpdate(hash)
                 .orElseThrow(InvalidRefreshTokenException::new);
+
         if (account.revoked() || !account.expiresAt().isAfter(Instant.now())
                 || !account.emailVerified()) {
                 throw new InvalidRefreshTokenException();
@@ -183,7 +193,7 @@ public class AuthenticationService {
                     .ifPresent(account -> this.authenticationRepository.revokeSession(account.userId(), account.sessionId()));
         }
 
-        return new MessageResponse("Signed out.");
+        return new MessageResponse("Você saiu da conta.");
     }
 
     private AuthenticationResponse createSession(AccountPrincipal principal) {
@@ -201,28 +211,47 @@ public class AuthenticationService {
 
     private void resendActionCode(String email, boolean verified, String purpose) {
         String normalizedEmail = normalizeEmail(email);
-        this.authenticationRepository.actionCodeOwnerForUpdate(normalizedEmail)
-                .filter(user -> user.emailVerified() == verified)
-                .ifPresent(user -> this.issueActionCode(user.id(), normalizedEmail, purpose));
+        Optional<IssuedCode> issuedCode = this.transactionTemplate.execute(status ->
+                this.authenticationRepository.actionCodeOwnerForUpdate(normalizedEmail)
+                        .filter(user -> user.emailVerified() == verified)
+                        .flatMap(user -> this.issueActionCode(user.id(), normalizedEmail, purpose)));
+
+        issuedCode.ifPresent(code -> this.deliver(code,
+                () -> this.authenticationRepository.deleteActionCode(code.id())));
     }
 
-    private void issueActionCode(String userId, String email, String purpose) {
+    private Optional<IssuedCode> issueActionCode(String userId, String email, String purpose) {
         Instant now = Instant.now();
         this.authenticationRepository.deleteExpiredActionCodes(now);
+
         if (this.authenticationRepository.hasRecentlyIssuedActionCode(userId, purpose,
-                now.minusSeconds(ACTION_CODE_COOLDOWN_SECONDS))) return;
+                now.minusSeconds(ACTION_CODE_COOLDOWN_SECONDS))) return Optional.empty();
 
-        this.authenticationRepository.deleteActionCodesForUserAndPurpose(userId, purpose);
+        String id = UUID.randomUUID().toString();
         String code = String.format(Locale.ROOT, "%06d", this.secureRandom.nextInt(1_000_000));
-        this.authenticationRepository.insertActionCode(UUID.randomUUID().toString(), userId, purpose,
+        this.authenticationRepository.insertActionCode(id, userId, purpose,
                 this.passwordEncoder.encode(code), now.plusSeconds(ACTION_CODE_LIFETIME_SECONDS));
+        return Optional.of(new IssuedCode(id, userId, email, purpose, code));
+    }
 
-        if (VERIFY_EMAIL.equals(purpose)) {
-            this.accountEmailSender.sendVerificationCode(email, code);
-        } else {
-            this.accountEmailSender.sendPasswordResetCode(email, code);
+    /** Must run outside a transaction, or a slow provider would hold a database connection. */
+    private void deliver(IssuedCode issuedCode, Runnable undo) {
+        try {
+
+            if (VERIFY_EMAIL.equals(issuedCode.purpose())) {
+                this.accountEmailSender.sendVerificationCode(issuedCode.email(), issuedCode.code());
+            } else {
+                this.accountEmailSender.sendPasswordResetCode(issuedCode.email(), issuedCode.code());
+            }
+
+        } catch (RuntimeException exception) {
+            this.transactionTemplate.executeWithoutResult(status -> undo.run());
+            throw exception;
         }
 
+        // The earlier code is kept until here, so it still works when the delivery fails.
+        this.authenticationRepository.deleteOtherActionCodes(
+                issuedCode.userId(), issuedCode.purpose(), issuedCode.id());
     }
 
     private String verifyActionCode(String email, String purpose, String code) {
@@ -249,7 +278,7 @@ public class AuthenticationService {
     private void validatePassword(String password) {
 
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("Password must not exceed 72 UTF-8 bytes.");
+            throw new IllegalArgumentException("A senha é longa demais. Use uma senha mais curta.");
         }
 
     }
@@ -273,6 +302,8 @@ public class AuthenticationService {
             throw new IllegalStateException("SHA-256 is unavailable.", exception);
         }
     }
+
+    private record IssuedCode(String id, String userId, String email, String purpose, String code) {}
 
     public record AuthenticationResponse(
             String accountId, String email, String accessToken, String refreshToken) {}

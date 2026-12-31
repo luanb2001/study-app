@@ -24,18 +24,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.StudyTextStyles
 import com.example.myapplication.ui.theme.tabularNumbers
 
-/**
- * Linha de assunto: anel de etapa, nome, etiqueta opcional e tempo. Selecionada,
- * ganha fundo em tom suave e nome em peso 800. [description] é o que o leitor de
- * tela anuncia pela linha inteira.
- */
 @Composable
 fun SubjectRow(
     name: String,
@@ -73,7 +67,9 @@ fun SubjectRow(
             .clearAndSetSemantics {
                 this.contentDescription = description
                 this.selected = selected
+
                 if (onClick != null) this.role = Role.Button
+
                 if (onClick != null && !enabled) this.disabled()
             }
             .padding(horizontal = 12.dp, vertical = 8.dp),

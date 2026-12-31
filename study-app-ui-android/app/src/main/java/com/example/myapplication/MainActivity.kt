@@ -1,6 +1,5 @@
 package com.example.myapplication
 
-import com.example.myapplication.core.data.remote.ServerWakeUp
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.res.Configuration
@@ -20,6 +19,7 @@ import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppLanguageStore
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.core.data.THEME_MODE_PREFERENCE_KEY
+import com.example.myapplication.core.data.remote.ServerWakeUp
 import com.example.myapplication.ui.theme.StudyTheme
 
 class MainActivity : ComponentActivity() {

@@ -15,10 +15,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Through a real server, a missing route goes to the error page. The app treats 401 as an expired session,
- * so a route the deployed server does not have yet must answer 404 and not sign the user out.
- */
+/** The app treats 401 as an expired session, so a route missing from the deployed server must answer 404. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "spring.datasource.url=jdbc:h2:mem:missing-route")
 class MissingRouteHttpTest {

@@ -21,7 +21,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.StudyLogo
 
-/** Página de amostra do tema: só para preview, não entra em nenhuma tela. */
 @Composable
 private fun StudyThemeSample() {
     val colors = MaterialTheme.colorScheme

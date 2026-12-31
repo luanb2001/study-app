@@ -12,8 +12,8 @@ internal class StudyHttpClient(
     // Only the hosted API sleeps when idle; local and test servers answer at once.
     private val wakesServer: Boolean = baseUrl.startsWith("https://")
 ) {
-    /** Wakes the hosted API ahead of the user's first request. */
     fun wakeServer() {
+
         if (this.wakesServer) ServerWakeUp.ensureAwake(this.baseUrl)
     }
 

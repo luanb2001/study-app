@@ -13,9 +13,11 @@ class DeviceIdentityStore(context: Context) {
             this@DeviceIdentityStore.appContext.contentResolver,
             Settings.Secure.ANDROID_ID
         )
+
         if (!androidId.isNullOrBlank()) return "android:$androidId"
 
         val existingId = this@DeviceIdentityStore.sharedPreferences.getString(INSTALLATION_ID_KEY, null)
+
         if (existingId != null) return existingId
 
         val newId = "installation:${UUID.randomUUID()}"

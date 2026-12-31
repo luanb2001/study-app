@@ -100,10 +100,7 @@ public class NotionApiClient {
                 readState.truncated, this.lastEditedTime(page));
     }
 
-    /**
-     * When the page was last edited, without reading its text. Empty when the page is gone: removed, in the
-     * trash, or no longer shared with the integration.
-     */
+    /** Empty when the page is gone: removed, in the trash, or no longer shared with the integration. */
     public Optional<Instant> lastEditedTime(String accessToken, String pageId) {
         HttpResponse<byte[]> response = this.exchange(this.get(accessToken, "pages/" + UUID.fromString(pageId)));
 
@@ -165,6 +162,7 @@ public class NotionApiClient {
                     readState.truncated = true;
                     break;
                 }
+
             }
 
             hasMore = response.path("has_more").asBoolean();
@@ -198,7 +196,9 @@ public class NotionApiClient {
             } else {
                 readState.content.append('\n');
             }
+
         }
+
     }
 
     private void appendRichText(JsonNode node, ReadState readState) {
@@ -226,6 +226,7 @@ public class NotionApiClient {
         if (node.isArray()) {
             node.elements().forEachRemaining(child -> this.appendRichText(child, readState));
         }
+
     }
 
     private void appendText(String value, ReadState readState) {
@@ -260,6 +261,7 @@ public class NotionApiClient {
             if (property.path("type").asText().equals("title") || property.has("title")) {
                 return this.richTextValue(property.path("title"));
             }
+
         }
 
         return page.path("title").asText("Página do Notion");
@@ -307,7 +309,6 @@ public class NotionApiClient {
         }
     }
 
-    /** Sends one request after the rate limit; an expired authorization is reported before anything else. */
     private HttpResponse<byte[]> exchange(HttpRequest request) {
         try {
             this.awaitRateLimit();

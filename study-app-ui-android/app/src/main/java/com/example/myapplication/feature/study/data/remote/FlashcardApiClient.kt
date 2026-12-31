@@ -2,21 +2,16 @@ package com.example.myapplication.feature.study.data.remote
 
 import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.study.domain.Flashcard
+import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
+import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
+import com.example.myapplication.feature.study.domain.FlashcardPart
 import com.example.myapplication.feature.study.domain.FlashcardRefresh
 import com.example.myapplication.feature.study.domain.FlashcardRefreshAction
 import com.example.myapplication.feature.study.domain.FlashcardRefreshResult
-import com.example.myapplication.feature.study.domain.NotionPageStatus
-import com.example.myapplication.feature.study.domain.model.StoredFlashcard
-import com.example.myapplication.feature.study.domain.model.isValidNotionSource
-import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
-import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
-import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
-import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
-import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
-import com.example.myapplication.feature.study.domain.FlashcardPart
-import com.example.myapplication.feature.study.domain.MAX_GENERATION_PARTS
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.MAX_FLASHCARD_COUNT
+import com.example.myapplication.feature.study.domain.MAX_GENERATION_PARTS
 import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionAuthorizationStatus
@@ -24,9 +19,14 @@ import com.example.myapplication.feature.study.domain.NotionConnection
 import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageReference
+import com.example.myapplication.feature.study.domain.NotionPageStatus
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
+import com.example.myapplication.feature.study.domain.model.isValidNotionSource
+import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import java.net.HttpURLConnection
-import java.time.Instant
 import java.net.URLEncoder
+import java.time.Instant
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -46,7 +46,6 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
         )
     }
 
-    /** One call of a generation in parts; always from the saved studies and linked pages. */
     fun generatePart(accessToken: String, request: FlashcardGenerationRequest, part: Int, split: Boolean): FlashcardPart {
         val payload = JSONObject()
             .put("request", this.generationPayload(request, usesSavedStudies = true))
@@ -192,7 +191,6 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
         }
     }
 
-    /** A source the app cannot use leaves the card without one; the card itself is still good. */
     private fun source(card: JSONObject): Pair<String?, Instant?> {
 
         if (card.isNull("sourcePageId") || card.isNull("sourceEditedAt")) return null to null

@@ -49,7 +49,6 @@ internal fun prepareStudyFlashcardRequest(
     )
 }
 
-/** Every study of the subject, newest first, for cards built on the device from the user's notes. */
 internal fun studyNotesRequest(subject: String, studies: List<StudyEntry>): FlashcardGenerationRequest =
     FlashcardGenerationRequest(
         subject = subject,

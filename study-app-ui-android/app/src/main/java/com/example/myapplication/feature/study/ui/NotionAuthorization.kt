@@ -22,17 +22,14 @@ import kotlinx.coroutines.launch
 
 private const val AUTHORIZATION_POLL_MILLIS = 3_000L
 
-/** Connecting a Notion account: the browser opens and the app waits for the answer of the authorization. */
 internal class NotionAuthorizationFlow(
     private val starting: () -> Boolean,
     private val waitingState: () -> String?,
     private val onStart: () -> Unit,
     private val onStop: () -> Unit
 ) {
-    /** Asking the server where to authorize. */
     val busy: Boolean get() = this.starting()
 
-    /** Waiting for the person to authorize in the browser. */
     val waiting: Boolean get() = this.waitingState() != null
 
     fun start() = this.onStart()
@@ -40,10 +37,6 @@ internal class NotionAuthorizationFlow(
     fun stop() = this.onStop()
 }
 
-/**
- * [onConnected] receives the new connection; [onError] a message resource, or 0 to clear it. Polling pauses while
- * the browser is in front and resumes when the person returns.
- */
 @Composable
 internal fun rememberNotionAuthorization(
     notionPageSourceProvider: NotionPageSourceProvider,
@@ -125,6 +118,5 @@ internal fun notionErrorMessage(failure: Throwable?): Int =
         else -> R.string.flashcards_notion_unavailable
     }
 
-/** True when [failure] means there is no network. */
 internal fun isNotionOffline(failure: Throwable?): Boolean =
     (failure as? FlashcardGenerationFailure)?.reason == FlashcardGenerationError.CONNECTION

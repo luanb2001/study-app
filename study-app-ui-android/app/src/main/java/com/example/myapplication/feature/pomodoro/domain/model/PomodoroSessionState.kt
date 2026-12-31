@@ -1,6 +1,5 @@
 package com.example.myapplication.feature.pomodoro.domain.model
 
-import android.content.Context
 import android.os.SystemClock
 
 enum class PomodoroPhase {
@@ -35,8 +34,8 @@ data class PomodoroSessionState(
     }
 
     fun snapshot(nowElapsedRealtime: Long = SystemClock.elapsedRealtime()): PomodoroSessionState =
-        copy(
-            remainingSeconds = currentRemainingSeconds(nowElapsedRealtime),
+        this.copy(
+            remainingSeconds = this.currentRemainingSeconds(nowElapsedRealtime),
             deadlineElapsedRealtime = if (this.isRunning) this.deadlineElapsedRealtime else 0L
         )
 }

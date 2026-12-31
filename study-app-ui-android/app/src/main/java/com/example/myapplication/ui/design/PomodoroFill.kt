@@ -16,11 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 
-/**
- * Preenchimento do Pomodoro: [level] vai de 0 (vazio) a 1 (cheio) e sobe de baixo
- * para cima, de forma contínua e linear, a cada segundo. No intervalo o nível desce.
- * Com movimento reduzido, mostra o nível parado e só o número muda.
- */
 @Composable
 fun PomodoroFill(
     level: Float,

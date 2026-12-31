@@ -48,6 +48,7 @@ final class ResendEmailQuota {
             Duration wait = Duration.between(now, pausedUntil);
             throw new SendingLimitException(wait.toSeconds() + (wait.getNano() == 0 ? 0 : 1));
         }
+
     }
 
     synchronized void pause(String errorCode, String retryAfter) {
@@ -67,6 +68,7 @@ final class ResendEmailQuota {
         if (deadline.isAfter(this.providerPausedUntil)) {
             this.providerPausedUntil = deadline;
         }
+
     }
 
     private static long retrySeconds(String retryAfter) {

@@ -1,12 +1,5 @@
 package com.example.myapplication.feature.study.ui
 
-import androidx.compose.ui.res.pluralStringResource
-import com.example.myapplication.ui.components.SurfaceCard
-import com.example.myapplication.ui.components.dateFormatter
-import com.example.myapplication.ui.design.LocalFloatingBarClearance
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import com.example.myapplication.ui.design.RoundIconButton
-import com.example.myapplication.ui.design.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,15 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -54,11 +44,16 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.Flashcard
 import com.example.myapplication.feature.study.domain.FlashcardChoiceBuilder
-import com.example.myapplication.feature.study.domain.studyNotesRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StudyEntry
+import com.example.myapplication.feature.study.domain.studyNotesRequest
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.components.dateFormatter
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.RoundIconButton
 import com.example.myapplication.ui.theme.spacing
 import java.time.format.DateTimeFormatter
 
@@ -130,7 +125,6 @@ internal fun CompletedReviewContent(
     onFinish: () -> Unit,
     nextCardCount: Int? = null,
     nextPartSize: Int = 0,
-    /** Offered when saved cards not shown yet can follow; finishing then reads "stop for today". */
     onContinue: (() -> Unit)? = null
 ) {
     SurfaceCard(
@@ -224,7 +218,6 @@ internal fun FlashcardReviewHeader(subject: String, label: String, onBack: () ->
     }
 }
 
-/** Only the card scrolls. The actions stay in the same place for every question. */
 @Composable
 internal fun FlashcardSessionContent(
     cards: List<Flashcard>,
@@ -305,6 +298,7 @@ internal fun FlashcardSessionContent(
                         Text(stringResource(R.string.flashcard_delete))
                     }
                 }
+
             }
 
         }

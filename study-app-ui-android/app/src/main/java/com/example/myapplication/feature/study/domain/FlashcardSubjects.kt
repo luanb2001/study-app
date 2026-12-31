@@ -7,7 +7,6 @@ import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import java.util.Locale
 
-/** One line of the Flashcards screen. [dueCount] is what the next review of the subject starts with. */
 internal data class FlashcardSubjectSummary(
     val subject: String,
     val cardCount: Int,
@@ -16,10 +15,6 @@ internal data class FlashcardSubjectSummary(
 )
 
 internal object FlashcardSubjects {
-    /**
-     * Subjects with cards, studies or linked pages, in alphabetical order. The name comes from the cards first,
-     * then from the most recent study, since the same subject may be typed in different ways.
-     */
     fun summarize(
         cards: List<StoredFlashcard>,
         studies: List<StudyEntry>,
@@ -49,7 +44,6 @@ internal object FlashcardSubjects {
             .sortedBy { it.subject.lowercase(Locale.ROOT) }
     }
 
-    /** Uses the same selection as the review, so the numbers match what it shows. */
     suspend fun summaries(studyRepository: StudyRepository): List<FlashcardSubjectSummary> {
         val cards = studyRepository.flashcards()
         val due = cards
@@ -60,6 +54,5 @@ internal object FlashcardSubjects {
         return this.summarize(cards, studyRepository.all(), studyRepository.subjectNotionSources()) { due[it] ?: 0 }
     }
 
-    /** The saved cards the next review of the subject starts with. */
     fun dueCards(state: FlashcardReviewState): List<StoredFlashcard> = FlashcardReviewPlanner.select(state)
 }

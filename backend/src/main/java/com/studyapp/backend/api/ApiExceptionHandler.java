@@ -22,6 +22,7 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    private static final String INVALID_CREDENTIALS_CODE = "INVALID_CREDENTIALS";
 
     @ExceptionHandler(FlashcardGenerationException.class)
     ResponseEntity<ProblemDetail> handleGeneration(FlashcardGenerationException exception) {
@@ -60,7 +61,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RateLimitExceededException.class)
     ResponseEntity<ProblemDetail> handleAuthenticationRateLimit(RateLimitExceededException exception) {
         ProblemDetail problem = this.problem(HttpStatus.TOO_MANY_REQUESTS,
-                "Too many authentication requests. Wait before trying again.");
+                "Muitas tentativas. Aguarde antes de tentar novamente.");
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
                 .body(problem);
@@ -78,24 +79,27 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AuthenticationService.InvalidCredentialsException.class)
     ProblemDetail handleInvalidCredentials(
             AuthenticationService.InvalidCredentialsException exception) {
-        return this.problem(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
+        // Apps installed before the code existed recognize a wrong password by this exact text.
+        ProblemDetail problem = this.problem(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
+        problem.setProperty("code", INVALID_CREDENTIALS_CODE);
+        return problem;
     }
 
     @ExceptionHandler(AuthenticationService.EmailNotVerifiedException.class)
     ProblemDetail handleUnverifiedEmail(AuthenticationService.EmailNotVerifiedException exception) {
-        return this.problem(HttpStatus.FORBIDDEN, "Verify your email before signing in.");
+        return this.problem(HttpStatus.FORBIDDEN, "Confirme seu e-mail antes de entrar.");
     }
 
     @ExceptionHandler(AuthenticationService.InvalidRefreshTokenException.class)
     ProblemDetail handleInvalidRefreshToken(
             AuthenticationService.InvalidRefreshTokenException exception) {
-        return this.problem(HttpStatus.UNAUTHORIZED, "Refresh token is invalid or expired.");
+        return this.problem(HttpStatus.UNAUTHORIZED, "Sua sessão expirou. Entre novamente.");
     }
 
     @ExceptionHandler(AuthenticationService.InvalidActionCodeException.class)
     ProblemDetail handleInvalidActionCode(
             AuthenticationService.InvalidActionCodeException exception) {
-        return this.problem(HttpStatus.BAD_REQUEST, "Code is invalid or expired.");
+        return this.problem(HttpStatus.BAD_REQUEST, "Código inválido ou vencido.");
     }
 
     @ExceptionHandler(SyncService.InvalidSyncChangeException.class)

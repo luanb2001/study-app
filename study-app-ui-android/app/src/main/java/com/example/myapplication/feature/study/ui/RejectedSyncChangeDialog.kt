@@ -1,6 +1,5 @@
 package com.example.myapplication.feature.study.ui
 
-import com.example.myapplication.ui.design.StudyTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +26,7 @@ import com.example.myapplication.feature.study.domain.model.isValidStudyDescript
 import com.example.myapplication.feature.study.domain.model.isValidStudySubject
 import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.rememberLocalSaveAction
+import com.example.myapplication.ui.design.StudyTextField
 import java.time.LocalDate
 import java.util.UUID
 import org.json.JSONObject
@@ -179,11 +179,13 @@ private enum class Field(val key: String, val label: Int, val range: IntRange? =
             DESCRIPTION -> FieldError.DESCRIPTION.takeIf { !isValidStudyDescription(value) }
             DATE, DUE_DATE -> {
                 val date = runCatching { LocalDate.parse(value) }.getOrNull()
+
                 when {
                     date == null -> FieldError.DATE
                     entityType == StudyDatabase.STUDY && date > LocalDate.now() -> FieldError.FUTURE
                     else -> null
                 }
+
             }
             else -> FieldError.NUMBER.takeUnless { value.toIntOrNull() in requireNotNull(this.range) }
         }
@@ -202,11 +204,13 @@ private enum class FieldError {
         FUTURE -> stringResource(R.string.sync_study_date_future)
         NUMBER -> {
             val range = requireNotNull(field.range)
+
             if (field == Field.SESSIONS) {
                 stringResource(R.string.sync_sessions_positive)
             } else {
                 stringResource(R.string.sync_number_range, range.first, range.last)
             }
+
         }
     }
 }

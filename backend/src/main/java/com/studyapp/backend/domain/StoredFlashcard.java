@@ -6,11 +6,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * [shortAnswer] stands for a long [answer] among the choices; the full answer is shown after choosing.
- * [sourcePageId] and [sourceEditedAt] say which Notion page a generated card came from and when that page had
- * last been edited; both are absent for a card written or edited by hand.
- */
 public record StoredFlashcard(UUID id, String subject, String question, String answer,
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions,
         @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer,

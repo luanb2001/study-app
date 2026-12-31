@@ -42,7 +42,6 @@ final class GeminiFlashcardResponse {
         return this.parse(body, subject, cardCount, previousQuestions, List.of());
     }
 
-    /** With [notionSources], each card says the number of the page it came from. */
     List<Flashcard> parse(byte[] body, String subject, int cardCount, List<String> previousQuestions,
             List<NotionSource> notionSources) {
         try {
@@ -52,10 +51,6 @@ final class GeminiFlashcardResponse {
         }
     }
 
-    /**
-     * One result per card, in the order of the request. A card whose echoed question does not match, or whose
-     * correction is not a fair card, is left out: it stays as it was and can be checked again later.
-     */
     List<FlashcardRefreshResult> parseRefresh(byte[] body, FlashcardRefreshRequest request) {
         try {
             JsonNode array = this.jsonReader.readTree(this.text(body));
@@ -123,7 +118,6 @@ final class GeminiFlashcardResponse {
                 wrongOptions.stream().map(String::strip).toList(), choice);
     }
 
-    /** The saved cards that got valid options, in the order of the request. */
     List<Flashcard> parseWrongOptions(byte[] body, FlashcardWrongOptionsRequest request) {
         try {
             JsonNode array = this.jsonReader.readTree(this.text(body));
@@ -164,7 +158,6 @@ final class GeminiFlashcardResponse {
         }
     }
 
-    /** The JSON text Gemini wrote, from a single finished candidate. */
     private String text(byte[] body) throws IOException {
         JsonNode envelope = this.jsonReader.readTree(body);
         JsonNode candidates = envelope.path("candidates");
@@ -254,7 +247,6 @@ final class GeminiFlashcardResponse {
         return List.copyOf(cards);
     }
 
-    /** The page a card came from. 0, or a number outside the list, leaves the card without a source. */
     private NotionSource source(JsonNode number, List<NotionSource> notionSources) {
 
         if (!number.canConvertToInt() || !number.isIntegralNumber()) {
@@ -279,7 +271,6 @@ final class GeminiFlashcardResponse {
                 && !this.givesAnswerAway(shortAnswer == null ? card.answer() : shortAnswer, wrongOptions);
     }
 
-    /** A right answer far longer than every wrong one is chosen by its length alone. */
     boolean givesAnswerAway(String answer, List<String> wrongOptions) {
         int right = answer.strip().length();
         int longestWrong = wrongOptions.stream().mapToInt(option -> option.strip().length()).max().orElse(0);
@@ -299,7 +290,6 @@ final class GeminiFlashcardResponse {
         return this.questionKey(first).replaceAll("\\s+", " ").equals(this.questionKey(second).replaceAll("\\s+", " "));
     }
 
-    /** Exactly three texts; anything else makes the card invalid. */
     private List<String> wrongOptions(JsonNode options) {
 
         if (!options.isArray() || options.size() != WRONG_OPTION_COUNT) {

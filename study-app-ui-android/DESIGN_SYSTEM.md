@@ -77,7 +77,7 @@ Acesse por `MaterialTheme.spacing`. Escala de 4 dp:
 `extraSmall` 4, `small` 8, `medium` 12, `large` 16 e `extraLarge` 24 dp. Cartões
 usam `large`; avisos e chips, `medium`; botões seguem o padrão Material (pílula).
 
-### Movimento (`navigation/AppNavigation.kt`)
+### Movimento (`navigation/NavigationTransitions.kt`)
 
 | Situação | Transição |
 |---|---|

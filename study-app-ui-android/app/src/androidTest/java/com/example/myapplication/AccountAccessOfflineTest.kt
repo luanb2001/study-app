@@ -117,7 +117,6 @@ class AccountAccessOfflineTest : OfflineStudyUiTest() {
         }
     }
 
-    /** A book on the shelf whose first review is due today. */
     private fun bookDescription(study: StudyEntry): String {
         val time = this.context.getString(R.string.study_time_minutes, study.durationMinutes)
         val status = this.context.resources.getQuantityString(R.plurals.review_status_today, 1, 1)

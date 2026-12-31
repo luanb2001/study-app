@@ -2,10 +2,10 @@ package com.example.myapplication.feature.study.domain
 
 import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENGTH
 import com.example.myapplication.feature.study.domain.model.MAX_OPTION_LENGTH
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
-import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -13,17 +13,12 @@ import kotlinx.coroutines.withContext
 // Room for the studies (up to 8 000 characters) under the server's limit of 20 000.
 private const val MAX_OPTION_REQUEST_CHARACTERS = 10_000
 
-/** [failure] explains why new questions could not be added. The saved [cards] can still be reviewed. */
 internal data class FlashcardReviewDeck(val cards: List<StoredFlashcard>, val failure: Throwable?)
 
 internal class FlashcardReviewLoader(
     private val studyRepository: StudyRepository,
     private val flashcardGenerator: FlashcardGenerator?
 ) {
-    /**
-     * [onSelected] receives the saved cards that can be reviewed while new questions are generated. The returned
-     * deck keeps them first, in the same order.
-     */
     suspend fun load(
         subject: String,
         onSelected: (FlashcardReviewState, List<StoredFlashcard>) -> Unit = { _, _ -> }
@@ -59,10 +54,8 @@ internal class FlashcardReviewLoader(
         }
     }
 
-    /** Cards saved before multiple choice. A long answer also gets a short version to be one of the choices. */
     private fun needsWrongOptions(card: StoredFlashcard) = card.wrongOptions.isEmpty()
 
-    /** The first cards that fit one request; the server accepts at most 20 000 characters with the studies. */
     private fun requestBatch(cards: List<StoredFlashcard>): List<StoredFlashcard> {
         var remaining = MAX_OPTION_REQUEST_CHARACTERS
 
@@ -75,10 +68,6 @@ internal class FlashcardReviewLoader(
             }
     }
 
-    /**
-     * Asks the wrong options of the [cards] that have none and saves them, so each card asks only once. A card
-     * that does not get them, or a failed request, keeps the card as it was.
-     */
     private suspend fun withWrongOptions(
         subject: String, state: FlashcardReviewState, cards: List<StoredFlashcard>
     ): List<StoredFlashcard> {

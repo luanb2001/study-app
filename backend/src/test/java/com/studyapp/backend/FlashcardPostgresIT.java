@@ -97,7 +97,6 @@ class FlashcardPostgresIT {
         }
     }
 
-    /** V11: the page and the time of its last edit survive a restart with their exact instant (T42). */
     @Test
     void keepsTheNotionSourceOfAGeneratedCardAcrossRestart() {
         String owner = UUID.randomUUID().toString();

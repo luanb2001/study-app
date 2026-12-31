@@ -1,22 +1,13 @@
 package com.example.myapplication.feature.study.ui
 
-import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.components.SurfaceCard
-import com.example.myapplication.ui.design.StudyTextField
-import com.example.myapplication.ui.design.PrimaryButton
-import com.example.myapplication.ui.design.SecondaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
@@ -44,14 +36,14 @@ import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageReference
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.design.StudyTextField
 import com.example.myapplication.ui.theme.spacing
 import kotlinx.coroutines.launch
 
-
-/**
- * The pages always belong to [connectionId]. They may be sent only after their current text was shown.
- * [pageTitles] keeps the title of each chosen page, to show the link later without opening Notion.
- */
+/** The pages may be sent only after their current text was shown to the person. */
 internal data class NotionSelection(
     val connectionId: String? = null,
     val pageIds: List<String> = emptyList(),
@@ -92,6 +84,7 @@ internal fun NotionSourceSection(
             if (loaded.none { it.id == selection.connectionId }) {
                 onSelectionChange(NotionSelection(connectionId = loaded.singleOrNull()?.id))
             }
+
         }
 
         loadingConnections = false
@@ -117,6 +110,7 @@ internal fun NotionSourceSection(
                 if ((failure as? FlashcardGenerationFailure)?.reason == FlashcardGenerationError.NOTION_MISSING) {
                     refresh += 1
                 }
+
             }
             busy = false
         }
@@ -261,6 +255,7 @@ internal fun NotionSourceSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
         }
 
         if (busy || loadingConnections || authorization.busy) {
@@ -270,6 +265,7 @@ internal fun NotionSourceSection(
         if (error != 0) {
             Text(stringResource(error), color = MaterialTheme.colorScheme.error)
         }
+
     }
 }
 

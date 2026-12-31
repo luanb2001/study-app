@@ -14,15 +14,15 @@ import com.example.myapplication.feature.study.domain.FlashcardReviewState
 import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import com.example.myapplication.feature.study.domain.StudyProgressCalculator
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
-import com.example.myapplication.feature.study.domain.model.isValidStudySubject
-import com.example.myapplication.feature.study.domain.model.isValidStudyDescription
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
-import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
+import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.model.StudyProgressSummary
 import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
+import com.example.myapplication.feature.study.domain.model.isValidStudyDescription
+import com.example.myapplication.feature.study.domain.model.isValidStudySubject
 import com.example.myapplication.feature.study.domain.model.stableReviewId
 import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
@@ -231,6 +231,7 @@ class LocalStudyRepository(
     }
 
     private fun refreshAfterWrite(changed: Boolean) {
+
         if (changed) this.scheduleSynchronization()
 
         this.refreshFromDatabase()
@@ -270,7 +271,7 @@ class LocalStudyRepository(
 
     private fun calculateProgressSummary(): StudyProgressSummary {
         val today = LocalDate.now()
-        val studies = all()
+        val studies = this.all()
         val studyDates = studies.map { it.date }.toSet()
         val streakDays = StudyProgressCalculator.currentStreakDays(studyDates, today)
         val monthlyStudyHours = studies

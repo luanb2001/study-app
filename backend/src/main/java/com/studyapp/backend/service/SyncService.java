@@ -68,7 +68,7 @@ public class SyncService {
     public SyncResponse synchronize(SyncRequest request) {
 
         if (request.cursor() < 0 || request.changes().size() > MAX_UPLOAD_CHANGES) {
-            throw new IllegalArgumentException("Invalid cursor or too many changes.");
+            throw new IllegalArgumentException("Pedido de sincronização inválido ou com alterações demais.");
         }
 
         String userId = request.changes().isEmpty() ? this.accountId() : this.lockAccountForWrite();
@@ -132,7 +132,7 @@ public class SyncService {
                 || !applied.operation().equals(change.operation().name()) || applied.version() - 1 != change.baseVersion()
                 || !Objects.equals(applied.payload(), change.payload())) {
             throw new InvalidSyncChangeException(change,
-                    new IllegalArgumentException("The change ID was already used for a different operation."));
+                    new IllegalArgumentException("Esta alteração já foi enviada com outro conteúdo."));
         }
 
         return new AcceptedChange(change.changeId(), applied.version());
@@ -152,29 +152,31 @@ public class SyncService {
     }
 
     private void validateChange(SyncChange change) {
+
         if (change == null || change.entityType() == null || change.operation() == null
                 || change.changeId() == null || change.entityId() == null || change.baseVersion() < 0) {
-            throw new IllegalArgumentException("Change identifiers and base version are required.");
+            throw new IllegalArgumentException("A alteração está sem identificação ou versão.");
         }
+
         try {
             UUID.fromString(change.changeId());
             UUID.fromString(change.entityId());
         } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("Sync identifiers must be UUIDs.");
+            throw new IllegalArgumentException("A identificação da alteração é inválida.");
         }
 
         if ((change.entityType() == SyncEntityType.FLASHCARD
                 || change.entityType() == SyncEntityType.SUBJECT_NOTION_SOURCE)
                 && !UUID.fromString(change.entityId()).toString().equals(change.entityId())) {
-            throw new IllegalArgumentException("Invalid flashcard or Notion link UUID.");
+            throw new IllegalArgumentException("A identificação do flashcard ou da página do Notion é inválida.");
         }
 
         if (change.operation() == SyncOperation.UPSERT && change.payload() == null) {
-            throw new IllegalArgumentException("An upsert must include a payload.");
+            throw new IllegalArgumentException("A alteração está sem conteúdo.");
         }
 
         if (change.operation() == SyncOperation.DELETE && change.payload() != null) {
-            throw new IllegalArgumentException("A delete must not include a payload.");
+            throw new IllegalArgumentException("Uma exclusão não pode ter conteúdo.");
         }
 
     }
@@ -273,16 +275,17 @@ public class SyncService {
 
     private void upsertReview(String userId, SyncChange change) {
         ReviewScheduleResponse review = this.readPayload(change.payload(), ReviewScheduleResponse.class);
+
         if (review.id() == null || !review.id().equals(change.entityId())
                 || review.subject() == null || review.subject().isBlank()
                 || review.subject().length() > MAX_SUBJECT_LENGTH
                 || review.dueDate() == null || review.intervalIndex() < 0 || review.intervalIndex() > 3) {
-            throw new IllegalArgumentException("Invalid review payload.");
+            throw new IllegalArgumentException("Os dados da revisão são inválidos.");
         }
+
         this.syncDataRepository.upsertReview(userId, change.entityId(), review);
     }
 
-    /** A Notion page linked to a subject. Changing the subject keeps the link, so a renamed subject keeps it. */
     private void upsertSubjectNotionSource(String userId, SyncChange change) {
         JsonNode payload = change.payload();
 
@@ -320,7 +323,7 @@ public class SyncService {
         try {
             return this.objectMapper.treeToValue(payload, type);
         } catch (JsonProcessingException exception) {
-            throw new IllegalArgumentException("Invalid sync payload.");
+            throw new IllegalArgumentException("O conteúdo da alteração é inválido.");
         }
     }
 
@@ -413,7 +416,7 @@ public class SyncService {
         public SyncConflictException(
                 SyncEntityType entityType, String entityId, long submittedVersion,
                 long currentVersion, SyncOperation serverOperation, JsonNode serverPayload) {
-            super("A newer version of this record already exists.");
+            super("Já existe uma versão mais nova deste registro.");
             this.entityType = entityType.name();
             this.entityId = entityId;
             this.submittedVersion = submittedVersion;

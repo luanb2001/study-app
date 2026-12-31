@@ -37,7 +37,6 @@ import com.example.myapplication.ui.theme.StudyTextStyles
 private val ButtonPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
 private const val DISABLED_ALPHA = 0.38f
 
-/** Pílula cheia de destaque: a ação principal da tela. Só uma por tela. */
 @Composable
 fun PrimaryButton(
     onClick: () -> Unit,
@@ -62,10 +61,6 @@ fun PrimaryButton(
     PrimaryButton(onClick, modifier, enabled, icon) { ButtonText(text, StudyTextStyles.buttonPrimary) }
 }
 
-/**
- * Pílula secundária: na cor superfície sobre o fundo, ou em tom suave quando fica
- * dentro de um cartão ([onCard]).
- */
 @Composable
 fun SecondaryButton(
     onClick: () -> Unit,
@@ -94,7 +89,6 @@ fun SecondaryButton(
     SecondaryButton(onClick, modifier, enabled, onCard, icon) { ButtonText(text, StudyTextStyles.button) }
 }
 
-/** Ação de menor peso, só com texto, em pílula transparente. */
 @Composable
 fun QuietButton(
     text: String,
@@ -147,10 +141,6 @@ private fun ButtonText(text: String, style: TextStyle) {
     Text(text = text, style = style, textAlign = TextAlign.Center)
 }
 
-/**
- * Botão redondo só de ícone. A área de toque nunca fica abaixo de 48 dp, e a
- * descrição é obrigatória para o leitor de tela.
- */
 @Composable
 fun RoundIconButton(
     icon: ImageVector,
@@ -180,7 +170,6 @@ fun RoundIconButton(
     }
 }
 
-/** Botão flutuante com texto (Agendar): pílula de 56 dp em destaque, com sombra. */
 @Composable
 fun FloatingTextButton(
     text: String,

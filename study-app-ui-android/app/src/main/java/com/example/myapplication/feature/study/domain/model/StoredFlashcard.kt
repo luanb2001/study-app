@@ -7,12 +7,7 @@ import java.util.UUID
 const val WRONG_OPTION_COUNT = 3
 const val MAX_OPTION_LENGTH = 300
 
-/**
- * [wrongOptions] holds the three wrong choices of a multiple-choice question, or none for older cards.
- * [shortAnswer] stands for an [answer] too long to be a choice; the full answer is shown after choosing.
- * [sourcePageId] and [sourceEditedAt] name the Notion page a generated card came from and when that page had
- * last been edited. A card written or edited by hand has neither, so it is never marked or replaced.
- */
+/** A card written or edited by hand must have no source, otherwise a refresh could replace it. */
 data class StoredFlashcard(
     val subject: String,
     val question: String,
@@ -23,7 +18,6 @@ data class StoredFlashcard(
     val sourcePageId: String? = null,
     val sourceEditedAt: Instant? = null
 ) {
-    /** True for a card generated from a Notion page, whose page can be checked for later edits. */
     val hasNotionSource: Boolean get() = this.sourcePageId != null && this.sourceEditedAt != null
 
     fun isValid(): Boolean = isValidStudySubject(this.subject) && this.question.isNotBlank() &&
@@ -34,18 +28,15 @@ data class StoredFlashcard(
         isValidNotionSource(this.sourcePageId, this.sourceEditedAt)
 }
 
-/** None, or a page ID with the time the page had last been edited. */
 fun isValidNotionSource(pageId: String?, editedAt: Instant?): Boolean = when {
     pageId == null && editedAt == null -> true
     pageId == null || editedAt == null -> false
     else -> runCatching { UUID.fromString(pageId).toString() == pageId }.getOrDefault(false)
 }
 
-/** Absent, or a real text that fits among the choices. */
 fun isValidShortAnswer(shortAnswer: String?): Boolean =
     shortAnswer == null || (shortAnswer.isNotBlank() && shortAnswer.length <= MAX_OPTION_LENGTH && '\u0000' !in shortAnswer)
 
-/** None, or three different choices that also differ from the right answer and its short version. */
 fun areValidWrongOptions(answer: String, wrongOptions: List<String>, shortAnswer: String? = null): Boolean {
 
     if (wrongOptions.isEmpty()) return true

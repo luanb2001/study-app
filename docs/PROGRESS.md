@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-30 (America/Sao_Paulo).
+Atualizado em 2026-12-31 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -4106,6 +4106,51 @@ atividade" e o mês "dez" não estava escrito.
 **Estado: aguardando aprovação do usuário.**
 
 
+## T45 — Estudar com flashcards ao começar um estudo
+
+Pedido do usuário (2026-12-30): usar flashcards também ao iniciar um estudo,
+vincular o assunto a uma página do Notion e liberar o estudo por flashcards
+quando a página já tiver informações suficientes. Opções comparadas no artifact
+"Estudar com flashcards"; aprovada a **opção A** (escolha na mesma tela) com as
+regras propostas.
+
+### Alterações
+
+- `StartStudyScreen`: assunto, Fontes do Notion e a escolha Pomodoro ou
+  Flashcards. O Pomodoro vem escolhido, para que o fim da conferência não mude o
+  que o botão abre. Reutiliza `NotionSourcesCard` e `NotionLinkDialog` da tela
+  do assunto; abre a revisão com flashcards já existente.
+- `StudyMethodChoice.kt` (novo): seletor dos métodos e o que falta para liberar.
+- `FlashcardStudyAvailability.kt` (novo): libera com 5 cartões salvos ou com
+  material para 5 perguntas, medido por `/api/flashcards/material-size`, sem
+  Gemini. Conexão do Notion perdida: mede só os estudos, como na revisão.
+- `StudyDatabase.completeFlashcardReviewAndEnqueue`: assunto sem calendário tem
+  a primeira revisão no dia seguinte (antes, ir bem pulava para 7 dias). Vale
+  também para a primeira revisão aberta em Assuntos → Flashcards.
+- O backend não mudou. Estudos agendados continuam abrindo no Pomodoro.
+
+### Testes e resultados
+
+- `:app:testDebugUnitTest`: 60 testes, sem falhas (4 novos em
+  `FlashcardStudyCheckTest`). `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem erros (114 avisos no projeto, nenhum nos arquivos novos nem
+  em `StartStudyScreen`).
+- Emulador API 37 sem rede, `adb shell am instrument`: `StartStudyUiTest` (2,
+  nova) e `FlashcardSubjectsUiTest` (2) OK; `FlashcardReviewUiTest`,
+  `StudyReviewIdentityTest` e `LocalStudyRepositoryAtomicityTest`: 37 OK.
+- Tela conferida por captura no tema claro.
+
+### Pendências
+
+- Notion e Gemini reais não usados: os testes usam respostas simuladas.
+- Suíte instrumentada completa, tema escuro e TalkBack não verificados.
+- Depende do backend com `/material-size` (T43) publicado no Render. Sem ele, só
+  os assuntos com 5 cartões salvos são liberados.
+
+**Estado: implementada; aguardando aprovação do usuário.**
+
+---
+
 ## T46 — Base para mais de um idioma
 
 Pedido do usuário (2026-12-30): traduzir o app para inglês, português do Brasil
@@ -4264,3 +4309,173 @@ escolheu a opção A (janela com lista, igual à do tema) entre três protótipo
 
 **Estado: concluída, com PR e merge autorizados pelo usuário em 2026-12-30.
 Próxima: T49b, depois da branch `corrigir-sincronizacao-mensagens-banco`.**
+
+---
+
+## Correção — Sincronização silenciosa, mensagens em inglês e banco aberto
+
+Pedido do usuário (2026-12-30), após a conferência geral do código: corrigir os
+três primeiros pontos, com testes e sem limpeza de estilo.
+
+### Alterações
+
+- `StudySyncWorker`: resposta malformada, conflito sem detalhes e erro do SQLite
+  agora mostram o aviso e são tentados de novo. Dados que esta versão não
+  reconhece param a sincronização com o pedido de atualizar o app: a página é
+  desfeita inteira e o cursor não avança, então nada é pulado nem perdido.
+- `AccountScreen`: os erros usam textos do app conforme a etapa e o código HTTP,
+  em vez do texto do servidor.
+- Backend: respostas de autenticação e sincronização e os e-mails de código em
+  português; mensagens de validação sempre em `pt_BR`.
+- Senha errada: o servidor envia `"code": "INVALID_CREDENTIALS"` e o app compara
+  esse código na exclusão da conta (aprovado pelo usuário em 2026-12-30). O texto
+  "Email or password is incorrect." continua nos dois lados por enquanto: no
+  servidor, para apps antigos; no app, para o servidor ainda não publicado.
+  Remover depois de publicar o backend e atualizar o app do telefone.
+- `StudyDatabase.shared`: uma conexão única no processo para as telas e o
+  lembrete, sem abrir outra a cada troca de conta. Trabalhos curtos continuam
+  com `use`; `TrialExpiryWorker` agora fecha a dele.
+- `ReviewReminderReceiver`: lê o banco fora da thread principal (`goAsync`) e só
+  notifica se a conta ainda for a mesma.
+
+### Testes e resultados
+
+- Novos: `SyncFailureTest` (5), `ReviewReminderTest` (1),
+  `AccountDeletionPasswordTest` (3),
+  `AccountErrorMessageTest` (2) e casos em `StudyApiIntegrationTest`.
+- Backend `mvn test` com JDK 25: 105 testes, sem falhas.
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 descartável, sem rede: 15 classes de sincronização, banco,
+  conta, período gratuito, lembrete e Pomodoro OK. Quatro delas falharam na
+  primeira execução com o aviso "System UI isn't responding" sobre a tela
+  (máquina sobrecarregada) e passaram depois de reiniciar o emulador.
+
+### Problemas e pendências
+
+- Parte dos primeiros testes rodou por engano no emulador de outra sessão
+  (`Medium_Phone_API_37.0`): os dados do app nele foram apagados.
+- Não executados: suíte instrumentada completa, testes que pedem backend real
+  (`RejectedSyncChangeTest`, `SyncConflictResolutionTest` e `FlashcardSyncTest`
+  os ignoram sem ele), `*PostgresIT` e o envio real de e-mail.
+- Os textos do backend só mudam para o usuário depois da publicação no Render.
+- Fora do escopo: chamadas HTTP dentro de transação e `markAccepted` O(n²)
+  (resolvidos na tarefa seguinte).
+
+**Estado: aguardando aprovação do usuário. Próxima tarefa recomendada: publicar
+o backend no Render.**
+
+---
+
+## Limpeza — Classes grandes, Javadocs e estilo
+
+Pedido do usuário em 2026-12-30: resolver os pontos restantes da análise e manter
+Javadoc/KDoc só onde é estritamente necessário, em inglês. A regra também foi
+registrada nas instruções pessoais do usuário (`~/.claude/CLAUDE.md`).
+
+### Alterações
+
+- `StudyDatabase.kt` (1.769 linhas) virou uma fachada de cerca de 215 linhas com
+  a mesma API. O conteúdo foi para `StudyDatabaseSchema`, `StudyTables`,
+  `FlashcardTables`, `NotionSourceTable`, `SyncTables`, `AccountDataTables`,
+  `StudyRows`, `LegacyPreferencesMigration` e `DatabaseTransactions`. O SQL não
+  mudou, exceto a consulta nova de `markAccepted`.
+- Telas divididas sem mudar o visual: `StudyApp` (`StudyWorkspace`,
+  `SyncNotices`, `BottomNavigation`, `AccountStatusUi`), `AppNavigation`
+  (`Routes`, `NavigationTransitions` e um arquivo por grupo de rotas), Perfil,
+  Pomodoro, Calendário e Flashcards do assunto.
+- `markAccepted` consulta só a pendência confirmada, sem reler a fila inteira.
+- Backend: o e-mail de código é enviado fora da transação. O código anterior só é
+  apagado depois do envio; se o envio falha, apaga-se o código novo e, no
+  cadastro, a conta ainda não confirmada.
+- Javadoc/KDoc: mantidos 30, curtos e em inglês; os demais foram removidos.
+- Imports sem uso, linhas em branco, `this`, 34 textos e funções sem uso.
+- `CalendarStudyOfflineE2eTest` falhava no penúltimo dia do mês, porque o
+  calendário descreve o dia atual como "Today, ..."; o teste usa outra data.
+
+### Testes e resultados
+
+- Backend `mvn test` com JDK 25: 106 testes, sem falhas (novo: envio sem
+  transação aberta e troca do código anterior).
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 próprio, sem rede: as 32 classes instrumentadas. Falharam o
+  teste do calendário (corrigido e repetido com sucesso) e, uma vez,
+  `DesignScreenshotsTest`; esta falha intermitente também ocorre na versão
+  anterior e passou nas 5 repetições seguintes.
+- 15 capturas de tela antes e depois: 14 idênticas; em Configurações, só 1 pixel
+  de deslocamento, da animação do painel.
+
+### Problemas e pendências
+
+- Não executados: testes que pedem backend real (ignorados sem ele),
+  `*PostgresIT` e envio real de e-mail.
+- A divisão pode conflitar com as branches da T45 e da T47, que mexem nos mesmos
+  arquivos.
+
+**Estado: aguardando aprovação do usuário. Próxima tarefa recomendada: publicar
+o backend no Render.**
+
+---
+
+## Merge da `main` (T47, T48 e T49a) na branch de correção e limpeza
+
+Pedido do usuário em 2026-12-31, na branch `corrigir-sincronizacao-mensagens-banco`.
+
+### Alterações
+
+- A escolha de idioma foi levada para os arquivos divididos: `StudyWorkspace`,
+  `ProfileGraph` e `ProfileSettings` (janela única para tema e idioma).
+- Os 34 textos sem uso saíram dos três idiomas, e os 8 textos novos de conta e
+  sincronização entraram também em inglês e espanhol.
+- `StudySyncWorker`: a mensagem de recusa segue o idioma escolhido no app também
+  no Android 12 ou anterior.
+- Testes: a data de `GeneratedFlashcardsUiTest` segue o idioma do aparelho.
+- Configurações (aprovado pelo usuário em 2026-12-31): com a linha "Idioma", o
+  painel abria pela metade e escondia "Sair" e "Excluir conta". Agora abre
+  inteiro e rola quando não cabe na tela.
+
+### Testes e resultados
+
+- Backend `mvn clean test` com JDK 25: 117 testes, sem falhas.
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 próprio, em inglês e sem rede: as 33 classes instrumentadas.
+  Duas falharam na primeira execução, pela data e pelo painel acima, e passaram
+  depois. Com o painel corrigido, repetidas as classes de conta, idioma e telas.
+- Não executados: `*PostgresIT`, testes que pedem backend real, geração real no
+  Gemini, envio real de e-mail e Android 12 ou anterior.
+
+### Pendências
+
+- T49b: as mensagens do servidor e os e-mails continuam só em português
+  (`spring.web.locale-resolver=fixed`).
+
+**Estado: merge concluído localmente.**
+
+---
+
+## Merge da T45 na branch de correção e limpeza
+
+Pedido do usuário em 2026-12-31.
+
+### Alterações
+
+- As mudanças da T45 foram levadas para os arquivos divididos: `FlashcardTables`
+  (primeira revisão no dia seguinte), `FlashcardSubjectNotion` e `StudyGraph`.
+- Os 14 textos novos e o subtítulo da tela, que vieram só em português, entraram
+  também em inglês e espanhol.
+- Javadocs da T45 reduzidos ao que o código não mostra.
+
+### Testes e resultados
+
+- Android `testDebugUnitTest` (67 testes), `assembleDebug`,
+  `assembleDebugAndroidTest` e `lintDebug`: sem falhas.
+- Emulador API 37 próprio, em inglês e sem rede: as 34 classes instrumentadas,
+  sem falhas.
+- Começar estudo conferida por captura em inglês e espanhol, no tema escuro.
+- O backend não mudou neste merge; os testes dele não foram repetidos.
+- Não executados: Notion e Gemini reais e testes que pedem backend real.
+
+**Estado: merge concluído localmente. Próxima tarefa recomendada: enviar a branch
+e abrir o PR para a `main`.**

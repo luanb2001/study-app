@@ -16,7 +16,6 @@ import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 
-/** Asks once before sending study data. Without permission, the review uses only the saved cards. */
 @Composable
 internal fun FlashcardReviewEntry(
     subject: String,

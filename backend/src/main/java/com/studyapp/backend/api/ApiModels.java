@@ -130,7 +130,6 @@ public final class ApiModels {
             this(subject, studies, notionConnectionId, notionPageIds, cardCount, previousQuestions, List.of());
         }
 
-        /** The pages of one account, as older apps send them, or of several accounts. */
         @JsonIgnore
         public List<NotionPageReference> allNotionPages() {
 
@@ -143,7 +142,6 @@ public final class ApiModels {
             return List.copyOf(pages);
         }
 
-        /** Studies with descriptions, linked Notion pages, or both. */
         @JsonIgnore
         @AssertTrue(message = "Informe estudos com descrição ou páginas do Notion.")
         public boolean isMaterialPresent() {
@@ -157,13 +155,11 @@ public final class ApiModels {
         }
     }
 
-    /** A Notion page and the connected account that can read it. */
     public record NotionPageReference(
             @NotBlank @Pattern(regexp = UUID_PATTERN) String connectionId,
             @NotBlank @Pattern(regexp = UUID_PATTERN) String pageId
     ) {}
 
-    /** A page linked to a subject. The title is kept for showing the link without opening Notion. */
     public record SubjectNotionSourceRequest(
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
@@ -205,10 +201,7 @@ public final class ApiModels {
         }
     }
 
-    /**
-     * Text of a page as Gemini reads it. The page and its last edit stay on the server: Gemini gets no IDs or
-     * links, only the number of the source, and answers with that number.
-     */
+    /** Gemini receives only the title and content, never page IDs or links. */
     public record NotionSource(String title, String content,
             @JsonIgnore String pageId, @JsonIgnore Instant lastEditedTime) {
         public NotionSource(String title, String content) {
@@ -216,12 +209,10 @@ public final class ApiModels {
         }
     }
 
-    /** Pages whose last edit the app wants to know, to see whether cards made from them are outdated. */
     public record NotionPagesStatusRequest(
             @NotEmpty @Size(max = MAX_STATUS_PAGES) List<@NotNull @Valid NotionPageReference> pages
     ) {}
 
-    /** [available] is false when the page was removed, its access was taken back or its account is gone. */
     public record NotionPageStatus(String connectionId, String pageId, boolean available,
             @JsonInclude(JsonInclude.Include.NON_NULL) Instant lastEditedTime) {}
 
@@ -231,11 +222,6 @@ public final class ApiModels {
 
     public record NotionConnectionResponse(String id, String workspaceName, String ownerName, String ownerEmail) {}
 
-    /**
-     * [wrongOptions] holds the three wrong choices of a multiple-choice question, or none. [shortAnswer] is the
-     * right choice when [answer] is too long to be one.
-     */
-    /** A generated card; one made from a Notion page says which page and when it had last been edited. */
     public record Flashcard(String question, String answer,
             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions,
             @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer,
@@ -258,7 +244,7 @@ public final class ApiModels {
         }
     }
 
-    /** Cards saved before multiple choice have no wrong options; their payload keeps the old shape. */
+    /** Optional fields stay out of the JSON so older cards keep the payload already stored for them. */
     public record SaveFlashcardRequest(
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
             @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String question,
@@ -291,21 +277,18 @@ public final class ApiModels {
             this(subject, question, answer, List.of());
         }
 
-        /** The page of a generated card comes with the time of its last edit, or neither comes. */
         @JsonIgnore
         @AssertTrue(message = "Informe a página de origem junto da data da última edição.")
         public boolean isSourceValid() {
             return (this.sourcePageId == null) == (this.sourceEditedAt == null);
         }
 
-        /** Absent, or a real text: a blank one would be an empty choice. */
         @JsonIgnore
         @AssertTrue(message = "Informe um resumo da resposta com texto.")
         public boolean isShortAnswerValid() {
             return this.shortAnswer == null || !this.shortAnswer.isBlank();
         }
 
-        /** None, or three different choices that also differ from the right answer. */
         @JsonIgnore
         @AssertTrue(message = "Informe nenhuma ou três alternativas erradas, diferentes entre si e da resposta.")
         public boolean isWrongOptionsValid() {
@@ -339,7 +322,6 @@ public final class ApiModels {
         }
     }
 
-    /** Saved cards that still have no wrong options, and the studies that explain them. */
     public record FlashcardWrongOptionsRequest(
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
@@ -358,7 +340,6 @@ public final class ApiModels {
         }
     }
 
-    /** A saved card; an answer longer than an option also gets a short version to stand among the choices. */
     public record FlashcardWithoutOptions(
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String question,
@@ -366,26 +347,18 @@ public final class ApiModels {
             @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer
     ) {}
 
-    /**
-     * One call of a generation made in parts: [part] counts from 1. With [split], the material is divided
-     * into parts ("all the content"); without it, the whole material is used again for more questions.
-     */
     public record FlashcardPartGenerationRequest(
             @NotNull @Valid FlashcardStudiesGenerationRequest request,
             @Min(1) @Max(MAX_GENERATION_PARTS) int part,
             boolean split
     ) {}
 
-    /** The cards of one part, and how many parts the material has (1 when it was not split). */
     public record FlashcardPartResponse(List<Flashcard> cards, int part, int partCount) {}
 
-    /** About how many questions the material holds, and in how many parts "all the content" is made. */
     public record FlashcardMaterialSizeResponse(int estimatedCards, int partCount) {}
 
-    /** How many generations the server can still make today, out of [dailyLimit]. */
     public record FlashcardGenerationQuotaResponse(int remaining, int dailyLimit) {}
 
-    /** Cards made from one Notion page that changed since, to be checked against its current text. */
     public record FlashcardRefreshRequest(
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
@@ -409,10 +382,8 @@ public final class ApiModels {
             @NotBlank @Size(max = 2_000) @Pattern(regexp = "[^\\x00]*") String answer
     ) {}
 
-    /** What to do with each card; a card missing here could not be checked and stays as it was. */
     public record FlashcardRefreshResponse(Instant pageEditedAt, List<FlashcardRefreshResult> cards) {}
 
-    /** [question], [answer] and the choices are the corrected card, present only when [action] is UPDATE. */
     public record FlashcardRefreshResult(String id, FlashcardRefreshAction action,
             @JsonInclude(JsonInclude.Include.NON_NULL) String question,
             @JsonInclude(JsonInclude.Include.NON_NULL) String answer,

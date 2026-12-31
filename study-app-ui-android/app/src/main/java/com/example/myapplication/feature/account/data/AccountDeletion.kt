@@ -2,9 +2,9 @@ package com.example.myapplication.feature.account.data
 
 import android.content.Context
 import androidx.work.await
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.data.service.PomodoroNotificationService
@@ -34,23 +34,23 @@ internal class AccountDeletion(
             Companion.deletionMutex.withLock {
                 val accountSessionStore = this@AccountDeletion.accountSessionStore
 
-                if (accountSessionStore.pendingDeletion() != null) return@withLock AccountDeletionError.SESSION
+                if (this@AccountDeletion.accountSessionStore.pendingDeletion() != null) return@withLock AccountDeletionError.SESSION
 
-                val previousReceipt = accountSessionStore.deletionReceipt(accountId)
+                val previousReceipt = this@AccountDeletion.accountSessionStore.deletionReceipt(accountId)
 
                 if (previousReceipt != null && this@AccountDeletion.receiptConfirmed(previousReceipt)) {
-                    accountSessionStore.confirmDeletion(accountId)
+                    this@AccountDeletion.accountSessionStore.confirmDeletion(accountId)
                     return@withLock null
                 }
 
-                val session = accountSessionStore.load()?.takeIf { it.accountId == accountId }
+                val session = this@AccountDeletion.accountSessionStore.load()?.takeIf { it.accountId == accountId }
                     ?: return@withLock AccountDeletionError.SESSION
-                val receiptId = accountSessionStore.prepareDeletion(accountId)
+                val receiptId = this@AccountDeletion.accountSessionStore.prepareDeletion(accountId)
                 val error = this@AccountDeletion.requestDeletion(session, password, receiptId)
 
                 if (error != null && !this@AccountDeletion.receiptConfirmed(receiptId)) return@withLock error
 
-                accountSessionStore.confirmDeletion(accountId)
+                this@AccountDeletion.accountSessionStore.confirmDeletion(accountId)
                 null
             }
         }
@@ -77,12 +77,12 @@ internal class AccountDeletion(
         Companion.deletionMutex.withLock {
             val accountSessionStore = this@AccountDeletion.accountSessionStore
 
-            if (accountSessionStore.pendingDeletion() != null) return@withLock
+            if (this@AccountDeletion.accountSessionStore.pendingDeletion() != null) return@withLock
 
-            val confirmedAccountId = accountSessionStore.deletionReceipts().entries
+            val confirmedAccountId = this@AccountDeletion.accountSessionStore.deletionReceipts().entries
                 .firstOrNull { (_, receiptId) -> this@AccountDeletion.receiptConfirmed(receiptId) }?.key
 
-            if (confirmedAccountId != null) accountSessionStore.confirmDeletion(confirmedAccountId)
+            if (confirmedAccountId != null) this@AccountDeletion.accountSessionStore.confirmDeletion(confirmedAccountId)
 
         }
     }
@@ -160,13 +160,17 @@ internal class AccountDeletion(
         if (statusCode != 401) return false
 
         return try {
-            JSONObject(responseBody).optString("detail") == "Email or password is incorrect."
+            val body = JSONObject(responseBody)
+            // The text is only for a server published before it started sending the code.
+            body.optString("code") == INVALID_CREDENTIALS_CODE ||
+                body.optString("detail") == "Email or password is incorrect."
         } catch (_: JSONException) {
             false
         }
     }
 
     private companion object {
+        const val INVALID_CREDENTIALS_CODE = "INVALID_CREDENTIALS"
         val deletionMutex = Mutex()
     }
 }

@@ -1,82 +1,76 @@
 package com.example.myapplication.feature.account.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.sp
-import com.example.myapplication.ui.design.PrimaryButton
-import com.example.myapplication.ui.design.QuietButton
-import com.example.myapplication.ui.design.SecondaryButton
-import com.example.myapplication.ui.design.StudyTextField
-import com.example.myapplication.ui.theme.StudyTextStyles
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.VisualTransformation
-import com.example.myapplication.ui.theme.spacing
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.myapplication.R
-import com.example.myapplication.ui.components.StudyLogo
-import com.example.myapplication.ui.components.keepVisibleWhileTyping
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.AccountDataLink
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
+import com.example.myapplication.ui.components.StudyLogo
+import com.example.myapplication.ui.components.keepVisibleWhileTyping
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.QuietButton
+import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.design.StudyTextField
+import com.example.myapplication.ui.theme.StudyTextStyles
+import com.example.myapplication.ui.theme.spacing
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
-import org.json.JSONObject
 
 @Composable
 fun AccountScreen(
@@ -90,19 +84,15 @@ fun AccountScreen(
     val scope = rememberCoroutineScope()
     val studyApiClient = remember { StudyApiClient() }
     val accountDataLink = remember(context) { AccountDataLink(context, AccountSessionStore(context)) }
-    val unexpectedResponseMessage = stringResource(R.string.account_unexpected_response)
-    val rateLimitMessage = stringResource(R.string.account_rate_limited)
-    val linkFailedMessage = stringResource(R.string.account_link_failed)
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var verificationCode by remember { mutableStateOf("") }
     var mode by remember { mutableStateOf(AccountFlow.SIGN_IN) }
     var isSubmitting by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember { mutableStateOf<Int?>(null) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var showPassword by remember { mutableStateOf(false) }
     var serverIsSlow by remember { mutableStateOf(false) }
-    val connectionMessage = stringResource(R.string.server_connection_failed)
     val verificationSentMessage = stringResource(R.string.account_verification_sent)
     val resetSentMessage = stringResource(R.string.account_reset_sent)
     val passwordUpdatedMessage = stringResource(R.string.account_password_updated)
@@ -265,7 +255,7 @@ fun AccountScreen(
         errorMessage?.let { message ->
             Spacer(Modifier.height(MaterialTheme.spacing.medium))
             Text(
-                text = message,
+                text = stringResource(message),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = StudyTextStyles.secondary,
                 color = MaterialTheme.colorScheme.error
@@ -347,15 +337,15 @@ fun AccountScreen(
                         }
 
                     } catch (exception: IOException) {
-                        errorMessage = when {
-                            exception is StudyApiException && exception.statusCode == 429 -> rateLimitMessage
-                            exception is StudyApiException -> exception.userMessage()
-                            else -> connectionMessage
+                        errorMessage = if (exception is StudyApiException) {
+                            mode.errorMessage(exception.statusCode)
+                        } else {
+                            R.string.server_connection_failed
                         }
                     } catch (exception: JSONException) {
-                        errorMessage = unexpectedResponseMessage
+                        errorMessage = R.string.account_unexpected_response
                     } catch (exception: AccountDataLinkException) {
-                        errorMessage = linkFailedMessage
+                        errorMessage = R.string.account_link_failed
                     } finally {
                         isSubmitting = false
                     }
@@ -412,7 +402,6 @@ fun AccountScreen(
     }
 }
 
-/** The form panel rises from below with rounded top corners. */
 private val PanelShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 @Composable
@@ -439,16 +428,24 @@ private const val SLOW_SERVER_HINT_MILLIS = 3_000L
 
 private class AccountDataLinkException(cause: Throwable) : RuntimeException(cause)
 
-private enum class AccountFlow(val subtitle: Int, val action: Int) {
-    SIGN_IN(R.string.account_auth_subtitle, R.string.account_sign_in),
-    REGISTER(R.string.account_register_subtitle, R.string.account_create),
-    VERIFY(R.string.account_verify_subtitle, R.string.account_verify_email),
-    RESEND(R.string.account_resend_subtitle, R.string.account_send_verification_code),
-    FORGOT(R.string.account_forgot_subtitle, R.string.account_send_reset_code),
-    RESET(R.string.account_reset_subtitle, R.string.account_reset_password);
+internal enum class AccountFlow(val subtitle: Int, val action: Int, private val invalidRequest: Int) {
+    SIGN_IN(R.string.account_auth_subtitle, R.string.account_sign_in, R.string.account_invalid_email_or_password),
+    REGISTER(R.string.account_register_subtitle, R.string.account_create, R.string.account_invalid_email_or_password),
+    VERIFY(R.string.account_verify_subtitle, R.string.account_verify_email, R.string.account_invalid_code),
+    RESEND(R.string.account_resend_subtitle, R.string.account_send_verification_code, R.string.account_invalid_email),
+    FORGOT(R.string.account_forgot_subtitle, R.string.account_send_reset_code, R.string.account_invalid_email),
+    RESET(R.string.account_reset_subtitle, R.string.account_reset_password, R.string.account_invalid_code_or_password);
 
     val asksEmail: Boolean
         get() = this != VERIFY && this != RESET
+
+    fun errorMessage(statusCode: Int): Int = when (statusCode) {
+        400 -> this.invalidRequest
+        401 -> R.string.account_invalid_credentials
+        403 -> R.string.account_email_not_verified
+        429 -> R.string.account_rate_limited
+        else -> R.string.account_unexpected_response
+    }
 
     fun canSubmit(email: String, password: String, code: String): Boolean {
 
@@ -461,16 +458,5 @@ private enum class AccountFlow(val subtitle: Int, val action: Int) {
             RESET -> code.length == 6 && password.isNotBlank()
         }
 
-    }
-}
-
-private fun IOException.userMessage(): String {
-
-    if (this !is StudyApiException || responseBody.isBlank()) return message.orEmpty()
-
-    return try {
-        JSONObject(responseBody).optString("detail").ifBlank { message.orEmpty() }
-    } catch (exception: JSONException) {
-        message.orEmpty()
     }
 }

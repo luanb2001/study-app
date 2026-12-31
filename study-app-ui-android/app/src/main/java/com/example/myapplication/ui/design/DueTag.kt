@@ -13,10 +13,6 @@ import com.example.myapplication.ui.theme.studyColors
 
 enum class DueTagKind { TODAY, OVERDUE, NEUTRAL, ATTENTION }
 
-/**
- * Etiqueta em pílula pequena: "hoje" em tom suave, "atrasada" no fundo de atrasada.
- * O texto sempre aparece escrito, porque a cor nunca é o único sinal.
- */
 @Composable
 fun DueTag(text: String, kind: DueTagKind, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme

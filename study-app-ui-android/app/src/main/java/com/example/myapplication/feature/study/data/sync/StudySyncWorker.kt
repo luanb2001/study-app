@@ -2,6 +2,7 @@ package com.example.myapplication.feature.study.data.sync
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteException
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -11,9 +12,11 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.example.myapplication.R
+import com.example.myapplication.core.data.AppLanguageStore
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import java.io.IOException
@@ -41,8 +44,17 @@ class StudySyncWorker internal constructor(
 
             if (session.accountId != accountId) return@withContext Result.success()
 
-            StudyDatabase(context).use { database ->
-                this@StudySyncWorker.synchronize(database, accountId, session)
+            try {
+                StudyDatabase(context).use { database ->
+                    this@StudySyncWorker.synchronize(database, accountId, session)
+                }
+            } catch (_: SQLiteException) {
+                // The tokens may have been renewed during the run, so the session is read again.
+                val currentSession = this@StudySyncWorker.sessionStore.load()
+
+                if (currentSession?.accountId != accountId) return@withContext Result.success()
+
+                this@StudySyncWorker.retryAfterFailure(currentSession)
             }
         }
     }
@@ -86,11 +98,20 @@ class StudySyncWorker internal constructor(
                 } ?: Result.success()
             } catch (_: IOException) {
                 return this.retryAfterFailure(currentSession)
+            } catch (_: JSONException) {
+                // An answer that is not from the API, or was cut short.
+                return this.retryAfterFailure(currentSession)
             }
 
-            this.sessionStore.ifCurrent(currentSession) {
-                studyDatabase.applySyncPage(accountId, response.accepted, response.changes, response.cursor)
-            } ?: return Result.success()
+            try {
+                this.sessionStore.ifCurrent(currentSession) {
+                    studyDatabase.applySyncPage(accountId, response.accepted, response.changes, response.cursor)
+                } ?: return Result.success()
+            } catch (_: JSONException) {
+                return this.stopAtUnknownData(currentSession)
+            } catch (_: IllegalArgumentException) {
+                return this.stopAtUnknownData(currentSession)
+            }
 
             cursor = maxOf(cursor, response.cursor)
             this.notifySyncStatus()
@@ -118,20 +139,8 @@ class StudySyncWorker internal constructor(
         if (exception.statusCode == 429) return this.retryAfterFailure(session)
 
         if (exception.statusCode == 409) {
-            val conflictBody = JSONObject(exception.responseBody)
-            studyDatabase.recordConflict(
-                accountId,
-                PendingSyncConflict(
-                    entityType = conflictBody.getString("entityType"),
-                    entityId = conflictBody.getString("entityId"),
-                    submittedVersion = conflictBody.getLong("submittedVersion"),
-                    serverVersion = conflictBody.getLong("currentVersion"),
-                    serverOperation = conflictBody.getString("serverOperation"),
-                    localOperation = "",
-                    localPayload = null,
-                    serverPayload = conflictBody.optJSONObject("serverPayload")
-                )
-            )
+            val conflict = exception.conflict() ?: return this.retryAfterFailure(session)
+            studyDatabase.recordConflict(accountId, conflict)
             this.clearFailure(accountId)
             this.notifySyncStatus()
             return Result.success()
@@ -173,6 +182,15 @@ class StudySyncWorker internal constructor(
         return Result.retry()
     }
 
+    /** The page was rolled back and the cursor did not move, so a newer app version receives the same data again. */
+    private fun stopAtUnknownData(session: AccountSession): Result {
+        this.sessionStore.ifCurrent(session) {
+            this.saveFailure(session.accountId, UNKNOWN_DATA_STATUS)
+            this.notifySyncStatus()
+        }
+        return Result.failure()
+    }
+
     private fun saveFailure(accountId: String, message: String) {
         super.applicationContext.getSharedPreferences(SYNC_STATUS_PREFERENCES, Context.MODE_PRIVATE)
             .edit()
@@ -187,6 +205,22 @@ class StudySyncWorker internal constructor(
             .apply()
     }
 
+    private fun StudyApiException.conflict(): PendingSyncConflict? = try {
+        val body = JSONObject(responseBody)
+        PendingSyncConflict(
+            entityType = body.getString("entityType"),
+            entityId = body.getString("entityId"),
+            submittedVersion = body.getLong("submittedVersion"),
+            serverVersion = body.getLong("currentVersion"),
+            serverOperation = body.getString("serverOperation"),
+            localOperation = "",
+            localPayload = null,
+            serverPayload = body.optJSONObject("serverPayload")
+        )
+    } catch (_: JSONException) {
+        null
+    }
+
     private fun StudyApiException.rejectedChangeId(): String? {
 
         if (statusCode != 400) return null
@@ -199,14 +233,14 @@ class StudySyncWorker internal constructor(
     }
 
     private fun StudyApiException.userMessage(): String {
-
-        if (responseBody.isBlank()) return message ?: "Synchronization failed."
-
-        return try {
+        val detail = try {
             JSONObject(responseBody).optString("detail")
-                .ifBlank { message ?: "Synchronization failed." }
-        } catch (exception: JSONException) {
-            message ?: "Synchronization failed."
+        } catch (_: JSONException) {
+            ""
+        }
+        return detail.ifBlank {
+            AppLanguageStore.localizedContext(this@StudySyncWorker.applicationContext)
+                .getString(R.string.sync_error_refused, statusCode)
         }
     }
 
@@ -224,6 +258,7 @@ class StudySyncWorker internal constructor(
         const val RETRY_STATUS = "SYNC_RETRY"
         const val CONFLICT_STATUS = "SYNC_CONFLICT"
         const val AUTH_REQUIRED_STATUS = "AUTH_REQUIRED"
+        const val UNKNOWN_DATA_STATUS = "SYNC_UNKNOWN_DATA"
         private const val WORK_NAME_PREFIX = "study-sync-"
         private const val UPLOAD_BATCH_SIZE = 100
         private const val MAX_PAGES_PER_RUN = 20

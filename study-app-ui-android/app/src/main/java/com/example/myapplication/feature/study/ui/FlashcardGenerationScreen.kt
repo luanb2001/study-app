@@ -1,8 +1,5 @@
 package com.example.myapplication.feature.study.ui
 
-import com.example.myapplication.ui.design.LocalFloatingBarClearance
-import com.example.myapplication.ui.design.StudyTextField
-import com.example.myapplication.ui.design.PrimaryButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,9 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -29,6 +24,9 @@ import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENG
 import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.isValidStudySubject
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.StudyTextField
 import com.example.myapplication.ui.theme.spacing
 
 @Composable

@@ -77,7 +77,6 @@ public class FlashcardController {
         return this.flashcardService.generate(principal.id(), request);
     }
 
-    /** Turns saved cards without wrong options into multiple-choice questions. Nothing is saved here. */
     @PostMapping("/wrong-options")
     public List<Flashcard> completeWrongOptions(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardWrongOptionsRequest request) {
@@ -85,7 +84,6 @@ public class FlashcardController {
         return this.flashcardService.completeWrongOptions(principal.id(), request, notionSources);
     }
 
-    /** Checks cards made from a page that changed; the app shows the result and saves only what is confirmed. */
     @PostMapping("/refresh")
     public FlashcardRefreshResponse refresh(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardRefreshRequest request) {
@@ -100,7 +98,6 @@ public class FlashcardController {
                 this.notionSources(principal, request));
     }
 
-    /** One call of a larger generation: 30 questions in two calls, or all the content part by part. */
     @PostMapping("/generate-part")
     public FlashcardPartResponse generatePart(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardPartGenerationRequest request) {
@@ -108,7 +105,6 @@ public class FlashcardController {
                 this.notionSources(principal, request.request()));
     }
 
-    /** How much the material holds, read without Gemini, so the app offers only counts that fit it. */
     @PostMapping("/material-size")
     public FlashcardMaterialSizeResponse materialSize(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody FlashcardStudiesGenerationRequest request) {

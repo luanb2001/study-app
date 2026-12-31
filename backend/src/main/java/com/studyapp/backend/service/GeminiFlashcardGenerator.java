@@ -125,12 +125,6 @@ public class GeminiFlashcardGenerator {
         return this.generate(accountId, accountId, request, notionSources);
     }
 
-    /**
-     * One part of a generation made in several calls. With [split], the material is divided into parts and
-     * only part [part] is used, with as many questions as it holds; otherwise the whole material is used
-     * again, as the second half of a larger count. Each part has its own wait between requests, so the
-     * parts of one generation follow each other; all of them count in the daily quota.
-     */
     public FlashcardPartResponse generatePart(String accountId, FlashcardPartGenerationRequest partRequest,
             List<NotionSource> notionSources) {
         var request = partRequest.request();
@@ -156,7 +150,6 @@ public class GeminiFlashcardGenerator {
                 partRequest.part(), parts.size());
     }
 
-    /** How many questions the material holds and in how many parts "all the content" would be made. */
     public FlashcardMaterialSizeResponse materialSize(FlashcardStudiesGenerationRequest request,
             List<NotionSource> notionSources) {
         return new FlashcardMaterialSizeResponse(
@@ -169,10 +162,6 @@ public class GeminiFlashcardGenerator {
         return this.generate(accountId, quotaKey, request, notionSources, 0);
     }
 
-    /**
-     * Never asks Gemini for more questions than the material holds, so a short page is not stretched into
-     * repeated or trivial questions. When the earlier calls already used it all, Gemini is not called.
-     */
     private List<Flashcard> generate(String accountId, String quotaKey, FlashcardStudiesGenerationRequest asked,
             List<NotionSource> notionSources, int alreadyAsked) {
         int holds = FlashcardMaterialParts.estimatedCards(asked.studies(), notionSources) - alreadyAsked;
@@ -202,7 +191,6 @@ public class GeminiFlashcardGenerator {
                 request.cardCount(), request.previousQuestions(), notionSources);
     }
 
-    /** Numbered from 1, so Gemini can say where a card came from without seeing page IDs. */
     private List<Map<String, Object>> numberedSources(List<NotionSource> notionSources) {
         List<Map<String, Object>> numbered = new ArrayList<>();
 
@@ -238,16 +226,10 @@ public class GeminiFlashcardGenerator {
         return this.geminiFlashcardResponse.parse(body, subject, cardCount, previousQuestions, notionSources);
     }
 
-    /** Generations the server can still make today, shown before a choice that uses several. */
     public int remainingGenerations() {
         return this.flashcardGenerationQuota.remaining();
     }
 
-    /**
-     * Checks cards made from one page against its current text: each one is kept, corrected or removed.
-     * Nothing is saved here; the person confirms the result in the app. A card whose answer did not come
-     * back properly is left out, and stays as it was.
-     */
     public FlashcardRefreshResponse refresh(String accountId, FlashcardRefreshRequest request, NotionSource page) {
 
         int length = page.title().length() + page.content().length() + request.cards().stream()
@@ -269,15 +251,10 @@ public class GeminiFlashcardGenerator {
                 this.geminiFlashcardResponse.parseRefresh(body, request));
     }
 
-    /**
-     * Writes three wrong options for saved cards that have none. A card whose options Gemini did not write
-     * properly comes back without them, so the review keeps revealing its answer.
-     */
     public List<Flashcard> completeWrongOptions(String accountId, FlashcardWrongOptionsRequest request) {
         return this.completeWrongOptions(accountId, request, List.of());
     }
 
-    /** [notionSources] come from the subject's linked pages and have their own limit of characters. */
     public List<Flashcard> completeWrongOptions(String accountId, FlashcardWrongOptionsRequest request,
             List<NotionSource> notionSources) {
 

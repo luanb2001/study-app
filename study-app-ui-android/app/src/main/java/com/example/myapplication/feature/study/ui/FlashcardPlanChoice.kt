@@ -22,17 +22,12 @@ import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.FlashcardGenerationPlan
 import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
 import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
-import com.example.myapplication.ui.design.DueTag
-import com.example.myapplication.ui.design.DueTagKind
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.components.SurfaceTone
+import com.example.myapplication.ui.design.DueTag
+import com.example.myapplication.ui.design.DueTagKind
 import com.example.myapplication.ui.theme.spacing
 
-/**
- * How many questions to generate. Each choice says what it does and how many of the day's free generations it
- * uses, since "all the content" may use several. With [size], a choice the material cannot fill is turned off
- * and "all the content" says about how many questions it makes. [quota] is shown when the server could tell it.
- */
 @Composable
 internal fun FlashcardPlanChoice(
     selected: FlashcardGenerationPlan,
@@ -67,6 +62,7 @@ internal fun FlashcardPlanChoice(
             }
 
         }
+
     }
 }
 

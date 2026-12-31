@@ -139,6 +139,7 @@ class AccountSessionStore(context: Context) {
                 } else {
                     null
                 }
+
             }
         }
 

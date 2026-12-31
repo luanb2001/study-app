@@ -8,7 +8,6 @@ import com.example.myapplication.R
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Language of the texts on screen, so that dates never come in a language the app is not translated to. */
 @Composable
 fun appLocale(): Locale {
     val languageTag = stringResource(R.string.app_language_tag)
@@ -16,7 +15,6 @@ fun appLocale(): Locale {
     return remember(languageTag) { Locale.forLanguageTag(languageTag) }
 }
 
-/** Formats dates with a pattern from the resources, which each language orders in its own way. */
 @Composable
 fun dateFormatter(@StringRes pattern: Int): DateTimeFormatter {
     val datePattern = stringResource(pattern)

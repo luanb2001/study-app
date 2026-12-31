@@ -329,7 +329,9 @@ base de teste depois do ensaio.
 confere a senha com BCrypt e bloqueia a linha da conta até o fim da transação.
 O HTTP 204 confirma a exclusão da conta, dos estudos, agendamentos, revisões, flashcards,
 histórico e metadados de sincronização, códigos de ação e refresh tokens de
-todas as sessões. Uma falha no banco reverte a operação inteira.
+todas as sessões. Uma falha no banco reverte a operação inteira. A senha errada
+recebe HTTP 401 com `"code": "INVALID_CREDENTIALS"`; um 401 sem esse código indica
+sessão inválida.
 
 Após a confirmação, requisições com o JWT antigo recebem HTTP 401, inclusive
 o reenvio de uma fila offline. Um upload já autenticado que aguardava o

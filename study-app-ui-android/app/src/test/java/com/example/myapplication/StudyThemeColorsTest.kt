@@ -12,7 +12,6 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Confere o tema contra a tabela de cores e de contraste do design system Seixo. */
 class StudyThemeColorsTest {
 
     @Test
@@ -105,6 +104,7 @@ class StudyThemeColorsTest {
             }
 
         }
+
     }
 
     private fun contrast(foreground: Color, background: Color): Double {

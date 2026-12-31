@@ -47,6 +47,7 @@ class PomodoroObservationTest : OfflineStudyUiTest() {
 
     @After
     fun cleanUp() {
+
         if (!this.prepared) return
 
         PomodoroNotificationService.stop(this.context)
@@ -122,6 +123,7 @@ class PomodoroObservationTest : OfflineStudyUiTest() {
         val deadline = SystemClock.elapsedRealtime() + 10_000L
 
         do {
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) automation.clearCache()
 
             val root = automation.windows.firstOrNull { it.isInPictureInPictureMode }?.root

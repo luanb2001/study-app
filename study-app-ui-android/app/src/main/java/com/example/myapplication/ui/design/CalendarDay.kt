@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.StudyTextStyles
@@ -31,10 +30,6 @@ import com.example.myapplication.ui.theme.tabularNumbers
 
 enum class CalendarDayState { NORMAL, TODAY, OUTSIDE_MONTH }
 
-/**
- * Dia do calendário: círculo de 40 dp com até 3 pontos de 4 dp embaixo do número.
- * Hoje fica em tom suave; selecionado, em destaque. A área de toque tem 48 dp.
- */
 @Composable
 fun CalendarDay(
     day: String,

@@ -7,9 +7,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -21,15 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.StudyFieldShape
 import com.example.myapplication.ui.theme.StudyTextStyles
 
-/**
- * Campo de texto preenchido, sem borda: superfície com cantos de 18 dp e rótulo de
- * 12 sp em cima. Com foco ganha um anel de 2 dp em destaque; com erro, o anel e a
- * mensagem embaixo ficam na cor de atrasada.
- *
- * O rótulo visível fica fora do leitor de tela; o campo leva o mesmo texto como
- * descrição, então é lido (e achado nos testes) pelo nome. [modifier] vai no bloco
- * todo, e [fieldModifier] só no campo, para foco e rolagem.
- */
+/** Screen readers and tests find the field by its label, exposed as the content description. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyTextField(
@@ -58,6 +50,7 @@ fun StudyTextField(
     val container = if (onSurface) colors.surfaceContainerHigh else colors.surfaceContainer
 
     Column(modifier) {
+
         if (label != null) {
             Text(
                 text = label,

@@ -52,6 +52,7 @@ public class ResendAccountEmailSender implements AccountEmailSender {
 
     ResendAccountEmailSender(ObjectMapper objectMapper, String apiKey, String testRecipient,
             URI endpoint, Duration timeout, Clock clock, HttpClient httpClient) {
+
         if (!apiKey.matches("[A-Za-z0-9_-]+")) {
             throw new IllegalArgumentException("Configure uma chave de envio válida em RESEND_API_KEY.");
         }
@@ -81,6 +82,7 @@ public class ResendAccountEmailSender implements AccountEmailSender {
     }
 
     private void send(String email, AccountEmailMessage accountEmailMessage, String code) {
+
         if (!this.testRecipient.equals(AuthenticationService.normalizeEmail(email))) {
             throw new DeliveryException();
         }

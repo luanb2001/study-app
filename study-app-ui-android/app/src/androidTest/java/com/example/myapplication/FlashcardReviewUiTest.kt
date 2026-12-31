@@ -1,6 +1,5 @@
 package com.example.myapplication
 
-import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +22,7 @@ import com.example.myapplication.feature.study.domain.FlashcardReviewLoader
 import com.example.myapplication.feature.study.domain.FlashcardReviewSettings
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.NotionPageLink
+import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
@@ -358,6 +358,24 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
         } finally {
             store.clear()
         }
+    }
+
+    @Test
+    fun theFirstStudyOfASubjectIsReviewedTheNextDayHoweverWellItWent() {
+        val card = StoredFlashcard("Química", "Pergunta", "Resposta")
+        this.studyDatabase.saveFlashcard(this.owner, card, creating = true)
+
+        val result = this.studyDatabase.completeFlashcardReviewAndEnqueue(
+            this.owner, "primeiro", "Química", mapOf(card.id to ReviewDifficulty.EASY), 5
+        )
+
+        assertEquals(LocalDate.now().plusDays(1), result.schedule.dueDate)
+        assertEquals(0, result.schedule.intervalIndex)
+        // The part continued by choice on the same day keeps that date.
+        val extra = this.studyDatabase.completeFlashcardReviewAndEnqueue(
+            this.owner, "continuacao", "Química", mapOf(card.id to ReviewDifficulty.EASY), 5, extraPart = true
+        )
+        assertEquals(result.schedule, extra.schedule)
     }
 
     @Test

@@ -1,20 +1,21 @@
 package com.example.myapplication.feature.study.data.remote
 
 import android.os.SystemClock
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.domain.Flashcard
-import com.example.myapplication.feature.study.domain.FlashcardRefresh
 import com.example.myapplication.feature.study.domain.FlashcardGenerationError
 import com.example.myapplication.feature.study.domain.FlashcardGenerationFailure
-import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerationQuota
+import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
+import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.FlashcardMaterialSize
 import com.example.myapplication.feature.study.domain.FlashcardPart
-import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.FlashcardRefresh
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
+import com.example.myapplication.feature.study.domain.MAX_NOTION_STATUS_PAGES
 import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionConnection
@@ -24,7 +25,6 @@ import com.example.myapplication.feature.study.domain.NotionPageReference
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.NotionPageStatus
 import com.example.myapplication.feature.study.domain.NotionPageStatusCache
-import com.example.myapplication.feature.study.domain.MAX_NOTION_STATUS_PAGES
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -134,7 +134,6 @@ internal class RemoteFlashcardGenerator(
         }
     }
 
-    /** Pages checked within the hour are answered from memory; only the others go to the server. */
     override suspend fun notionPageStatus(pages: List<NotionPageLink>): Result<List<NotionPageStatus>> {
         val fresh = this.notionPageStatusCache.fresh(pages)
         val missing = pages.filterNot { it in fresh }.distinct().take(MAX_NOTION_STATUS_PAGES)

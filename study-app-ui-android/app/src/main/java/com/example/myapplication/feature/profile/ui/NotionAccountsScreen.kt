@@ -40,10 +40,6 @@ import com.example.myapplication.ui.design.QuietButton
 import com.example.myapplication.ui.design.SecondaryButton
 import com.example.myapplication.ui.theme.spacing
 
-/**
- * The Notion accounts of the signed-in person: connect another one, or disconnect one. Without network it shows the
- * last list loaded in this session, and connecting or disconnecting waits for the network.
- */
 @Composable
 internal fun NotionAccountsScreen(
     notionPageSourceProvider: NotionPageSourceProvider,

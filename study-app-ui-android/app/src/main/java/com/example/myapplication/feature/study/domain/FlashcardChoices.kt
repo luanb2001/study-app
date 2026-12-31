@@ -5,17 +5,14 @@ import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import kotlin.random.Random
 
-/** The four choices of a question, already shuffled, and the position of the right one. */
 data class FlashcardChoices(val options: List<String>, val correctIndex: Int)
 
 /**
- * Builds the multiple-choice question of a card from its own wrong options. A card without them is reviewed
- * by revealing the answer: answers of other questions would be wrong choices that do not fit the question.
- * A long answer appears among the choices through its short version.
+ * Never borrows answers of other questions: they would not fit this one. A card without its own wrong options
+ * is reviewed by revealing the answer.
  */
 object FlashcardChoiceBuilder {
 
-    /** The same [seed] gives the same order, so the choices keep their place while the review is open. */
     fun build(card: Flashcard, seed: Int): FlashcardChoices? {
         val answer = choiceAnswer(card) ?: return null
         val wrong = card.wrongOptions.map { it.trim() }
@@ -28,10 +25,6 @@ object FlashcardChoiceBuilder {
     }
 }
 
-/**
- * The right choice as it is shown: the answer itself, or its short version when the answer is too long to be
- * a choice. Null when a long answer has no short version.
- */
 fun choiceAnswer(card: Flashcard): String? {
     val answer = card.answer.trim()
 

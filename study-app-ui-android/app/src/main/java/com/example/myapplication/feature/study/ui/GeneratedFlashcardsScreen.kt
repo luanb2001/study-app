@@ -1,10 +1,5 @@
 package com.example.myapplication.feature.study.ui
 
-import com.example.myapplication.ui.design.LocalFloatingBarClearance
-import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.components.SurfaceCard
-import com.example.myapplication.ui.components.SurfaceTone
-import com.example.myapplication.ui.design.PrimaryButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,8 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,12 +28,17 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.ui.components.LocalSaveFeedback
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.components.SurfaceTone
 import com.example.myapplication.ui.components.rememberLocalSaveAction
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.PrimaryButton
 import com.example.myapplication.ui.theme.spacing
 import java.time.Instant
 
@@ -232,7 +230,6 @@ private fun FlashcardDraftItem(
     }
 }
 
-/** Some parts were made before the generation stopped; their cards can still be checked and saved. */
 @Composable
 private fun MissingPartsNotice(partsDone: Int, partCount: Int, reason: Int) {
     SurfaceCard(modifier = Modifier.fillMaxWidth(), tone = SurfaceTone.ATTENTION) {

@@ -21,11 +21,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.StudyTextStyles
 
-/**
- * Cartão de destaque: cheio de destaque, cantos de 28 dp, texto sobre destaque.
- * Carrega a ação principal da tela, então só existe um por tela. Surge com um leve
- * deslize de 6 dp e esmaecimento; com movimento reduzido, aparece parado.
- */
 @Composable
 fun HeroCard(
     modifier: Modifier = Modifier,
@@ -55,7 +50,6 @@ fun HeroCard(
     }
 }
 
-/** Ação principal dentro do cartão de destaque: superfície sobre o oliva. */
 @Composable
 fun HeroPrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     PrimaryButton(
@@ -69,7 +63,6 @@ fun HeroPrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** Ação secundária dentro do cartão de destaque: tom suave sobre o oliva. */
 @Composable
 fun HeroSecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     PrimaryButton(
