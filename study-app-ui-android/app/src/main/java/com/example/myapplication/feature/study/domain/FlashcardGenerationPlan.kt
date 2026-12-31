@@ -2,50 +2,33 @@ package com.example.myapplication.feature.study.domain
 
 import kotlinx.coroutines.CancellationException
 
-/** The server divides "all the content" into at most this many parts, one call each. */
 const val MAX_GENERATION_PARTS = 3
 
-/**
- * How many questions to generate. Up to 20 fit in one call; 30 takes two, the second asking for more
- * questions on the same material; [ALL_CONTENT] takes one call per part of the material.
- */
 enum class FlashcardGenerationPlan(val maxCards: Int?, val maxCalls: Int) {
     UP_TO_10(10, 1),
     UP_TO_20(20, 1),
     UP_TO_30(30, 2),
     ALL_CONTENT(null, MAX_GENERATION_PARTS);
 
-    /**
-     * Whether the material holds more questions than the choice below this one, so the choice is worth
-     * offering. "Up to 10" and "all the content" always fit; without an estimate (offline) every choice does.
-     */
     fun fits(size: FlashcardMaterialSize?): Boolean {
         val maxCards = this.maxCards ?: return true
 
         return size == null || maxCards <= PLAN_STEP || size.estimatedCards > maxCards - PLAN_STEP
     }
 
-    /** The generations this choice uses: "all the content" uses one per part of the material, once known. */
     fun calls(size: FlashcardMaterialSize?): Int =
         if (this == ALL_CONTENT) size?.partCount?.coerceIn(1, MAX_GENERATION_PARTS) ?: this.maxCalls else this.maxCalls
 }
 
-/** The choices go 10 by 10. */
 private const val PLAN_STEP = 10
 
-/** About how many questions the material holds, and in how many parts "all the content" is made. */
 data class FlashcardMaterialSize(val estimatedCards: Int, val partCount: Int)
 
-/** The cards of one part, and how many parts the material has (1 when it was not split). */
 data class FlashcardPart(val cards: List<Flashcard>, val part: Int, val partCount: Int)
 
-/** How many generations the server can still make today, out of [dailyLimit]. */
 data class FlashcardGenerationQuota(val remaining: Int, val dailyLimit: Int)
 
-/**
- * The cards of a planned generation. When a later part failed, the cards of the parts already made stay,
- * so they can still be checked and saved; [failure] tells why the rest is missing.
- */
+/** With a [failure], [cards] still holds what the earlier calls made. */
 data class PlannedFlashcards(
     val cards: List<Flashcard>,
     val partsDone: Int,
@@ -56,10 +39,6 @@ data class PlannedFlashcards(
 }
 
 object FlashcardPlannedGeneration {
-    /**
-     * Runs [request]'s plan with [flashcardGenerator], one call after the other. A failure in the first call
-     * fails the whole generation; a later one keeps what was made. [onPart] tells which call is running.
-     */
     suspend fun generate(
         flashcardGenerator: FlashcardGenerator,
         request: FlashcardGenerationRequest,
@@ -106,7 +85,6 @@ object FlashcardPlannedGeneration {
         return Result.success(PlannedFlashcards(cards, partsDone, partCount))
     }
 
-    /** The newest questions first, so the server avoids repeating what this generation just made. */
     private fun previousQuestions(cards: List<Flashcard>, earlier: List<String>): List<String> =
         (cards.reversed().map { it.question } + earlier).distinct().take(MAX_PREVIOUS_QUESTIONS)
 

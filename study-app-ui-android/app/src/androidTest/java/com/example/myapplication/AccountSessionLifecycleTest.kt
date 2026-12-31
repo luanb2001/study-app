@@ -5,8 +5,8 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
 import android.util.Base64
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,12 +20,12 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.account.data.local.SessionRevocationWorker
 import com.example.myapplication.feature.account.data.local.TrialPeriodStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
@@ -41,8 +41,8 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeNotNull
@@ -154,7 +154,9 @@ class AccountSessionLifecycleTest {
                 if (replacement.accountId != original.accountId) {
                     assertFalse(study in database.loadStudies(replacement.accountId))
                 }
+
             }
+
         }
     }
 

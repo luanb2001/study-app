@@ -90,7 +90,6 @@ public class SyncDataRepository {
 
     }
 
-    /** Links of the subject other than [excludedId], which is the one being saved. */
     public int countSubjectNotionSources(String userId, String subject, String excludedId) {
         Integer count = this.jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM subject_notion_sources WHERE user_id = ? AND subject_key = ? AND id <> ?
@@ -228,6 +227,7 @@ public class SyncDataRepository {
     }
 
     private JsonNode parsePayload(String payload) {
+
         if (payload == null) return null;
         try {
             return this.objectMapper.readTree(payload);

@@ -391,7 +391,6 @@ class NotionOAuthIntegrationTest {
         }
     }
 
-    /** Issues rotating tokens for a workspace named by the authorization code. */
     private static final class FakeNotion {
         private final ObjectMapper objectMapper = new ObjectMapper();
         private final HttpServer server;
@@ -500,6 +499,7 @@ class NotionOAuthIntegrationTest {
                     this.reply(exchange, 400, "{\"code\":\"invalid_grant\"}");
                     return;
                 }
+
             }
 
             int number = this.sequence.incrementAndGet();

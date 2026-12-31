@@ -9,11 +9,11 @@ import com.example.myapplication.feature.study.domain.ShelfBook
 import com.example.myapplication.feature.study.domain.ShelfPeriod
 import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import com.example.myapplication.feature.study.domain.StudyShelf
+import com.example.myapplication.feature.study.ui.BOOK_STAGES
+import com.example.myapplication.feature.study.ui.BookMarker
 import com.example.myapplication.feature.study.ui.reviewMarker
 import com.example.myapplication.feature.study.ui.reviewStatusLabel
 import com.example.myapplication.feature.study.ui.studyTimeLabel
-import com.example.myapplication.feature.study.ui.BOOK_STAGES
-import com.example.myapplication.feature.study.ui.BookMarker
 import com.example.myapplication.ui.components.appLocale
 import com.example.myapplication.ui.components.dateFormatter
 import java.time.LocalDate
@@ -23,7 +23,6 @@ import java.time.YearMonth
 internal fun fullMonthLabel(month: YearMonth): String =
     capitalize(month.atDay(1).format(dateFormatter(R.string.date_format_month_and_year)))
 
-/** "Dez" for a month and "7–13 dez" for a week. */
 @Composable
 internal fun blockName(block: ShelfBlock): String {
     val month = monthAbbreviation(block.end)
@@ -40,14 +39,6 @@ internal fun blockName(block: ShelfBlock): String {
     }
 }
 
-@Composable
-internal fun blockLabel(block: ShelfBlock): String {
-    val name = blockName(block)
-
-    return if (block.books.isEmpty()) name else stringResource(R.string.shelf_block_label, name, block.books.size)
-}
-
-/** What a screen reader says for a block. A month has no books to visit, so it also tells their names. */
 @Composable
 internal fun blockDescription(block: ShelfBlock): String {
     val count = block.books.size
@@ -84,7 +75,6 @@ internal fun bookSummary(book: ShelfBook, today: LocalDate): String = stringReso
     R.string.shelf_book_summary, studyTimeLabel(book.studyMinutes), reviewStatusLabel(book.review, today)
 )
 
-/** The summary of a chosen book, with the dates of its block and the stage of its review. */
 @Composable
 internal fun selectedSummary(book: ShelfBook, block: ShelfBlock, today: LocalDate): String = stringResource(
     R.string.shelf_selected_summary, studyTimeLabel(book.studyMinutes), blockName(block), reviewWithStage(book, today)

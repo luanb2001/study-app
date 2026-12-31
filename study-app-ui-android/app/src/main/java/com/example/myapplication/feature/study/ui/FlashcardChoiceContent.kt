@@ -46,10 +46,6 @@ internal fun choiceLetter(index: Int): String = LETTERS.getOrElse(index) { (inde
 
 private enum class ChoiceLook { IDLE, SELECTED, RIGHT, WRONG, DIMMED }
 
-/**
- * The four choices. Before [confirmed] one can be picked and changed; after it the right
- * choice and a wrong pick are marked by icon and color, so color is never the only cue.
- */
 @Composable
 internal fun FlashcardChoiceList(
     choices: FlashcardChoices,
@@ -133,7 +129,6 @@ private fun FlashcardChoiceRow(letter: String, text: String, look: ChoiceLook, e
     }
 }
 
-/** Says whether the pick was right and, when it was not, which choice was. */
 @Composable
 internal fun FlashcardChoiceFeedback(choices: FlashcardChoices, selected: String?, fullAnswer: String? = null) {
     val right = selected == choices.options[choices.correctIndex]
@@ -179,10 +174,6 @@ internal fun FlashcardChoiceFeedback(choices: FlashcardChoices, selected: String
     }
 }
 
-/**
- * The actions under the choices. A right pick asks how sure the user was, so a guess still
- * counts as Difícil; a wrong pick counts as Errei.
- */
 @Composable
 internal fun FlashcardChoiceActions(
     choices: FlashcardChoices,

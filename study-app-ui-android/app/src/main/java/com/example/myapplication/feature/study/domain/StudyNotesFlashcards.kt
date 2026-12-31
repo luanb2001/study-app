@@ -1,10 +1,5 @@
 package com.example.myapplication.feature.study.domain
 
-/**
- * Builds flashcards on the device from what the user wrote about each study, without
- * the AI. Definitions ("X é Y") become questions, other sentences become gaps to fill,
- * and the dates, sessions and minutes become questions about the user's own progress.
- */
 internal object StudyNotesFlashcards {
     private const val MIN_CARDS = 3
     private const val MAX_TERM_LENGTH = 60
@@ -85,7 +80,6 @@ internal object StudyNotesFlashcards {
         return null
     }
 
-    /** Hides the most specific word of the sentence: the longest one that is not a common word. */
     private fun gapCard(sentence: String, texts: StudyNotesTexts): Flashcard? {
         val words = sentence.split(Regex("""\s+"""))
 

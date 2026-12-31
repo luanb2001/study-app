@@ -1,7 +1,5 @@
 package com.example.myapplication.ui.components
 
-import com.example.myapplication.ui.design.SecondaryButton
-import com.example.myapplication.ui.theme.StudyTextStyles
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +16,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.theme.StudyTextStyles
 import com.example.myapplication.ui.theme.spacing
 
 @Composable
@@ -29,10 +29,6 @@ fun EmptyState(
     EmptyState(message = stringResource(messageResource, *formatArgs), modifier = modifier)
 }
 
-/**
- * Says that a list is empty and, when there is one, offers the action that fills it.
- * Inside a [SurfaceCard] it replaces the list instead of leaving a blank area.
- */
 @Composable
 fun EmptyState(
     message: String,

@@ -16,10 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.StudyTextStyles
 
-/**
- * Chip de filtro em pílula de 36 dp (a área de toque continua com 48 dp).
- * Selecionado: fundo na cor texto e letra na cor fundo. Normal: superfície.
- */
 @Composable
 fun FilterPill(
     text: String,

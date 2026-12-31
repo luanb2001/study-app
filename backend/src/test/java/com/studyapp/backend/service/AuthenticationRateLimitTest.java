@@ -18,10 +18,13 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -34,6 +37,7 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -179,6 +183,7 @@ class AuthenticationRateLimitTest {
                 this.assertSameResponse(rejected,
                         this.send(finish, origin, this.codePayload(this.email(), wrong, resetPassword)));
             }
+
         }
 
         assertThat(this.send(finish, origin, this.codePayload(existing, code, resetPassword)).getStatus()).isEqualTo(400);
@@ -234,6 +239,26 @@ class AuthenticationRateLimitTest {
                 SELECT COUNT(*) FROM auth_action_tokens t JOIN app_users u ON u.id = t.user_id
                 WHERE u.email IN (?, ?)
                 """, Integer.class, verified, unverified)).isZero();
+    }
+
+    @Test
+    void emailIsSentWithoutHoldingATransactionAndReplacesTheEarlierCode() throws Exception {
+        String address = this.email();
+        List<Boolean> transactionActive = new ArrayList<>();
+        doAnswer(invocation -> transactionActive.add(TransactionSynchronizationManager.isActualTransactionActive()))
+                .when(this.accountEmailSender).sendVerificationCode(eq(address), anyString());
+
+        this.send("/register", this.origin(), Map.of("email", address, "password", PASSWORD));
+        this.jdbcTemplate.update("""
+                UPDATE auth_action_tokens SET created_at = ?
+                WHERE user_id = (SELECT id FROM app_users WHERE email = ?)
+                """, Timestamp.from(Instant.now().minusSeconds(120)), address);
+        this.send("/resend-verification", this.origin(), Map.of("email", address));
+
+        assertThat(transactionActive).containsExactly(false, false);
+        assertThat(this.jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM auth_action_tokens t JOIN app_users u ON u.id = t.user_id WHERE u.email = ?
+                """, Integer.class, address)).isEqualTo(1);
     }
 
     private Map<String, String> codePayload(String email, String code, boolean resetPassword) {

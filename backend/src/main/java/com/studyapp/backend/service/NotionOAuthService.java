@@ -211,6 +211,7 @@ public class NotionOAuthService {
                 || this.redirectUri.isBlank()) {
             throw new NotionConnectionException();
         }
+
     }
 
     private ResourceNotFoundException notFound() {

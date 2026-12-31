@@ -79,7 +79,6 @@ class StudyNotesFlashcardsTest {
     }
 }
 
-/** Texts that only show which one was chosen; the real ones are checked in StudyNotesTextsTest. */
 private object FakeStudyNotesTexts : StudyNotesTexts {
     override val locale: Locale = Locale.ROOT
 

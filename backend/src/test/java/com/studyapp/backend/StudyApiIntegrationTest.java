@@ -126,11 +126,15 @@ class StudyApiIntegrationTest {
                         get("/api/reviews").header("Authorization", bearer(token)))
                 .andReturn().getResponse().getContentAsString());
         String reviewId = null;
+
         for (JsonNode review : reviews) {
+
             if (subject.equals(review.get("subject").asText())) {
                 reviewId = review.get("id").asText();
             }
+
         }
+
         assertThat(reviewId).isNotBlank();
         int studiesBefore = objectMapper.readTree(mockMvc.perform(
                         get("/api/studies").header("Authorization", bearer(token)))

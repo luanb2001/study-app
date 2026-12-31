@@ -2,18 +2,15 @@ package com.example.myapplication.feature.study.domain
 
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
-import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
+import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
 import java.time.Instant
 
-/** The most pages one status request asks about, and the most cards one refresh checks. */
 const val MAX_NOTION_STATUS_PAGES = 20
 const val MAX_REFRESHED_FLASHCARDS = MAX_FLASHCARD_COUNT
 
-/** How long a page's last edit is trusted before Notion is asked again. */
 const val NOTION_STATUS_CHECK_INTERVAL_MILLIS = 60 * 60 * 1_000L
 
-/** [available] is false when the page was removed, is no longer shared or its account was disconnected. */
 data class NotionPageStatus(
     val connectionId: String,
     val pageId: String,
@@ -25,7 +22,6 @@ enum class FlashcardRefreshAction {
     KEEP, UPDATE, REMOVE
 }
 
-/** The corrected card is present only when [action] is UPDATE. */
 data class FlashcardRefreshResult(
     val cardId: String,
     val action: FlashcardRefreshAction,
@@ -35,23 +31,17 @@ data class FlashcardRefreshResult(
     val shortAnswer: String? = null
 )
 
-/** What Gemini proposed for the cards of one page, read at [pageEditedAt]. */
 data class FlashcardRefresh(val pageEditedAt: Instant, val results: List<FlashcardRefreshResult>)
 
-/**
- * One card to replace or, when [replacement] is null, to remove. Applied only if the card is still [original].
- * [pageEditedAt] is when the page was read, so a change the person declines still stops marking the card.
- */
+/** A null [replacement] removes the card. Applied only while the card is still [original]. */
 data class FlashcardRefreshChange(
     val original: StoredFlashcard,
     val replacement: StoredFlashcard?,
     val pageEditedAt: Instant? = replacement?.sourceEditedAt
 ) {
-    /** True when the card stays as it was and only its source moves to the page just read. */
     val keepsContent: Boolean
         get() = this.replacement != null && this.replacement.copy(sourceEditedAt = this.original.sourceEditedAt) == this.original
 
-    /** The card left as it was, no longer marked. */
     fun declined(): FlashcardRefreshChange =
         FlashcardRefreshChange(this.original, this.original.copy(sourceEditedAt = this.pageEditedAt ?: this.original.sourceEditedAt))
 }
@@ -60,10 +50,8 @@ enum class FlashcardSourceState {
     CURRENT, PAGE_CHANGED, NO_ACCESS
 }
 
-/** Which generated cards of a subject came from a Notion page that changed or can no longer be read. */
 object FlashcardSourceCheck {
 
-    /** The linked pages that some card of the subject came from. */
     fun pagesToCheck(cards: List<StoredFlashcard>, links: List<SubjectNotionSource>): List<NotionPageLink> {
         val sourcePages = cards.filter { it.hasNotionSource }.mapNotNull { it.sourcePageId }.toSet()
 
@@ -73,10 +61,6 @@ object FlashcardSourceCheck {
             .take(MAX_NOTION_STATUS_PAGES)
     }
 
-    /**
-     * The state of each card with a source whose page was checked. Cards written by hand, older cards and
-     * cards of a page no longer linked to the subject are left out: they are never marked.
-     */
     fun states(
         cards: List<StoredFlashcard>, links: List<SubjectNotionSource>, statuses: List<NotionPageStatus>
     ): Map<String, FlashcardSourceState> {
@@ -100,7 +84,6 @@ object FlashcardSourceCheck {
         return states
     }
 
-    /** The changed cards grouped by the page to read again, at most [MAX_REFRESHED_FLASHCARDS] per request. */
     fun refreshBatches(
         cards: List<StoredFlashcard>, links: List<SubjectNotionSource>, states: Map<String, FlashcardSourceState>
     ): List<Pair<NotionPageLink, List<StoredFlashcard>>> {
@@ -112,10 +95,6 @@ object FlashcardSourceCheck {
         }
     }
 
-    /**
-     * The changes Gemini proposed, as cards to save. A kept card only moves its source to [FlashcardRefresh.pageEditedAt],
-     * so it stops being marked; a corrected one keeps its ID, and with it its review history.
-     */
     fun changes(cards: List<StoredFlashcard>, refresh: FlashcardRefresh): List<FlashcardRefreshChange> {
         val byId = cards.associateBy { it.id }
 
@@ -129,6 +108,7 @@ object FlashcardSourceCheck {
                 FlashcardRefreshAction.UPDATE -> this.corrected(card, result, refresh.pageEditedAt)
                     ?.let { FlashcardRefreshChange(card, it) }
             }
+
         }
     }
 
@@ -150,10 +130,7 @@ object FlashcardSourceCheck {
     }
 }
 
-/**
- * The last edit of each page, kept in memory for [NOTION_STATUS_CHECK_INTERVAL_MILLIS], so opening a subject
- * again within the hour asks Notion nothing. Nothing about Notion is written to the device.
- */
+/** Kept only in memory: nothing about Notion may be written to the device. */
 class NotionPageStatusCache(private val nowMillis: () -> Long) {
     private val statuses = mutableMapOf<NotionPageLink, Pair<NotionPageStatus, Long>>()
 
@@ -177,7 +154,6 @@ class NotionPageStatusCache(private val nowMillis: () -> Long) {
 
     }
 
-    /** After a refresh the page was read again at [editedAt], so the cards just saved are not marked again. */
     @Synchronized
     fun pageRead(page: NotionPageLink, editedAt: Instant) {
         this.statuses[page] = NotionPageStatus(page.connectionId, page.pageId, true, editedAt) to this.nowMillis()

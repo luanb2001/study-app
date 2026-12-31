@@ -59,8 +59,8 @@ import com.example.myapplication.feature.study.domain.ShelfBook
 import com.example.myapplication.feature.study.domain.ShelfPeriod
 import com.example.myapplication.feature.study.domain.StudyShelf
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
-import com.example.myapplication.feature.study.ui.reviewMarker
 import com.example.myapplication.feature.study.ui.BookMarker
+import com.example.myapplication.feature.study.ui.reviewMarker
 import com.example.myapplication.ui.components.EmptyState
 import com.example.myapplication.ui.design.FilterPill
 import com.example.myapplication.ui.design.FloatingDetail
@@ -81,7 +81,6 @@ private val periods = listOf(
     ShelfPeriod.YEAR to R.string.shelf_period_year
 )
 
-/** Room the floating detail takes above the bar, so the last card can scroll out from under it. */
 private val DETAIL_CLEARANCE = 180.dp
 
 @Composable
@@ -231,6 +230,7 @@ fun SubjectsScreen(
                     .padding(start = 16.dp, end = 16.dp, bottom = barClearance)
             )
         }
+
     }
 }
 
@@ -298,10 +298,10 @@ private fun ShelfHeader(
 
             }
         }
+
     }
 }
 
-/** The search is always at the top; touching it opens the search with the field ready. */
 @Composable
 private fun SearchPill(onSearch: () -> Unit) {
     val description = stringResource(R.string.shelf_search)
@@ -344,7 +344,6 @@ private fun ShelfHint(@StringRes text: Int) {
     )
 }
 
-/** The chosen subject, floating above the bar, with the action that opens it. */
 @Composable
 private fun SelectedBook(
     book: ShelfBook,

@@ -20,19 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.StudyTextStyles
 
 enum class WeekDayState { DONE, TODAY, FUTURE, MISSED }
 
-/** Um dia da semana: a letra que aparece e a descrição lida pelo leitor de tela. */
 data class WeekDot(val label: String, val state: WeekDayState, val description: String, val studied: Boolean = false)
 
-/**
- * A semana em 7 círculos de 34 dp: dia feito em tom suave com check, hoje em
- * destaque com anel, futuro (ou passado sem estudo) em superfície 2.
- */
 @Composable
 fun WeekDots(days: List<WeekDot>, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme

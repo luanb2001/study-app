@@ -180,6 +180,7 @@ object PomodoroSessionStore {
 
     private fun migrateLegacySession(context: Context) {
         val preferences = this.preferences(context)
+
         if (preferences.getString(KEY_SUBJECT, null) == null) return
         val currentOwnerId = this.ownerId(context)
         val subjectKey = this.scopedKey(currentOwnerId, KEY_SUBJECT)

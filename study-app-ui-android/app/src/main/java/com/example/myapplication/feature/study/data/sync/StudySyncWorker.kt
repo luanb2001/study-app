@@ -13,9 +13,9 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.myapplication.R
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import java.io.IOException
@@ -181,10 +181,7 @@ class StudySyncWorker internal constructor(
         return Result.retry()
     }
 
-    /**
-     * The page was undone as a whole and the cursor did not move, so nothing is skipped: a newer version of the
-     * app receives the same data again.
-     */
+    /** The page was rolled back and the cursor did not move, so a newer app version receives the same data again. */
     private fun stopAtUnknownData(session: AccountSession): Result {
         this.sessionStore.ifCurrent(session) {
             this.saveFailure(session.accountId, UNKNOWN_DATA_STATUS)

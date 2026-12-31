@@ -43,22 +43,16 @@ import com.example.myapplication.feature.study.domain.FlashcardSourceCheck
 import com.example.myapplication.feature.study.domain.NotionPageLink
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.ui.components.BackTitleHeader
-import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.components.rememberLocalSaveAction
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import com.example.myapplication.ui.design.PrimaryButton
 import com.example.myapplication.ui.design.QuietButton
 import com.example.myapplication.ui.theme.spacing
 
-/** What came back for the cards of a subject: the proposed changes, and the first failure, if any. */
 private class RefreshResult(val changes: List<FlashcardRefreshChange>, val failure: Throwable?)
 
-/**
- * Reads again each page whose cards are outdated and shows, card by card, what Gemini proposes, before and
- * after. Nothing is saved until the person confirms; a correction or removal left unchecked keeps the card as
- * it is and only stops marking it.
- */
 @Composable
 internal fun FlashcardRefreshScreen(
     subject: String,
@@ -281,7 +275,6 @@ private fun CardVersion(label: String, card: StoredFlashcard, struck: Boolean, a
     }
 }
 
-/** The quota keeps the cards marked; the message says when to try again. */
 @Composable
 private fun refreshFailureMessage(): (Throwable?) -> String {
     val quotaToday = stringResource(R.string.flashcards_refresh_quota_today)
@@ -304,8 +297,8 @@ private fun refreshFailureMessage(): (Throwable?) -> String {
             FlashcardGenerationError.SESSION -> session
             else -> other
         }
+
     }
 }
 
-/** A wait longer than this is the daily quota, not the minute between requests. */
 private const val QUOTA_TODAY_MILLIS = 10 * 60 * 1_000L

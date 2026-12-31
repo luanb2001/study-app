@@ -15,11 +15,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.studyColors
 
-/**
- * Quadro de atividade: uma coluna por semana, 7 quadrados por coluna, nas 5 cores
- * de atividade. Um nível nulo é um dia fora do período e não é desenhado. O quadro
- * inteiro é lido pela [description].
- */
 @Composable
 fun ActivityGrid(
     weeks: List<List<Int?>>,

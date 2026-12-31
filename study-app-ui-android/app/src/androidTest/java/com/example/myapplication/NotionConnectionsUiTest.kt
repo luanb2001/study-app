@@ -16,8 +16,8 @@ import com.example.myapplication.feature.study.domain.NotionAuthorization
 import com.example.myapplication.feature.study.domain.NotionAuthorizationRequest
 import com.example.myapplication.feature.study.domain.NotionAuthorizationStatus
 import com.example.myapplication.feature.study.domain.NotionConnection
-import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageLink
+import com.example.myapplication.feature.study.domain.NotionPagePreview
 import com.example.myapplication.feature.study.domain.NotionPageReference
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.model.StudyEntry
@@ -27,7 +27,6 @@ import com.example.myapplication.ui.theme.StudyTheme
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 

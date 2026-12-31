@@ -30,8 +30,8 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.time.LocalDate
 import java.util.UUID
-import kotlin.concurrent.thread
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,6 +84,7 @@ class SyncConflictResolutionTest {
                     var header = reader.readLine()
 
                     while (!header.isNullOrEmpty()) {
+
                         if (header.startsWith("Content-Length:", ignoreCase = true)) {
                             contentLength = header.substringAfter(':').trim().toInt()
                         }

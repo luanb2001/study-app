@@ -1,6 +1,5 @@
 package com.example.myapplication
 
-import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,6 +22,7 @@ import com.example.myapplication.feature.study.domain.FlashcardReviewLoader
 import com.example.myapplication.feature.study.domain.FlashcardReviewSettings
 import com.example.myapplication.feature.study.domain.FlashcardStudyMetadata
 import com.example.myapplication.feature.study.domain.NotionPageLink
+import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard

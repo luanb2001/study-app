@@ -76,7 +76,6 @@ public class NotionConnectionRepository {
                 CONNECTION_MAPPER, userId, connectionId).stream().findFirst();
     }
 
-    /** Keeps the connection ID when the same Notion authorization is renewed by this account. */
     public String saveConnection(String userId, NotionConnection connection) {
         Optional<String> existingId = this.jdbcTemplate.queryForList("""
                 SELECT id FROM notion_connections WHERE user_id = ? AND bot_id = ? FOR UPDATE

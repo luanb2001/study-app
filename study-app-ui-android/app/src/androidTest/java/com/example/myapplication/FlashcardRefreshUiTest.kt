@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
@@ -29,7 +30,6 @@ import com.example.myapplication.feature.study.domain.NotionPageStatus
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.ui.FlashcardSubjectScreen
 import com.example.myapplication.ui.theme.StudyTheme
-import android.os.SystemClock
 import java.time.Instant
 import java.util.UUID
 import kotlinx.coroutines.runBlocking

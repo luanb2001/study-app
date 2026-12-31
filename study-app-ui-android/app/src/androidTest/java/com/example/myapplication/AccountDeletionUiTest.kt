@@ -9,12 +9,12 @@ import androidx.work.WorkInfo
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
+import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.AccountDeletion
 import com.example.myapplication.feature.account.data.AccountDeletionError
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.local.DeviceIdentityStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
-import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
@@ -32,19 +32,19 @@ import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.time.LocalDate
+import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNotNull
-import org.json.JSONObject
 import org.junit.Test
 import org.junit.runner.RunWith
 

@@ -91,6 +91,27 @@ public class AuthenticationRepository {
                 userId, purpose);
     }
 
+    public void deleteActionCode(String id) {
+        this.jdbcTemplate.update("DELETE FROM auth_action_tokens WHERE id = ?", id);
+    }
+
+    public void deleteOtherActionCodes(String userId, String purpose, String keptId) {
+        this.jdbcTemplate.update("DELETE FROM auth_action_tokens WHERE user_id = ? AND purpose = ? AND id <> ?",
+                userId, purpose, keptId);
+    }
+
+    public void deleteUnverifiedAccount(String userId) {
+        // Lock the owner first, so the code cannot be confirmed between the two deletions.
+        boolean unverified = this.jdbcTemplate.queryForList(
+                "SELECT email_verified FROM app_users WHERE id = ? FOR UPDATE", Boolean.class, userId).contains(false);
+
+        if (unverified) {
+            this.deleteActionCodesForUser(userId);
+            this.jdbcTemplate.update("DELETE FROM app_users WHERE id = ?", userId);
+        }
+
+    }
+
     public Optional<RefreshAccount> refreshAccountForUpdate(String tokenHash) {
         // Lock the same owner before either rotation or logout reads the token family.
         this.jdbcTemplate.queryForList("""

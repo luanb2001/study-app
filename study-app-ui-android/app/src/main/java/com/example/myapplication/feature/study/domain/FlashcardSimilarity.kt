@@ -3,7 +3,6 @@ package com.example.myapplication.feature.study.domain
 import java.text.Normalizer
 import java.util.Locale
 
-/** Compares questions by their relevant words, without a network call. */
 internal object FlashcardSimilarity {
     private const val MIN_SHARED_WORDS = 3
     private const val SAME_QUESTION_RATIO = 0.85
@@ -16,7 +15,6 @@ internal object FlashcardSimilarity {
         "porque", "se", "sao", "ser", "foi", "deve", "cada", "principal", "principais"
     )
 
-    /** Nearly the same wording. One different keyword in a short question still makes it a new one. */
     fun isSameQuestion(first: String, second: String): Boolean {
 
         if (first.trim().equals(second.trim(), ignoreCase = true)) return true
@@ -28,7 +26,6 @@ internal object FlashcardSimilarity {
         return shared >= MIN_SHARED_WORDS && shared >= firstWords.union(secondWords).size * SAME_QUESTION_RATIO
     }
 
-    /** Questions about the same point, which should not come one after the other. */
     fun isRelatedQuestion(first: String, second: String): Boolean {
         val firstWords = this.keywords(first)
         val secondWords = this.keywords(second)

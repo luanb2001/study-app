@@ -4202,7 +4202,59 @@ três primeiros pontos, com testes e sem limpeza de estilo.
   (`RejectedSyncChangeTest`, `SyncConflictResolutionTest` e `FlashcardSyncTest`
   os ignoram sem ele), `*PostgresIT` e o envio real de e-mail.
 - Os textos do backend só mudam para o usuário depois da publicação no Render.
-- Fora do escopo: chamadas HTTP dentro de transação e `markAccepted` O(n²).
+- Fora do escopo: chamadas HTTP dentro de transação e `markAccepted` O(n²)
+  (resolvidos na tarefa seguinte).
+
+**Estado: aguardando aprovação do usuário. Próxima tarefa recomendada: publicar
+o backend no Render.**
+
+---
+
+## Limpeza — Classes grandes, Javadocs e estilo
+
+Pedido do usuário em 2026-12-30: resolver os pontos restantes da análise e manter
+Javadoc/KDoc só onde é estritamente necessário, em inglês. A regra também foi
+registrada nas instruções pessoais do usuário (`~/.claude/CLAUDE.md`).
+
+### Alterações
+
+- `StudyDatabase.kt` (1.769 linhas) virou uma fachada de cerca de 215 linhas com
+  a mesma API. O conteúdo foi para `StudyDatabaseSchema`, `StudyTables`,
+  `FlashcardTables`, `NotionSourceTable`, `SyncTables`, `AccountDataTables`,
+  `StudyRows`, `LegacyPreferencesMigration` e `DatabaseTransactions`. O SQL não
+  mudou, exceto a consulta nova de `markAccepted`.
+- Telas divididas sem mudar o visual: `StudyApp` (`StudyWorkspace`,
+  `SyncNotices`, `BottomNavigation`, `AccountStatusUi`), `AppNavigation`
+  (`Routes`, `NavigationTransitions` e um arquivo por grupo de rotas), Perfil,
+  Pomodoro, Calendário e Flashcards do assunto.
+- `markAccepted` consulta só a pendência confirmada, sem reler a fila inteira.
+- Backend: o e-mail de código é enviado fora da transação. O código anterior só é
+  apagado depois do envio; se o envio falha, apaga-se o código novo e, no
+  cadastro, a conta ainda não confirmada.
+- Javadoc/KDoc: mantidos 30, curtos e em inglês; os demais foram removidos.
+- Imports sem uso, linhas em branco, `this`, 34 textos e funções sem uso.
+- `CalendarStudyOfflineE2eTest` falhava no penúltimo dia do mês, porque o
+  calendário descreve o dia atual como "Today, ..."; o teste usa outra data.
+
+### Testes e resultados
+
+- Backend `mvn test` com JDK 25: 106 testes, sem falhas (novo: envio sem
+  transação aberta e troca do código anterior).
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 próprio, sem rede: as 32 classes instrumentadas. Falharam o
+  teste do calendário (corrigido e repetido com sucesso) e, uma vez,
+  `DesignScreenshotsTest`; esta falha intermitente também ocorre na versão
+  anterior e passou nas 5 repetições seguintes.
+- 15 capturas de tela antes e depois: 14 idênticas; em Configurações, só 1 pixel
+  de deslocamento, da animação do painel.
+
+### Problemas e pendências
+
+- Não executados: testes que pedem backend real (ignorados sem ele),
+  `*PostgresIT` e envio real de e-mail.
+- A divisão pode conflitar com as branches da T45 e da T47, que mexem nos mesmos
+  arquivos.
 
 **Estado: aguardando aprovação do usuário. Próxima tarefa recomendada: publicar
 o backend no Render.**

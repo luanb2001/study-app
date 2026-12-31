@@ -8,17 +8,14 @@ import java.time.YearMonth
 
 enum class ShelfPeriod { ALL, WEEK, MONTH, THREE_MONTHS, SIX_MONTHS, YEAR }
 
-/** One subject on the shelf, with the time studied in the dates it stands for. */
 data class ShelfBook(
     val key: String,
     val subject: String,
-    /** Place among all subjects, also when some of them are not shown. It gives the book its colour. */
     val position: Int,
     val studyMinutes: Int,
     val review: ReviewSchedule?
 )
 
-/** A space of the bookcase: one month or one week, from [start] to [end], both included. */
 data class ShelfBlock(val start: LocalDate, val end: LocalDate, val books: List<ShelfBook> = emptyList())
 
 object StudyShelf {
@@ -26,14 +23,9 @@ object StudyShelf {
     private const val MONTHS_IN_YEAR = 12
     private val weekStartsInMonth = listOf(1, 8, 15, 22)
 
-    /** Every subject with a study in any date. The oldest subject comes first. */
     fun subjects(studies: List<StudyEntry>, reviews: List<ReviewSchedule>): List<ShelfBook> =
         this.groupBySubject(studies, reviews).map { it.book(it.entries) }
 
-    /**
-     * The bookcases of [period], each one with a fixed number of blocks in date order.
-     * [ShelfPeriod.ALL] has one bookcase for each year, newest first, and the others have only one.
-     */
     fun bookcases(
         studies: List<StudyEntry>,
         reviews: List<ReviewSchedule>,
@@ -55,7 +47,6 @@ object StudyShelf {
         return bookcases.map { blocks -> blocks.map { this.fill(it, subjects) } }
     }
 
-    /** Four blocks for one month. The last one also has the days after the 28th. */
     fun weeksOf(month: YearMonth, studies: List<StudyEntry>, reviews: List<ReviewSchedule>): List<ShelfBlock> {
         val subjects = this.groupBySubject(studies, reviews)
 
@@ -65,17 +56,14 @@ object StudyShelf {
         }
     }
 
-    /** The last block where each subject with a review due until [today] appears, by subject key. */
     fun pendingReviews(blocks: List<ShelfBlock>, today: LocalDate): Map<String, ShelfBlock> = blocks
         .flatMap { block -> block.books.map { it to block } }
         .filter { (book, _) -> book.review?.dueDate?.isAfter(today) == false }
         .associate { (book, block) -> book.key to block }
 
-    /** Position in the 1, 7, 21 and 60 day cycle, from 1 to 4. Zero means there is no review. */
     fun stage(review: ReviewSchedule?): Int =
         review?.let { it.intervalIndex.coerceIn(0, SpacedRepetitionSchedule.intervalsInDays.lastIndex) + 1 } ?: 0
 
-    /** Splits items of the given [widths] into shelves that fit [available], keeping their order. */
     fun rows(widths: List<Float>, available: Float, gap: Float): List<IntRange> {
         val rows = mutableListOf<IntRange>()
         var start = 0
@@ -107,7 +95,6 @@ object StudyShelf {
         .map { last.minusWeeks(it.toLong()) }
         .map { ShelfBlock(it.minusDays(this.DAYS_IN_WEEK - 1), it) }
 
-    /** The subjects studied first come first. */
     private fun fill(block: ShelfBlock, subjects: List<SubjectStudies>): ShelfBlock {
         val books = subjects
             .map { subject -> subject to subject.entries.filter { it.date in block.start..block.end } }

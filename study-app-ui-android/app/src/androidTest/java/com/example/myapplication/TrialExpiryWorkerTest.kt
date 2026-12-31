@@ -21,6 +21,7 @@ import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,7 +31,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class TrialExpiryWorkerTest {

@@ -57,7 +57,6 @@ class GeminiFreeLiveIT {
                         .isZero());
     }
 
-    /** The wrong options of a question about a year must be years too. */
     @Test
     void completesWrongOptionsOfTheSameKindAsTheAnswer() throws Exception {
         String token = PostgresTestAccount.createToken(this.jdbcTemplate, this.jwtTokenService, UUID.randomUUID().toString());
@@ -80,9 +79,9 @@ class GeminiFreeLiveIT {
             }
 
         }
+
     }
 
-    /** T42: a page that changed gets one call that keeps, corrects or removes each card. */
     @Test
     void refreshesCardsAgainstTheNewTextOfAPage() {
         var request = new FlashcardRefreshRequest("Catálogo fictício",

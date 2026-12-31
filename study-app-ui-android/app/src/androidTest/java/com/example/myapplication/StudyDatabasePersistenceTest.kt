@@ -3,15 +3,16 @@ package com.example.myapplication
 import android.content.Context
 import android.content.ContextWrapper
 import android.database.DatabaseErrorHandler
-import android.database.sqlite.SQLiteDatabase
-import java.io.File
 import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.myapplication.feature.study.data.local.StudyDatabase
+import com.example.myapplication.feature.study.data.sync.AcceptedSyncChange
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
+import java.io.File
 import java.time.LocalDate
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -129,6 +130,38 @@ class StudyDatabasePersistenceTest {
         this.studyDatabase.replaceStudies(this.accountId, emptyList())
         this.reopen()
         assertEquals(emptyList<StudyEntry>(), this.studyDatabase.loadStudies(this.accountId))
+    }
+
+    @Test
+    fun acceptedChangesLeaveTheQueueAndRecordTheirVersionsOnlyForTheirAccount() {
+        val deleted = this.study.copy(id = "deleted")
+        this.studyDatabase.enqueueStudyUpsert(this.accountId, this.study)
+        this.studyDatabase.enqueueStudyUpsert(this.accountId, deleted)
+        this.studyDatabase.deleteStudyAndEnqueue(this.accountId, deleted.id, emptyList())
+        this.studyDatabase.enqueueStudyUpsert(this.accountId, this.study.copy(id = "waiting"))
+        this.studyDatabase.enqueueStudyUpsert(this.otherAccountId, this.study)
+        val pending = this.studyDatabase.pendingChanges(this.accountId, 10)
+        val fromOtherAccount = this.studyDatabase.pendingChanges(this.otherAccountId, 10).single()
+
+        this.studyDatabase.markAccepted(
+            this.accountId,
+            listOf(
+                AcceptedSyncChange(pending[0].changeId, 1),
+                AcceptedSyncChange(pending[1].changeId, 1),
+                AcceptedSyncChange(pending[2].changeId, 2),
+                AcceptedSyncChange(fromOtherAccount.changeId, 9)
+            )
+        )
+
+        assertEquals(listOf("waiting"), this.studyDatabase.pendingChanges(this.accountId, 10).map { it.entityId })
+        assertEquals(1, this.studyDatabase.pendingChangeCount(this.otherAccountId))
+        assertEquals(
+            listOf("deleted:2:1", "study:1:0"),
+            this.studyDatabase.readableDatabase.rawQuery(
+                "SELECT entity_id || ':' || server_version || ':' || deleted FROM sync_entity_versions ORDER BY entity_id",
+                null
+            ).use { cursor -> List(cursor.count) { cursor.moveToNext(); cursor.getString(0) } }
+        )
     }
 
     private fun studyRowId(): Long = this.studyDatabase.readableDatabase.rawQuery(

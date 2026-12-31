@@ -1,12 +1,10 @@
 package com.example.myapplication.feature.study.ui
 
-import com.example.myapplication.ui.design.PrimaryButton
 import android.os.SystemClock
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,6 +31,7 @@ import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.FlashcardPlannedGeneration
 import com.example.myapplication.feature.study.domain.PlannedFlashcards
+import com.example.myapplication.ui.design.PrimaryButton
 import com.example.myapplication.ui.theme.spacing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -42,7 +41,6 @@ internal fun FlashcardGenerationContent(
     request: FlashcardGenerationRequest,
     flashcardGenerator: FlashcardGenerator,
     restartOnRecreation: Boolean = true,
-    /** Told how a planned generation went, including the parts that could not be made. */
     onPlanned: (PlannedFlashcards) -> Unit = {},
     content: @Composable (List<Flashcard>) -> Unit
 ) {

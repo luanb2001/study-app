@@ -16,22 +16,16 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.focus.onFocusEvent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 private const val KEYBOARD_SETTLE_MILLIS = 120L
 private val SPACE_BELOW_FIELD = 32.dp
 
-/**
- * Scrolls the field back into view once the keyboard finishes opening. Without it,
- * a field near the end of a form stays under the keyboard: the form only shrinks
- * after the field already asked to be shown.
- *
- * The screen must scroll and apply `imePadding()`.
- */
+/** The screen must scroll and apply `imePadding()`, otherwise the field stays under the keyboard. */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.keepVisibleWhileTyping(): Modifier = composed {
     val bringIntoViewRequester = remember { BringIntoViewRequester() }

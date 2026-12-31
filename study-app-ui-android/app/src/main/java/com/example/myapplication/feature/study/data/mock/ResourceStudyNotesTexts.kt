@@ -8,7 +8,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** The texts of the cards made on the device, from the app resources. */
 internal class ResourceStudyNotesTexts(private val resources: Resources) : StudyNotesTexts {
     override val locale: Locale = Locale.forLanguageTag(resources.getString(R.string.app_language_tag))
 

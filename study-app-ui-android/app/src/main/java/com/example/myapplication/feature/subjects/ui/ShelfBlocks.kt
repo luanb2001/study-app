@@ -21,10 +21,10 @@ import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.ShelfBlock
 import com.example.myapplication.feature.study.domain.ShelfBook
 import com.example.myapplication.feature.study.domain.StudyShelf
+import com.example.myapplication.feature.study.ui.BookMarker
 import com.example.myapplication.feature.study.ui.reviewMarker
 import com.example.myapplication.feature.study.ui.reviewStatusLabel
 import com.example.myapplication.feature.study.ui.studyTimeLabel
-import com.example.myapplication.feature.study.ui.BookMarker
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.components.TextLink
 import com.example.myapplication.ui.design.DueTag
@@ -35,7 +35,6 @@ import com.example.myapplication.ui.theme.StudyTextStyles
 import com.example.myapplication.ui.theme.tabularNumbers
 import java.time.LocalDate
 
-/** The same subject can be in many blocks, so a subject is found by its subject and by the start of its block. */
 internal fun bookId(block: ShelfBlock, book: ShelfBook): String = "${block.start}/${book.key}"
 
 @Composable
@@ -50,7 +49,6 @@ internal fun BookcaseTitle(title: String) {
     )
 }
 
-/** How many reviews are due today and late, as tags. It is empty when there is nothing to review. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun RibbonLegend(blocks: List<ShelfBlock>, today: LocalDate) {
@@ -76,11 +74,6 @@ internal fun RibbonLegend(blocks: List<ShelfBlock>, today: LocalDate) {
     }
 }
 
-/**
- * A month or a week as a card: its name and total time, then one row per subject
- * with its stage ring and time. A due or late tag goes only on the newest block of
- * each subject, where its review is. [onOpenWeeks] shows a month by week.
- */
 @Composable
 internal fun ShelfBlockCard(
     block: ShelfBlock,

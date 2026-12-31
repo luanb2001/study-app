@@ -3,7 +3,6 @@ package com.example.myapplication.feature.study.domain
 import java.time.LocalDate
 import java.util.Locale
 
-/** What [StudyNotesFlashcards] writes on the cards, in the language of the app. */
 internal interface StudyNotesTexts {
     val locale: Locale
 

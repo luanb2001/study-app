@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.ui.design.RoundIconButton
 
-/** The round back button, the title and a line under it, as in the other screens. */
 @Composable
 internal fun BackTitleHeader(title: String, subtitle: String, onBack: () -> Unit, overline: String? = null) {
     Row(

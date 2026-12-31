@@ -1,7 +1,5 @@
 package com.example.myapplication.feature.onboarding.ui
 
-import com.example.myapplication.ui.design.PrimaryButton
-import com.example.myapplication.ui.design.SecondaryButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.tween
@@ -31,10 +29,8 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.myapplication.R
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.SecondaryButton
 import com.example.myapplication.ui.theme.spacing
 
 private data class OnboardingStep(

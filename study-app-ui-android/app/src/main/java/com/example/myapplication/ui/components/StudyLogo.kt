@@ -8,10 +8,6 @@ import androidx.compose.ui.res.painterResource
 import com.example.myapplication.R
 import com.example.myapplication.ui.theme.studyColors
 
-/**
- * Logo do Study App: livro aberto com fita de marcador, em oliva no tema claro e
- * oliva claro no escuro. Segue o tema escolhido no app, não só o do sistema.
- */
 @Composable
 fun StudyLogo(
     modifier: Modifier = Modifier,

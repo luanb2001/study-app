@@ -21,11 +21,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * Capturas das telas principais nos temas claro e escuro, para comparar com o
- * documento de design. Não verifica nada além de a tela abrir: as imagens ficam em
- * files/design-shots no armazenamento externo do app, para conferência manual.
- */
 @RunWith(AndroidJUnit4::class)
 class DesignScreenshotsTest : OfflineStudyUiTest() {
     private val today = LocalDate.now()

@@ -577,7 +577,6 @@ class GeminiFlashcardGeneratorTest {
         return new Flashcard(question, "R", List.of("S", "T", "U"));
     }
 
-    /** The cards as Gemini writes them, with the kind of answer before it. */
     private String generated(List<Flashcard> cards) throws IOException {
         return this.objectMapper.writeValueAsString(cards.stream().map(card -> {
             var item = new LinkedHashMap<String, Object>();

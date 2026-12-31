@@ -9,11 +9,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * The free hosting plan puts the API to sleep after a few idle minutes, and the
- * first request then waits for the server to start. This object asks `/health`
- * until the server answers, so the real request is sent only once, to a server
- * that is already up. Requests that would not be safe to repeat are never retried.
- * Without a network there is nothing to wait for, so it gives up at once.
+ * The free hosting plan sleeps when idle. Requests may be unsafe to repeat, so `/health` is polled until the
+ * server answers and only then the real request is sent, once.
  */
 internal object ServerWakeUp {
     private const val HEALTH_PATH = "/health"
@@ -31,7 +28,6 @@ internal object ServerWakeUp {
     @Volatile
     private var hasNetwork: () -> Boolean = { true }
 
-    /** Lets the wake-up stop waiting as soon as the device has no network. */
     fun watchNetwork(context: Context) {
         val connectivityManager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
             ?: return
@@ -43,7 +39,6 @@ internal object ServerWakeUp {
         }
     }
 
-    /** Any answer from the server, even an error, proves that it is awake. */
     fun markAwake(baseUrl: String) {
         synchronized(this.lock) {
             this.lastAnswerByServer[baseUrl] = SystemClock.elapsedRealtime()
@@ -55,10 +50,6 @@ internal object ServerWakeUp {
         SystemClock.elapsedRealtime() - lastAnswer < AWAKE_WINDOW_MILLIS
     }
 
-    /**
-     * Blocks until the server answers or the budget ends. Only one caller wakes the
-     * server at a time; the others wait and then reuse the answer.
-     */
     @Throws(IOException::class)
     fun ensureAwake(baseUrl: String) {
 
@@ -109,7 +100,7 @@ internal object ServerWakeUp {
         throw ServerUnavailableException(lastFailure)
     }
 
-    /** True when the server itself answered; the proxy answers 502 to 504 while it starts. */
+    /** The proxy answers 502 to 504 while the server starts, so those do not count as awake. */
     private fun askHealth(baseUrl: String): Boolean {
         val connection = URL("$baseUrl$HEALTH_PATH").openConnection() as HttpURLConnection
         connection.requestMethod = "GET"
@@ -124,10 +115,10 @@ internal object ServerWakeUp {
     }
 }
 
-/** The server did not wake up in time. The request was not sent. */
+/** The request was not sent, so it is safe to try again. */
 class ServerUnavailableException(cause: Throwable?) :
     IOException("The study server did not wake up in time.", cause)
 
-/** The device has no network, so the server was not tried again. The request was not sent. */
+/** The request was not sent, so it is safe to try again. */
 class NoNetworkException(cause: Throwable?) :
     IOException("The device has no network connection.", cause)

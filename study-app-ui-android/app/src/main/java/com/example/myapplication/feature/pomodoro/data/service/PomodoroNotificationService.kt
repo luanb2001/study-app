@@ -15,9 +15,9 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.ext.SdkExtensions
+import androidx.annotation.MainThread
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
-import androidx.annotation.MainThread
 import com.example.myapplication.MainActivity
 import com.example.myapplication.R
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
@@ -108,6 +108,7 @@ class PomodoroNotificationService : Service() {
         if (this@PomodoroNotificationService.timerJob?.isActive == true) return
 
         this@PomodoroNotificationService.timerJob = this@PomodoroNotificationService.serviceScope.launch {
+
             while (isActive) {
                 delay(250L)
                 var state = PomodoroSessionStore.load(this@PomodoroNotificationService)
@@ -136,7 +137,9 @@ class PomodoroNotificationService : Service() {
 
                     this@PomodoroNotificationService.updateNotification(state)
                 }
+
             }
+
         }
     }
 

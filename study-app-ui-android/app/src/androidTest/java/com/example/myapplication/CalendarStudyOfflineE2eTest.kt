@@ -28,7 +28,7 @@ class CalendarStudyOfflineE2eTest : OfflineStudyUiTest() {
         val today = LocalDate.now()
         val subject = "Calendário offline ${UUID.randomUUID().toString().take(8)}"
         val study = StudyEntry(today.withDayOfMonth(1).minusDays(1), subject, "", 25)
-        val review = ReviewSchedule(subject, today.plusDays(1), intervalIndex = 1)
+        val review = ReviewSchedule(subject, today.plusDays(2), intervalIndex = 1)
         val targetDate = if (review.dueDate.dayOfMonth == review.dueDate.lengthOfMonth()) {
             review.dueDate.minusDays(1)
         } else {

@@ -46,7 +46,6 @@ final class FlashcardGenerationQuota {
         this.attempts.addLast(new Attempt(accountId, now));
     }
 
-    /** Generations the server can still make today; none while Gemini reports its quota as exhausted. */
     synchronized int remaining() {
         Instant now = this.clock.instant();
 
@@ -86,6 +85,7 @@ final class FlashcardGenerationQuota {
         if (reset.isAfter(now)) {
             throw this.limited(now, reset, message);
         }
+
     }
 
     private FlashcardGenerationException limited(Instant now, Instant reset, String message) {

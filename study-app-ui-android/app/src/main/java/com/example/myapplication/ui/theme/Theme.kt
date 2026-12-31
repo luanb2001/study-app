@@ -16,10 +16,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-/**
- * Formas do design system. Botões, chips, barra de navegação e etiquetas usam
- * CircleShape (pílula); botões só de ícone e dias do calendário, círculo.
- */
 internal val StudyShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp), // menus e dicas do Material
     small = RoundedCornerShape(16.dp),      // linhas selecionáveis dentro de cartão
@@ -28,7 +24,6 @@ internal val StudyShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp)  // cartão de destaque, painel de Entrar, detalhe flutuante
 )
 
-/** Campo de texto: cantos de 18 dp, entre medium e small. */
 val StudyFieldShape = RoundedCornerShape(18.dp)
 
 internal val StudyLightColorScheme = studyColorScheme(
@@ -65,12 +60,6 @@ internal val StudyDarkColorScheme = studyColorScheme(
     inverseAccent = SeixoLightAccent
 )
 
-/**
- * Liga os 13 papéis do design system aos papéis do Material 3, conforme a tabela
- * "Cores no esquema do Material 3". Os papéis que o documento não cita (secondary,
- * tertiary, inverse e os extremos de surfaceContainer) recebem a cor do papel mais
- * próximo, para que nenhum componente do Material saia com cor fora da paleta.
- */
 @Suppress("LongParameterList")
 private fun studyColorScheme(
     dark: Boolean,
@@ -131,10 +120,6 @@ private fun studyColorScheme(
     )
 }
 
-/**
- * Tema do Study App (direção Seixo em oliva), montado sobre o MaterialTheme.
- * Sem cores dinâmicas do papel de parede: elas trocariam o oliva.
- */
 @Composable
 fun StudyTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

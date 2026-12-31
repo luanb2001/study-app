@@ -1,6 +1,5 @@
 package com.example.myapplication.feature.home.ui
 
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -39,6 +38,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -73,11 +73,11 @@ import com.example.myapplication.ui.design.HeroSecondaryButton
 import com.example.myapplication.ui.design.LocalFloatingBarClearance
 import com.example.myapplication.ui.design.REVIEW_STAGES
 import com.example.myapplication.ui.design.StageRing
-import com.example.myapplication.ui.design.bleedHorizontal
 import com.example.myapplication.ui.design.SubjectRow
 import com.example.myapplication.ui.design.WeekDayState
 import com.example.myapplication.ui.design.WeekDot
 import com.example.myapplication.ui.design.WeekDots
+import com.example.myapplication.ui.design.bleedHorizontal
 import com.example.myapplication.ui.theme.StudyTextStyles
 import com.example.myapplication.ui.theme.spacing
 import com.example.myapplication.ui.theme.tabularNumbers
@@ -172,7 +172,6 @@ private fun HomeHeader(reviewCount: Int, today: LocalDate) {
     }
 }
 
-/** The next review to do, with the screen's main action. Without reviews it offers a free study. */
 @Composable
 private fun NextReviewHero(
     review: ReviewSchedule?,
@@ -234,7 +233,6 @@ private fun NextReviewHero(
     }
 }
 
-/** The rest of today's reviews, oldest first, each with its stage ring. */
 @Composable
 private fun OtherReviews(
     reviews: List<ReviewSchedule>,
@@ -313,7 +311,6 @@ private fun ScheduledStudies(
     }
 }
 
-/** The next reviews after today, so the user sees what is coming before it is due. */
 @Composable
 private fun UpcomingReviews(reviews: List<ReviewSchedule>, today: LocalDate) {
 
@@ -341,7 +338,6 @@ private fun UpcomingReviews(reviews: List<ReviewSchedule>, today: LocalDate) {
     }
 }
 
-/** This week from Monday: the days with study, the streak and the time studied. */
 @Composable
 private fun WeekOverview(studies: List<StudyEntry>, today: LocalDate) {
     val locale = appLocale()

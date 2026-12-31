@@ -46,7 +46,6 @@ class ReviewReminderReceiver : BroadcastReceiver() {
         }
     }
 
-    /** Reads the database outside the main thread and notifies on it, in turn with the account cleanup. */
     internal suspend fun remind(context: Context) {
         val today = LocalDate.now()
         val (owner, dueReviews, scheduledStudies) = withContext(Dispatchers.IO) {

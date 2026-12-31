@@ -30,7 +30,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A sync that cannot finish always tells the person, and never loses the queue or skips data. */
 @RunWith(AndroidJUnit4::class)
 class SyncFailureTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext

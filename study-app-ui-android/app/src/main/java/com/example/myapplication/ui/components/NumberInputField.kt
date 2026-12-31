@@ -1,10 +1,10 @@
 package com.example.myapplication.ui.components
 
-import com.example.myapplication.ui.design.LocalInsideCard
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import com.example.myapplication.ui.design.LocalInsideCard
 import com.example.myapplication.ui.design.StudyTextField
 
 @Composable

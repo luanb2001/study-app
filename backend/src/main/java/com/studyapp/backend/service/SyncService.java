@@ -152,10 +152,12 @@ public class SyncService {
     }
 
     private void validateChange(SyncChange change) {
+
         if (change == null || change.entityType() == null || change.operation() == null
                 || change.changeId() == null || change.entityId() == null || change.baseVersion() < 0) {
             throw new IllegalArgumentException("A alteração está sem identificação ou versão.");
         }
+
         try {
             UUID.fromString(change.changeId());
             UUID.fromString(change.entityId());
@@ -273,16 +275,17 @@ public class SyncService {
 
     private void upsertReview(String userId, SyncChange change) {
         ReviewScheduleResponse review = this.readPayload(change.payload(), ReviewScheduleResponse.class);
+
         if (review.id() == null || !review.id().equals(change.entityId())
                 || review.subject() == null || review.subject().isBlank()
                 || review.subject().length() > MAX_SUBJECT_LENGTH
                 || review.dueDate() == null || review.intervalIndex() < 0 || review.intervalIndex() > 3) {
             throw new IllegalArgumentException("Os dados da revisão são inválidos.");
         }
+
         this.syncDataRepository.upsertReview(userId, change.entityId(), review);
     }
 
-    /** A Notion page linked to a subject. Changing the subject keeps the link, so a renamed subject keeps it. */
     private void upsertSubjectNotionSource(String userId, SyncChange change) {
         JsonNode payload = change.payload();
 

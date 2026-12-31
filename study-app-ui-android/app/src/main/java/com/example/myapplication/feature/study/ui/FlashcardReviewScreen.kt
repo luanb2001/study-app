@@ -1,8 +1,5 @@
 package com.example.myapplication.feature.study.ui
 
-import androidx.compose.runtime.produceState
-import com.example.myapplication.ui.components.dateFormatter
-import com.example.myapplication.ui.design.PrimaryButton
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
@@ -14,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,10 +41,11 @@ import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.ui.components.ConfirmActionDialog
+import com.example.myapplication.ui.components.dateFormatter
+import com.example.myapplication.ui.design.PrimaryButton
 import com.example.myapplication.ui.theme.spacing
-import java.time.format.DateTimeFormatter
-import java.util.UUID
 import java.time.Instant
+import java.util.UUID
 
 private val cardsSaver = listSaver<List<StoredFlashcard>, Any>(
     // An empty text stands for no short answer, since the saved list holds no nulls.
@@ -67,7 +65,6 @@ private val cardsSaver = listSaver<List<StoredFlashcard>, Any>(
     }
 )
 
-/** Reviews saved and newly generated cards. Finishing it updates the review calendar. */
 @Composable
 internal fun FlashcardReviewScreen(
     subject: String,
@@ -271,13 +268,13 @@ internal fun FlashcardReviewScreen(
                             ?.let { state -> { continueWithSavedCards(state) } }
                     )
                 }
+
             }
         }
 
     }
 }
 
-/** [onContinue] is offered when saved cards can replace the questions still being generated. */
 @Composable
 private fun PreparingContent(onContinue: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

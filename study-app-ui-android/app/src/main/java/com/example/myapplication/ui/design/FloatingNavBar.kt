@@ -36,14 +36,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.StudyTextStyles
 
-/** Uma aba da barra flutuante. */
 data class FloatingNavItem(val key: String, val label: String, val icon: ImageVector)
 
-/**
- * Barra de navegação flutuante: pílula de 64 dp na cor superfície, com sombra, a
- * 16 dp das bordas. A aba ativa vira uma pílula de 48 dp em tom suave com ícone e
- * nome; as outras mostram só o ícone e têm o nome na descrição.
- */
 @Composable
 fun FloatingNavBar(
     items: List<FloatingNavItem>,

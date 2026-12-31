@@ -17,17 +17,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.feature.study.domain.SpacedRepetitionSchedule
 
-/**
- * Etapas do ciclo de revisão (1, 7, 21 e 60 dias). O documento de design desenha 6,
- * mas a regra de revisão do app continua a mesma.
- */
 val REVIEW_STAGES = SpacedRepetitionSchedule.intervalsInDays.size
 
-/**
- * Anel de etapa: o arco em destaque mostra a etapa sobre [total] e o trilho fica
- * em superfície 2. Sem [contentDescription], o anel é decorativo e o texto ao lado
- * precisa dizer a etapa.
- */
+/** Without a [contentDescription] the ring is decorative, so the text beside it must tell the stage. */
 @Composable
 fun StageRing(
     stage: Int,

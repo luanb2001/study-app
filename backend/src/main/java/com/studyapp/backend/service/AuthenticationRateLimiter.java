@@ -30,6 +30,7 @@ public class AuthenticationRateLimiter {
         for (Action action : Action.values()) {
             this.counters.put(action, new Counters());
         }
+
     }
 
     public synchronized void check(Action action, String origin, String email) {
@@ -41,6 +42,7 @@ public class AuthenticationRateLimiter {
             this.consume(counters.accounts(), AuthenticationService.normalizeEmail(email),
                     action.accountLimit, MAX_ACCOUNTS, now);
         }
+
     }
 
     synchronized void checkRefreshAccount(String email) {
@@ -58,6 +60,7 @@ public class AuthenticationRateLimiter {
         Window current = windows.get(key);
 
         if (current == null) {
+
             if (windows.size() >= capacity) {
                 throw this.excess(windows.firstEntry().getValue().deadline() - now);
             }

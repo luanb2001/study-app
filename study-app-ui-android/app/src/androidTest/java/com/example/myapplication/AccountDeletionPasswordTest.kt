@@ -21,7 +21,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** A wrong password must not be taken for an expired session, which would sign the person out. */
 @RunWith(AndroidJUnit4::class)
 class AccountDeletionPasswordTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -85,7 +84,6 @@ class AccountDeletionPasswordTest {
         }
     }
 
-    /** Refuses the deletion and answers that no deletion was confirmed. */
     private fun answer(server: ServerSocket, refusal: ByteArray) = server.accept().use { socket ->
         socket.soTimeout = 10_000
         val input = socket.getInputStream()

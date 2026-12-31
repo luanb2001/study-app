@@ -1,6 +1,5 @@
 package com.example.myapplication.feature.study.ui
 
-import com.example.myapplication.ui.components.SurfaceCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +23,7 @@ import com.example.myapplication.R
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
 import com.example.myapplication.ui.components.LocalSaveFeedback
+import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.components.rememberLocalSaveAction
 import org.json.JSONObject
 
@@ -37,6 +35,7 @@ fun SyncConflictDialog(
     var keepServer by rememberSaveable { mutableStateOf(false) }
     val action = rememberLocalSaveAction(save = { onResolve(keepServer) }, onSaved = {})
     fun resolve(useServer: Boolean) {
+
         if (action.saving) return
 
         keepServer = useServer

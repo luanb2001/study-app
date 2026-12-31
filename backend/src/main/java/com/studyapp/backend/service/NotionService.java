@@ -38,7 +38,6 @@ public class NotionService {
         return this.previewPages(userId, connectionId, pageIds, MAX_NOTION_TOTAL_CHARACTERS);
     }
 
-    /** The preview shown in the app, without the marks that divide a page into sections for generation. */
     public List<NotionPagePreview> previewPagesToShow(String userId, String connectionId, List<String> pageIds) {
         return this.previewPages(userId, connectionId, pageIds).stream()
                 .map(preview -> new NotionPagePreview(preview.pageId(), preview.title(), preview.url(),
@@ -75,7 +74,6 @@ public class NotionService {
         return List.copyOf(previews);
     }
 
-    /** Loads the same text shown in the preview, without page IDs or links. */
     public List<NotionSource> loadSources(String userId, String connectionId, List<String> pageIds) {
 
         if (pageIds.isEmpty()) {
@@ -93,10 +91,7 @@ public class NotionService {
 
     }
 
-    /**
-     * Loads pages of one or more accounts under the same limit of characters as one preview. Pages of an
-     * account that was disconnected or needs a new authorization are left out, so the studies still count.
-     */
+    /** Skips pages of disconnected accounts instead of failing, so the studies still count. */
     public List<NotionSource> loadSources(String userId, List<NotionPageReference> pages) {
         var pageIdsByConnection = new java.util.LinkedHashMap<String, List<String>>();
 
@@ -129,12 +124,12 @@ public class NotionService {
                 }
 
             }
+
         }
 
         return List.copyOf(sources);
     }
 
-    /** The current text of one page, read again to bring the cards made from it up to date. */
     public NotionSource loadPage(String userId, NotionPageReference page) {
         NotionPagePreview preview = this.previewPages(userId, page.connectionId(), List.of(page.pageId())).getFirst();
 
@@ -145,10 +140,7 @@ public class NotionService {
         return this.source(preview);
     }
 
-    /**
-     * When each page was last edited. A page that was removed, is no longer shared, or whose account was
-     * disconnected or needs a new authorization comes back unavailable instead of failing the others.
-     */
+    /** A page that cannot be read comes back unavailable instead of failing the others. */
     public List<NotionPageStatus> pageStatus(String userId, List<NotionPageReference> pages) {
         List<NotionPageStatus> statuses = new ArrayList<>();
 

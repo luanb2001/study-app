@@ -1,6 +1,5 @@
 package com.example.myapplication.ui.components
 
-import com.example.myapplication.ui.theme.StudyTextStyles
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
@@ -14,8 +13,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.theme.StudyTextStyles
 
-/** A secondary action shown only as text, aligned with the page margins. */
 @Composable
 fun TextLink(
     @StringRes label: Int,

@@ -1,14 +1,6 @@
 package com.example.myapplication.feature.subjects.ui
 
-import com.example.myapplication.ui.components.dateFormatter
-import com.example.myapplication.ui.design.LocalFloatingBarClearance
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import com.example.myapplication.ui.design.RoundIconButton
-import com.example.myapplication.ui.design.PrimaryButton
-import com.example.myapplication.ui.design.SecondaryButton
-import com.example.myapplication.ui.components.SurfaceCard
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,14 +18,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -42,8 +31,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -57,6 +46,12 @@ import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.ui.components.ConfirmActionDialog
 import com.example.myapplication.ui.components.EmptyState
+import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.ui.components.dateFormatter
+import com.example.myapplication.ui.design.LocalFloatingBarClearance
+import com.example.myapplication.ui.design.PrimaryButton
+import com.example.myapplication.ui.design.RoundIconButton
+import com.example.myapplication.ui.design.SecondaryButton
 import com.example.myapplication.ui.theme.spacing
 import java.time.LocalDate
 

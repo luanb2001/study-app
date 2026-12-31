@@ -11,10 +11,8 @@ import com.example.myapplication.ui.components.dateFormatter
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** Review stages of a subject: one per interval of [SpacedRepetitionSchedule]. */
 const val BOOK_STAGES = 4
 
-/** Whether a subject's review is due today, overdue or neither. */
 enum class BookMarker { NONE, DUE, OVERDUE }
 
 private const val MINUTES_PER_HOUR = 60

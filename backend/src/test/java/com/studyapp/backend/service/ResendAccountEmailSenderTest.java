@@ -119,6 +119,7 @@ class ResendAccountEmailSenderTest {
 
     @AfterAll
     static void stopServer() {
+
         if (httpsServer != null) {
             httpsServer.stop(0);
         }
@@ -287,6 +288,7 @@ class ResendAccountEmailSenderTest {
             } else {
                 exchange.getResponseBody().write(bytes);
             }
+
         }
     }
 

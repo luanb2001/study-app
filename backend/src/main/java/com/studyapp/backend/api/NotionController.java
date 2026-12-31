@@ -60,7 +60,7 @@ public class NotionController {
         return this.notionOAuthService.startAuthorization(principal.id());
     }
 
-    /** Public browser redirect. The single-use state identifies the account that started the authorization. */
+    /** Public browser redirect: the single-use state identifies the account that started the authorization. */
     @GetMapping("/oauth/callback")
     public ResponseEntity<String> callback(@RequestParam(required = false) String code,
             @RequestParam(required = false) String state,
@@ -81,7 +81,6 @@ public class NotionController {
         return this.notionService.searchPages(principal.id(), request.connectionId(), request.query());
     }
 
-    /** When each page was last edited; this reads no page text and does not use Gemini. */
     @PostMapping("/pages/status")
     public List<NotionPageStatus> status(@AuthenticationPrincipal AccountPrincipal principal,
             @Valid @RequestBody NotionPagesStatusRequest request) {

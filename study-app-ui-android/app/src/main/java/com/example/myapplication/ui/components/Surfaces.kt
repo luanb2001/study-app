@@ -1,7 +1,5 @@
 package com.example.myapplication.ui.components
 
-import androidx.compose.runtime.CompositionLocalProvider
-import com.example.myapplication.ui.design.LocalInsideCard
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -18,6 +16,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,30 +25,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.theme.spacing
+import com.example.myapplication.ui.design.LocalInsideCard
 import com.example.myapplication.ui.theme.StudyTextStyles
-import com.example.myapplication.ui.theme.tabularNumbers
+import com.example.myapplication.ui.theme.spacing
 import com.example.myapplication.ui.theme.studyColors
+import com.example.myapplication.ui.theme.tabularNumbers
 
-/** How much a [SurfaceCard] stands out from the page. */
-/** Espaço interno dos cartões: 16 a 20 dp pelo design system. */
 private val CARD_PADDING = 20.dp
 
 enum class SurfaceTone {
-    /** Superfície: cartões comuns, separados do fundo só pelo tom. */
     RAISED,
-
-    /** Tom suave: um aviso ou resumo que apoia o conteúdo principal. */
     TONAL,
-
-    /** Atenção: algo a conferir que não é erro, como cartões de uma página do Notion que mudou. */
     ATTENTION
 }
 
-/**
- * The app's only card. Pages put content in it instead of styling `Card` again,
- * so radius, colour and inner spacing stay the same everywhere.
- */
 @Composable
 fun SurfaceCard(
     modifier: Modifier = Modifier,
@@ -83,7 +72,6 @@ fun SurfaceCard(
 
 }
 
-/** Title of a page section, with an optional text action at the end. */
 @Composable
 fun SectionHeader(
     title: String,
@@ -112,7 +100,6 @@ fun SectionHeader(
     }
 }
 
-/** A number with what it counts, for summaries. */
 @Composable
 fun StatTile(value: String, label: String, modifier: Modifier = Modifier, icon: ImageVector? = null) {
     Column(modifier.semantics(mergeDescendants = true) {}) {
