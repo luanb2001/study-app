@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
+import com.example.myapplication.feature.study.data.sync.SyncRejection
 import com.example.myapplication.feature.study.domain.model.MAX_DESCRIPTION_LENGTH
 import com.example.myapplication.feature.study.domain.model.MAX_SUBJECT_LENGTH
 import com.example.myapplication.feature.study.domain.model.MAX_TIMER_MINUTES
@@ -121,7 +122,7 @@ fun RejectedSyncChangeDialog(
                     else -> R.string.sync_rejected_title
                 }
                 Text(stringResource(R.string.sync_rejected_identity, stringResource(type), change.entityId))
-                Text(rejection.reason)
+                Text(rejection.rejection.message())
 
                 fields.forEach { field ->
                     val error = errors.getValue(field)
@@ -152,6 +153,14 @@ fun RejectedSyncChangeDialog(
         },
         dismissButton = { TextButton(enabled = !action.saving, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
     )
+}
+
+@Composable
+private fun SyncRejection.message(): String = when (this) {
+    SyncRejection.CHANGE_ALREADY_SENT -> stringResource(R.string.sync_rejection_already_sent)
+    SyncRejection.INVALID_CHANGE -> stringResource(R.string.sync_rejection_invalid)
+    SyncRejection.NOTION_PAGE_LIMIT -> stringResource(R.string.sync_rejection_notion_limit)
+    SyncRejection.STUDY_DATE_IN_FUTURE -> stringResource(R.string.sync_rejection_future_date)
 }
 
 private enum class Field(val key: String, val label: Int, val range: IntRange? = null) {

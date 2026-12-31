@@ -13,6 +13,8 @@ import com.example.myapplication.feature.account.data.remote.StudyApiClient
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
+import com.example.myapplication.feature.study.data.sync.SyncRejection
+import com.example.myapplication.feature.study.data.sync.refusedSyncStatus
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -112,10 +114,28 @@ class SyncFailureTest {
     }
 
     @Test
-    fun aRefusalWithoutDetailIsExplainedInPortuguese() {
-        val result = this.synchronize("403 Forbidden", "")
+    fun aRefusalKeepsOnlyItsStatusSoTheNoticeFollowsTheLanguage() {
+        val result = this.synchronize("403 Forbidden", """{"detail":"Texto do servidor"}""")
         assertTrue(result is ListenableWorker.Result.Failure)
-        this.assertStopped(this.context.getString(R.string.sync_error_refused, 403))
+        this.assertStopped(refusedSyncStatus(403))
+    }
+
+    @Test
+    fun aRejectedChangeKeepsTheCodeOfTheServer() {
+        this.assertRejected(SyncRejection.STUDY_DATE_IN_FUTURE, "STUDY_DATE_IN_FUTURE")
+    }
+
+    @Test
+    fun aRejectionFromAServerWithoutCodesIsStillKept() {
+        this.assertRejected(SyncRejection.INVALID_CHANGE, null)
+    }
+
+    private fun assertRejected(expected: SyncRejection, code: String?) {
+        val body = JSONObject().put("changeId", this.changeId).put("detail", "Texto do servidor").put("code", code)
+        assertEquals(ListenableWorker.Result.success(), this.synchronize("400 Bad Request", body.toString()))
+        StudyDatabase(this.context).use { database ->
+            assertEquals(expected, database.rejectedChange(this.accountId)?.rejection)
+        }
     }
 
     private fun assertStopped(status: String) {

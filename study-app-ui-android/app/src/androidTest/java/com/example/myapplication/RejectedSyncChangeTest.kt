@@ -20,6 +20,7 @@ import com.example.myapplication.feature.account.data.remote.StudyApiClient
 import com.example.myapplication.feature.account.domain.model.AccountSession
 import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
+import com.example.myapplication.feature.study.data.sync.SyncRejection
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.time.LocalDate
 import java.util.UUID
@@ -53,7 +54,7 @@ class RejectedSyncChangeTest {
             database.enqueueStudyUpsert(accountId, later)
             database.enqueueStudyUpsert(otherId, study)
             val pending = database.pendingChanges(accountId, 10)
-            database.rejectPendingChange(accountId, pending[0].changeId, "durationMinutes")
+            database.rejectPendingChange(accountId, pending[0].changeId, SyncRejection.INVALID_CHANGE)
             database.resolveRejectedChange(otherId, pending[0].changeId, null)
             assertEquals(3, database.pendingChanges(accountId, 10).size)
         }

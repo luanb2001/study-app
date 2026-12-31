@@ -124,8 +124,10 @@ public class ResendAccountEmailSender implements AccountEmailSender {
     }
 
     private HttpRequest request(AccountEmailMessage accountEmailMessage, String code) throws IOException {
+        RequestLanguage requestLanguage = RequestLanguage.current();
         var body = Map.of("from", FROM, "to", List.of(this.testRecipient),
-                "subject", accountEmailMessage.subject(), "text", accountEmailMessage.text(code));
+                "subject", accountEmailMessage.subject(requestLanguage),
+                "text", accountEmailMessage.text(requestLanguage, code));
         return HttpRequest.newBuilder(this.endpoint)
                 .header("Authorization", "Bearer " + this.apiKey)
                 .header("Content-Type", "application/json")

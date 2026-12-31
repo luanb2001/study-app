@@ -15,6 +15,7 @@ import com.example.myapplication.feature.study.data.sync.DownloadedSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
 import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
+import com.example.myapplication.feature.study.data.sync.SyncRejection
 import com.example.myapplication.feature.study.domain.model.studySubjectKey
 import java.util.UUID
 import org.json.JSONObject
@@ -119,13 +120,13 @@ internal class SyncTables(
             }
         }
 
-    fun rejectPendingChange(accountId: String, changeId: String, reason: String) {
+    fun rejectPendingChange(accountId: String, changeId: String, rejection: SyncRejection) {
         this.sqLiteOpenHelper.writableDatabase.execSQL(
             """
                 INSERT OR REPLACE INTO sync_rejections(account_id, change_id, reason)
                 SELECT account_id, change_id, ? FROM pending_changes WHERE account_id = ? AND change_id = ?
             """.trimIndent(),
-            arrayOf(reason, accountId, changeId)
+            arrayOf(rejection.name, accountId, changeId)
         )
     }
 
@@ -144,7 +145,7 @@ internal class SyncTables(
                 cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
                 cursor.getLong(4), cursor.getString(5)?.let(::JSONObject)
             ),
-            cursor.getString(6)
+            SyncRejection.from(cursor.getString(6))
         )
     }
 

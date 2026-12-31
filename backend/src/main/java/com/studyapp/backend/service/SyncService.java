@@ -132,7 +132,7 @@ public class SyncService {
                 || !applied.operation().equals(change.operation().name()) || applied.version() - 1 != change.baseVersion()
                 || !Objects.equals(applied.payload(), change.payload())) {
             throw new InvalidSyncChangeException(change,
-                    new IllegalArgumentException("Esta alteração já foi enviada com outro conteúdo."));
+                    SyncRejection.CHANGE_ALREADY_SENT.because("Esta alteração já foi enviada com outro conteúdo."));
         }
 
         return new AcceptedChange(change.changeId(), applied.version());
@@ -259,7 +259,7 @@ public class SyncService {
         this.validatePayload(study);
 
         if (study.date().isAfter(LocalDate.now())) {
-            throw new IllegalArgumentException("date: A data do estudo deve ser hoje ou anterior.");
+            throw SyncRejection.STUDY_DATE_IN_FUTURE.because("date: A data do estudo deve ser hoje ou anterior.");
         }
 
         this.syncDataRepository.upsertStudy(userId, change.entityId(), study);
@@ -300,7 +300,7 @@ public class SyncService {
 
         if (this.syncDataRepository.countSubjectNotionSources(userId, source.subject(), change.entityId())
                 >= MAX_NOTION_PAGES) {
-            throw new IllegalArgumentException("Cada assunto aceita no máximo " + MAX_NOTION_PAGES
+            throw SyncRejection.NOTION_PAGE_LIMIT.because("Cada assunto aceita no máximo " + MAX_NOTION_PAGES
                     + " páginas do Notion.");
         }
 
@@ -396,13 +396,16 @@ public class SyncService {
 
     public static class InvalidSyncChangeException extends RuntimeException {
         private final String changeId;
+        private final SyncRejection syncRejection;
 
         public InvalidSyncChangeException(SyncChange change, IllegalArgumentException cause) {
             super(cause.getMessage(), cause);
             this.changeId = change.changeId();
+            this.syncRejection = SyncRejection.of(cause);
         }
 
         public String changeId() { return this.changeId; }
+        public SyncRejection syncRejection() { return this.syncRejection; }
     }
 
     public static class SyncConflictException extends RuntimeException {

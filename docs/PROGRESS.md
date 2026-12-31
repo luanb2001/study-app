@@ -4479,3 +4479,44 @@ Pedido do usuário em 2026-12-31.
 
 **Estado: merge concluído localmente. Próxima tarefa recomendada: enviar a branch
 e abrir o PR para a `main`.**
+
+---
+
+## T49b — Erros por código e e-mails no idioma do usuário
+
+Branch `t49b-erros-e-emails-no-idioma`, a partir da `main` com a branch
+`corrigir-sincronizacao-mensagens-banco` (PR 15, que inclui a T45), autorizada
+pelo usuário em 2026-12-31.
+
+### Alterações
+
+- Todo erro tratado pelo servidor leva `code` (`ApiErrorCode`, `SyncRejection` e
+  `GENERATION_*`). O `detail` continua em português, para os apps já instalados;
+  por isso `spring.web.locale-resolver=fixed` foi mantido.
+- O app não mostra mais texto vindo do servidor. A recusa de sincronização era o
+  único caso: ele guarda o código e traduz ao exibir, então o aviso acompanha a
+  troca de idioma. Recusas gravadas por versões anteriores, ou de um servidor sem
+  códigos, usam a mensagem geral. Um aviso de envio recusado já gravado como texto
+  aparece como estava até a próxima sincronização.
+- E-mails de verificação e de senha em inglês, português ou espanhol, conforme o
+  `Accept-Language`; sem o cabeçalho, português.
+
+### Testes e resultados
+
+- Backend `mvn clean test` com JDK 25: 121 testes, sem falhas (H2).
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 próprio, sem rede: `SyncFailureTest`, `SyncRefusalLanguageUiTest`
+  (nova), `AppLanguageUiTest`, `AccountDeletionUiTest` e
+  `StudyDatabasePersistenceTest`, sem falhas. Três testes falharam na primeira
+  execução porque o pedido de permissão de notificações cobria a tela; passaram
+  com a permissão concedida.
+- Não executados: suíte instrumentada completa, `*PostgresIT`, testes que pedem
+  backend real e envio real de e-mail.
+
+### Pendências
+
+- Só passa a valer no servidor depois de publicar o backend no Render.
+
+**Estado: T49b implementada; T49 concluída no código, com a publicação pendente.
+Próxima tarefa recomendada: publicar o backend no Render.**

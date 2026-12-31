@@ -12,8 +12,6 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.example.myapplication.R
-import com.example.myapplication.core.data.AppLanguageStore
 import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
@@ -157,18 +155,17 @@ class StudySyncWorker internal constructor(
         val rejectedId = exception.rejectedChangeId()
 
         if (rejectedId != null && pending.any { it.changeId == rejectedId }) {
-            studyDatabase.rejectPendingChange(accountId, rejectedId, exception.userMessage())
+            studyDatabase.rejectPendingChange(accountId, rejectedId, exception.rejection())
             this.clearFailure(accountId)
             this.notifySyncStatus()
             return Result.success()
         }
 
         if (exception.statusCode in 400..499) {
-            this.saveFailure(accountId, exception.userMessage())
+            val refusal = refusedSyncStatus(exception.statusCode)
+            this.saveFailure(accountId, refusal)
             this.notifySyncStatus()
-            return Result.failure(
-                Data.Builder().putString(ERROR_KEY, exception.userMessage()).build()
-            )
+            return Result.failure(Data.Builder().putString(ERROR_KEY, refusal).build())
         }
 
         return this.retryAfterFailure(session)
@@ -232,16 +229,10 @@ class StudySyncWorker internal constructor(
         }
     }
 
-    private fun StudyApiException.userMessage(): String {
-        val detail = try {
-            JSONObject(responseBody).optString("detail")
-        } catch (_: JSONException) {
-            ""
-        }
-        return detail.ifBlank {
-            AppLanguageStore.localizedContext(this@StudySyncWorker.applicationContext)
-                .getString(R.string.sync_error_refused, statusCode)
-        }
+    private fun StudyApiException.rejection(): SyncRejection = try {
+        SyncRejection.from(JSONObject(responseBody).optString("code"))
+    } catch (_: JSONException) {
+        SyncRejection.INVALID_CHANGE
     }
 
     private fun notifySyncStatus() {

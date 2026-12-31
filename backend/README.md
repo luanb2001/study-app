@@ -322,6 +322,13 @@ da tela de conta apontada para esse backend, execute estas etapas.
 Registre somente os estados de entrega e das respostas da API. Descarte a
 base de teste depois do ensaio.
 
+### Erros e idioma (T49b)
+
+Todo erro tratado traz `code`, estável, que o app traduz. O `detail` fica em
+português para os apps instalados antes dos códigos. Um código já publicado não
+muda de nome. Os e-mails de verificação e de senha seguem o `Accept-Language`
+(português, inglês ou espanhol; sem o cabeçalho, português).
+
 ### Exclusão de conta (T15)
 
 `DELETE /api/account` exige o JWT de acesso e um corpo JSON com o campo

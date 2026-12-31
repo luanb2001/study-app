@@ -22,8 +22,6 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
-    private static final String INVALID_CREDENTIALS_CODE = "INVALID_CREDENTIALS";
-
     @ExceptionHandler(FlashcardGenerationException.class)
     ResponseEntity<ProblemDetail> handleGeneration(FlashcardGenerationException exception) {
 
@@ -40,27 +38,27 @@ public class ApiExceptionHandler {
             response.header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()));
         }
 
-        return response.body(this.problem(status, exception.getMessage()));
+        return response.body(this.problem(status, "GENERATION_" + exception.reason().name(), exception.getMessage()));
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     ProblemDetail handleNotFound(ResourceNotFoundException exception) {
-        return this.problem(HttpStatus.NOT_FOUND, exception.getMessage());
+        return this.problem(HttpStatus.NOT_FOUND, ApiErrorCode.RESOURCE_NOT_FOUND, exception.getMessage());
     }
 
     @ExceptionHandler(NotionReconnectRequiredException.class)
     ProblemDetail handleNotionReconnectRequired(NotionReconnectRequiredException exception) {
-        return this.problem(HttpStatus.CONFLICT, exception.getMessage());
+        return this.problem(HttpStatus.CONFLICT, ApiErrorCode.NOTION_RECONNECT_REQUIRED, exception.getMessage());
     }
 
     @ExceptionHandler(NotionConnectionException.class)
     ProblemDetail handleNotionUnavailable(NotionConnectionException exception) {
-        return this.problem(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+        return this.problem(HttpStatus.SERVICE_UNAVAILABLE, ApiErrorCode.NOTION_UNAVAILABLE, exception.getMessage());
     }
 
     @ExceptionHandler(RateLimitExceededException.class)
     ResponseEntity<ProblemDetail> handleAuthenticationRateLimit(RateLimitExceededException exception) {
-        ProblemDetail problem = this.problem(HttpStatus.TOO_MANY_REQUESTS,
+        ProblemDetail problem = this.problem(HttpStatus.TOO_MANY_REQUESTS, ApiErrorCode.TOO_MANY_ATTEMPTS,
                 "Muitas tentativas. Aguarde antes de tentar novamente.");
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
@@ -69,7 +67,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(SendingLimitException.class)
     ResponseEntity<ProblemDetail> handleEmailSendingLimit(SendingLimitException exception) {
-        ProblemDetail problem = this.problem(HttpStatus.TOO_MANY_REQUESTS,
+        ProblemDetail problem = this.problem(HttpStatus.TOO_MANY_REQUESTS, ApiErrorCode.CODE_SENDING_LIMIT,
                 "O envio de códigos por e-mail atingiu o limite temporário. Aguarde antes de tentar novamente.");
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, Long.toString(exception.retryAfterSeconds()))
@@ -80,38 +78,38 @@ public class ApiExceptionHandler {
     ProblemDetail handleInvalidCredentials(
             AuthenticationService.InvalidCredentialsException exception) {
         // Apps installed before the code existed recognize a wrong password by this exact text.
-        ProblemDetail problem = this.problem(HttpStatus.UNAUTHORIZED, "Email or password is incorrect.");
-        problem.setProperty("code", INVALID_CREDENTIALS_CODE);
-        return problem;
+        return this.problem(HttpStatus.UNAUTHORIZED, ApiErrorCode.INVALID_CREDENTIALS,
+                "Email or password is incorrect.");
     }
 
     @ExceptionHandler(AuthenticationService.EmailNotVerifiedException.class)
     ProblemDetail handleUnverifiedEmail(AuthenticationService.EmailNotVerifiedException exception) {
-        return this.problem(HttpStatus.FORBIDDEN, "Confirme seu e-mail antes de entrar.");
+        return this.problem(HttpStatus.FORBIDDEN, ApiErrorCode.EMAIL_NOT_VERIFIED, "Confirme seu e-mail antes de entrar.");
     }
 
     @ExceptionHandler(AuthenticationService.InvalidRefreshTokenException.class)
     ProblemDetail handleInvalidRefreshToken(
             AuthenticationService.InvalidRefreshTokenException exception) {
-        return this.problem(HttpStatus.UNAUTHORIZED, "Sua sessão expirou. Entre novamente.");
+        return this.problem(HttpStatus.UNAUTHORIZED, ApiErrorCode.INVALID_SESSION, "Sua sessão expirou. Entre novamente.");
     }
 
     @ExceptionHandler(AuthenticationService.InvalidActionCodeException.class)
     ProblemDetail handleInvalidActionCode(
             AuthenticationService.InvalidActionCodeException exception) {
-        return this.problem(HttpStatus.BAD_REQUEST, "Código inválido ou vencido.");
+        return this.problem(HttpStatus.BAD_REQUEST, ApiErrorCode.INVALID_ACTION_CODE, "Código inválido ou vencido.");
     }
 
     @ExceptionHandler(SyncService.InvalidSyncChangeException.class)
     ProblemDetail handleInvalidSyncChange(SyncService.InvalidSyncChangeException exception) {
-        ProblemDetail problem = this.problem(HttpStatus.BAD_REQUEST, exception.getMessage());
+        ProblemDetail problem = this.problem(
+                HttpStatus.BAD_REQUEST, exception.syncRejection().name(), exception.getMessage());
         problem.setProperty("changeId", exception.changeId());
         return problem;
     }
 
     @ExceptionHandler(SyncService.SyncConflictException.class)
     ProblemDetail handleSyncConflict(SyncService.SyncConflictException exception) {
-        ProblemDetail problem = this.problem(HttpStatus.CONFLICT, exception.getMessage());
+        ProblemDetail problem = this.problem(HttpStatus.CONFLICT, ApiErrorCode.SYNC_CONFLICT, exception.getMessage());
         problem.setProperty("entityType", exception.entityType());
         problem.setProperty("entityId", exception.entityId());
         problem.setProperty("submittedVersion", exception.submittedVersion());
@@ -123,7 +121,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail handleInvalidRequest(IllegalArgumentException exception) {
-        return this.problem(HttpStatus.BAD_REQUEST, exception.getMessage());
+        return this.problem(HttpStatus.BAD_REQUEST, ApiErrorCode.INVALID_REQUEST, exception.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -133,17 +131,23 @@ public class ApiExceptionHandler {
                 .map(error -> error.getField() + ": " + error.getDefaultMessage())
                 .collect(Collectors.joining("; "));
 
-        return this.problem(HttpStatus.BAD_REQUEST, detail);
+        return this.problem(HttpStatus.BAD_REQUEST, ApiErrorCode.INVALID_REQUEST, detail);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     ProblemDetail handleParameterValidation(HandlerMethodValidationException exception) {
-        return this.problem(HttpStatus.valueOf(exception.getStatusCode().value()), exception.getReason());
+        return this.problem(HttpStatus.valueOf(exception.getStatusCode().value()),
+                ApiErrorCode.INVALID_REQUEST, exception.getReason());
     }
 
-    private ProblemDetail problem(HttpStatus status, String detail) {
+    private ProblemDetail problem(HttpStatus status, ApiErrorCode apiErrorCode, String detail) {
+        return this.problem(status, apiErrorCode.name(), detail);
+    }
+
+    private ProblemDetail problem(HttpStatus status, String code, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create("about:blank"));
+        problem.setProperty("code", code);
         return problem;
     }
 }

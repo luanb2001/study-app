@@ -38,12 +38,13 @@ public class SmtpAccountEmailSender implements AccountEmailSender {
 
     private void send(String email, AccountEmailMessage accountEmailMessage, String code) {
         try {
+            RequestLanguage requestLanguage = RequestLanguage.current();
             MimeMessage message = this.javaMailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
             helper.setFrom(this.fromAddress);
             helper.setTo(email);
-            helper.setSubject(accountEmailMessage.subject());
-            helper.setText(accountEmailMessage.text(code), false);
+            helper.setSubject(accountEmailMessage.subject(requestLanguage));
+            helper.setText(accountEmailMessage.text(requestLanguage, code), false);
             this.javaMailSender.send(message);
         } catch (MessagingException | MailException exception) {
             LOGGER.warn("Could not deliver an account email.");

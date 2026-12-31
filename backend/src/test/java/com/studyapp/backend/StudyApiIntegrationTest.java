@@ -233,7 +233,17 @@ class StudyApiIntegrationTest {
                                  "operation":"UPSERT","baseVersion":0}]}
                                 """.formatted(UUID.randomUUID(), UUID.randomUUID())))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_CHANGE"))
                 .andExpect(jsonPath("$.detail").value("A alteração está sem conteúdo."));
+
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"cursor":0,"changes":[{"changeId":"%s","entityType":"STUDY","entityId":"%s",
+                                 "operation":"UPSERT","baseVersion":0,"payload":{"date":"%s","subject":"Biologia",
+                                 "description":"","durationMinutes":25,"sessionCount":1}}]}
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID(), LocalDate.now().plusDays(2))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("STUDY_DATE_IN_FUTURE"));
 
         this.mockMvc.perform(post("/api/sync").header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(edit))
@@ -464,7 +474,7 @@ class StudyApiIntegrationTest {
     }
 
     @Test
-    void refusalsAreInPortugueseWhateverTheDeviceLanguage() throws Exception {
+    void refusalsHaveACodeAndKeepThePortugueseTextOfOlderApps() throws Exception {
         this.mockMvc.perform(post("/api/auth/register").header("Accept-Language", "en-US")
                         .with(request -> {
                             // Its own origin, so the limit shared by the other tests is not used up.
@@ -475,6 +485,7 @@ class StudyApiIntegrationTest {
                         .content(this.objectMapper.writeValueAsString(
                                 new AccountRequest("not-an-email", "correct-horse-battery"))))
                 .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                 .andExpect(jsonPath("$.detail").value(containsString("deve ser um")));
     }
 
