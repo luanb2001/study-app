@@ -4385,8 +4385,10 @@ Pedido do usuário em 2026-12-31, na branch `corrigir-sincronizacao-mensagens-ba
   sincronização entraram também em inglês e espanhol.
 - `StudySyncWorker`: a mensagem de recusa segue o idioma escolhido no app também
   no Android 12 ou anterior.
-- Testes: a data de `GeneratedFlashcardsUiTest` segue o idioma do aparelho, e
-  `OfflineStudyUiTest` expande painéis que abrem pela metade.
+- Testes: a data de `GeneratedFlashcardsUiTest` segue o idioma do aparelho.
+- Configurações (aprovado pelo usuário em 2026-12-31): com a linha "Idioma", o
+  painel abria pela metade e escondia "Sair" e "Excluir conta". Agora abre
+  inteiro e rola quando não cabe na tela.
 
 ### Testes e resultados
 
@@ -4394,14 +4396,13 @@ Pedido do usuário em 2026-12-31, na branch `corrigir-sincronizacao-mensagens-ba
 - Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
   `lintDebug`: sem falhas.
 - Emulador API 37 próprio, em inglês e sem rede: as 33 classes instrumentadas.
-  Duas falharam na primeira execução, pelos testes acima, e passaram depois.
+  Duas falharam na primeira execução, pela data e pelo painel acima, e passaram
+  depois. Com o painel corrigido, repetidas as classes de conta, idioma e telas.
 - Não executados: `*PostgresIT`, testes que pedem backend real, geração real no
   Gemini, envio real de e-mail e Android 12 ou anterior.
 
 ### Pendências
 
-- Com a linha "Idioma", o painel de Configurações abre pela metade sem mostrar
-  "Sair" e "Excluir conta"; é preciso arrastá-lo. Já ocorre na `main`.
 - T49b: as mensagens do servidor e os e-mails continuam só em português
   (`spring.web.locale-resolver=fixed`).
 

@@ -97,10 +97,8 @@ abstract class OfflineStudyUiTest {
             if (node != null) return node
 
             if (scroll) {
-                // A sheet that opened halfway hides its last options until it is expanded.
-                listOf(AccessibilityAction.ACTION_EXPAND, AccessibilityAction.ACTION_SCROLL_FORWARD)
-                    .firstNotNullOfOrNull { action -> nodes.firstOrNull { it.supports(action) }?.let { it to action } }
-                    ?.let { (node, action) -> node.performAction(action.id) }
+                val action = AccessibilityAction.ACTION_SCROLL_FORWARD
+                nodes.firstOrNull { it.supports(action) }?.performAction(action.id)
             }
 
             SystemClock.sleep(if (scroll) 300L else 50L)
