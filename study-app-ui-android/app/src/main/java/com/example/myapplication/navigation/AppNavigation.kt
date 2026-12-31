@@ -22,6 +22,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import androidx.compose.runtime.LaunchedEffect
 import com.example.myapplication.R
+import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.feature.calendar.ui.CalendarScreen
 import com.example.myapplication.feature.home.ui.HomeScreen
@@ -134,6 +135,8 @@ fun AppNavigation(
     themeMode: AppThemeMode,
     onPomodoroRunningChange: (Boolean) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguageChange: (AppLanguage) -> Unit = {},
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     accountEmail: String? = null,
@@ -341,6 +344,8 @@ fun AppNavigation(
                 studyRepository = studyRepository,
                 themeMode = themeMode,
                 onThemeModeChange = onThemeModeChange,
+                language = language,
+                onLanguageChange = onLanguageChange,
                 onSignOut = onSignOut,
                 onDeleteAccount = onDeleteAccount,
                 accountEmail = accountEmail,

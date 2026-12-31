@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.annotation.MainThread
 import com.example.myapplication.MainActivity
 import com.example.myapplication.R
+import com.example.myapplication.core.data.AppLanguageStore
 import com.example.myapplication.feature.pomodoro.data.local.PomodoroSessionStore
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
@@ -35,6 +36,8 @@ import kotlinx.coroutines.launch
 class PomodoroNotificationService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var timerJob: Job? = null
+    private val texts: Context
+        get() = AppLanguageStore.localizedContext(this)
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
@@ -213,7 +216,7 @@ class PomodoroNotificationService : Service() {
 
     @SuppressLint("NewApi")
     private fun createNotification(state: PomodoroSessionState): Notification {
-        val phase = getString(
+        val phase = this.texts.getString(
 
             when (state.phase) {
                 PomodoroPhase.STUDY -> R.string.pomodoro_study
@@ -230,13 +233,13 @@ class PomodoroNotificationService : Service() {
         )
         val remainingSeconds = state.currentRemainingSeconds()
         val contentText = if (state.isRunning) {
-            getString(
+            this.texts.getString(
                 R.string.pomodoro_notification_session,
                 state.currentSession,
                 state.sessionCount
             )
         } else {
-            getString(
+            this.texts.getString(
                 R.string.pomodoro_notification_paused,
                 remainingSeconds / 60,
                 remainingSeconds % 60
@@ -244,7 +247,7 @@ class PomodoroNotificationService : Service() {
         }
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_pomodoro_notification)
-            .setContentTitle(getString(R.string.pomodoro_notification_title, phase, state.subject))
+            .setContentTitle(this.texts.getString(R.string.pomodoro_notification_title, phase, state.subject))
             .setContentText(contentText)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setOngoing(true)
@@ -271,10 +274,10 @@ class PomodoroNotificationService : Service() {
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
             CHANNEL_ID,
-            getString(R.string.pomodoro_notification_channel_name),
+            this.texts.getString(R.string.pomodoro_notification_channel_name),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = getString(R.string.pomodoro_notification_channel_description)
+            description = this@PomodoroNotificationService.texts.getString(R.string.pomodoro_notification_channel_description)
             setShowBadge(false)
         }
         super.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
