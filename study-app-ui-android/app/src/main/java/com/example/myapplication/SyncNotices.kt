@@ -24,6 +24,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
+import com.example.myapplication.feature.study.data.sync.refusedStatusCode
 import com.example.myapplication.ui.design.QuietButton
 import com.example.myapplication.ui.theme.StudyTextStyles
 import com.example.myapplication.ui.theme.tabularNumbers
@@ -114,6 +115,7 @@ internal fun SyncNotices(
     }
 
     if (showProgress && !hasRejection && !hasConflict) {
+        val refusedCode = refusedStatusCode(error)
         val message = when {
             refreshFailed -> stringResource(R.string.sync_status_load_error)
             running -> stringResource(R.string.sync_running)
@@ -123,6 +125,8 @@ internal fun SyncNotices(
                 stringResource(R.string.sync_error_unknown_data)
             error == StudySyncWorker.RETRY_STATUS ->
                 stringResource(R.string.sync_error_auto_retry)
+            refusedCode != null ->
+                stringResource(R.string.sync_error_label, stringResource(R.string.sync_error_refused, refusedCode))
             error != null && error != StudySyncWorker.CONFLICT_STATUS ->
                 stringResource(R.string.sync_error_label, error)
             pending > 0 && !signedIn ->

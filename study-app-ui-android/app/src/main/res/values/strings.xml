@@ -139,6 +139,10 @@
     <string name="sync_rejected_banner">A change blocked syncing. Tap to fix it or discard it.</string>
     <string name="sync_rejected_title">Invalid pending change</string>
     <string name="sync_rejected_identity">%1$s • %2$s</string>
+    <string name="sync_rejection_already_sent">This change was already sent with different content. Discard it to continue.</string>
+    <string name="sync_rejection_invalid">The server didn’t accept this data. Fix it or discard this change.</string>
+    <string name="sync_rejection_notion_limit">This subject already has the maximum number of Notion pages. Discard this change to continue.</string>
+    <string name="sync_rejection_future_date">The study date must be today or earlier.</string>
     <string name="sync_item_study">Study</string>
     <string name="sync_item_schedule">Scheduled study</string>
     <string name="sync_item_review">Review</string>

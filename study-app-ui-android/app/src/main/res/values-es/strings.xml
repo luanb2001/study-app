@@ -139,6 +139,10 @@
     <string name="sync_rejected_banner">Un cambio bloqueó la sincronización. Toca para corregirlo o descartar el envío.</string>
     <string name="sync_rejected_title">Cambio pendiente no válido</string>
     <string name="sync_rejected_identity">%1$s • %2$s</string>
+    <string name="sync_rejection_already_sent">Este cambio ya se envió con otro contenido. Descarta el envío para continuar.</string>
+    <string name="sync_rejection_invalid">El servidor no aceptó estos datos. Corrígelos o descarta el envío.</string>
+    <string name="sync_rejection_notion_limit">Este tema ya tiene el máximo de páginas de Notion. Descarta el envío para continuar.</string>
+    <string name="sync_rejection_future_date">La fecha del estudio debe ser hoy o anterior.</string>
     <string name="sync_item_study">Estudio</string>
     <string name="sync_item_schedule">Estudio programado</string>
     <string name="sync_item_review">Repaso</string>

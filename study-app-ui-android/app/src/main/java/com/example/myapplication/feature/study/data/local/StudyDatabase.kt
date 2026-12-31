@@ -8,6 +8,7 @@ import com.example.myapplication.feature.study.data.sync.DownloadedSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
 import com.example.myapplication.feature.study.data.sync.RejectedSyncChange
+import com.example.myapplication.feature.study.data.sync.SyncRejection
 import com.example.myapplication.feature.study.domain.FlashcardRefreshChange
 import com.example.myapplication.feature.study.domain.FlashcardReviewResult
 import com.example.myapplication.feature.study.domain.FlashcardReviewState
@@ -150,8 +151,8 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
     fun pendingChanges(accountId: String, limit: Int): List<PendingSyncChange> =
         this.syncTables.pendingChanges(accountId, limit)
 
-    fun rejectPendingChange(accountId: String, changeId: String, reason: String) =
-        this.syncTables.rejectPendingChange(accountId, changeId, reason)
+    fun rejectPendingChange(accountId: String, changeId: String, rejection: SyncRejection) =
+        this.syncTables.rejectPendingChange(accountId, changeId, rejection)
 
     fun rejectedChange(accountId: String): RejectedSyncChange? =
         this.syncTables.rejectedChange(accountId)

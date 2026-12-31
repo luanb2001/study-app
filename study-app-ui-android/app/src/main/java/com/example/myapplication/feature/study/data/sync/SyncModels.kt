@@ -37,4 +37,4 @@ data class PendingSyncConflict(
     val serverPayload: JSONObject?
 )
 
-data class RejectedSyncChange(val change: PendingSyncChange, val reason: String)
+data class RejectedSyncChange(val change: PendingSyncChange, val rejection: SyncRejection)

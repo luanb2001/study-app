@@ -26,6 +26,7 @@ import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.data.sync.AcceptedSyncChange
 import com.example.myapplication.feature.study.data.sync.PendingSyncConflict
 import com.example.myapplication.feature.study.data.sync.StudySyncWorker
+import com.example.myapplication.feature.study.data.sync.SyncRejection
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
@@ -334,7 +335,7 @@ class AccountDeletionUiTest : OfflineStudyUiTest() {
         database.recordConflict(accountId, PendingSyncConflict(
             queuedReview.entityType, queuedReview.entityId, 0, 2, "UPSERT", "", null, queuedReview.payload
         ))
-        database.rejectPendingChange(accountId, queuedSchedule.changeId, "Rejeição sintética")
+        database.rejectPendingChange(accountId, queuedSchedule.changeId, SyncRejection.INVALID_CHANGE)
         assertTrue(this.syncStatus.edit().putString(this.syncStatusKey(accountId), StudySyncWorker.RETRY_STATUS).commit())
         PomodoroSessionStore.save(this.context, PomodoroSessionState(
             study.subject, 25, 5, 2, 1, PomodoroPhase.STUDY, 60, false, 0, 0, 0, false, ""
