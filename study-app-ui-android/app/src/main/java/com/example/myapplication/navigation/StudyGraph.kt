@@ -10,6 +10,8 @@ import com.example.myapplication.feature.calendar.ui.CalendarScreen
 import com.example.myapplication.feature.home.ui.HomeScreen
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
 import com.example.myapplication.feature.pomodoro.ui.PomodoroScreen
+import com.example.myapplication.feature.study.domain.FlashcardGenerator
+import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import com.example.myapplication.feature.study.ui.RegisterStudiedStudyScreen
@@ -72,7 +74,7 @@ internal fun NavGraphBuilder.studyGraph(
     studyRepository: StudyRepository,
     dataScopeId: String,
     activePomodoro: PomodoroSessionState?,
-    canGenerateFlashcards: Boolean
+    remoteFlashcardGenerator: FlashcardGenerator?
 ) {
     composable(Routes.HOME) { backStackEntry ->
         HomeScreen(
@@ -134,7 +136,7 @@ internal fun NavGraphBuilder.studyGraph(
             .orEmpty()
         ReviewModeScreen(
             subject = subject,
-            canGenerateFlashcards = canGenerateFlashcards,
+            canGenerateFlashcards = remoteFlashcardGenerator != null,
             hasSavedFlashcards = studyRepository.hasFlashcards(subject),
             onBack = { navController.popBackStack() },
             onStartFlashcards = {
@@ -215,7 +217,11 @@ internal fun NavGraphBuilder.studyGraph(
             initialSubject = backStackEntry.arguments
                 ?.getString(Routes.SUBJECT_ARGUMENT)
                 .orEmpty(),
+            studyRepository = studyRepository,
+            flashcardGenerator = remoteFlashcardGenerator,
+            notionPageSourceProvider = remoteFlashcardGenerator as? NotionPageSourceProvider,
             onBack = { navController.popBackStack() },
+            onStartFlashcards = { subject -> navController.navigate(Routes.flashcardReview(subject)) },
             onStartStudy = { subject, durationMinutes, breakMinutes, sessions ->
                 navigateToPomodoro(
                     navController,

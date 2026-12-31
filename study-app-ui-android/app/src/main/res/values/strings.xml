@@ -273,7 +273,7 @@
     <string name="shelf_period_year">Year</string>
     <string name="active_session_title">Session in progress</string>
     <string name="notifications">Notifications</string>
-    <string name="start_study_subtitle">Set the subject and the Pomodoro settings.</string>
+    <string name="start_study_subtitle">Choose the subject and how you want to study.</string>
     <string name="review_mode_title">How do you want to review?</string>
     <string name="review_mode_description">Choose how to review the subject.</string>
     <string name="flashcards_demo_title">Flashcards from your notes</string>
@@ -642,6 +642,23 @@
     <string name="study_duration_short">Study (min)</string>
     <string name="break_duration_short">Break (min)</string>
     <string name="number_of_sessions">Number of sessions</string>
+    <string name="start_study_prompt">What are you going to study?</string>
+    <string name="study_notion_empty">Optional. Link a page to study its text with flashcards.</string>
+    <string name="study_notion_subject_first">Enter the subject to link a page.</string>
+    <string name="study_method_title">How do you want to study?</string>
+    <string name="study_method_pomodoro">Pomodoro</string>
+    <string name="study_method_flashcards">Flashcards</string>
+    <string name="study_flashcards_saved">This subject already has enough cards to study with flashcards.</string>
+    <plurals name="study_flashcards_estimate">
+        <item quantity="one">This subject’s content is enough for about %1$d question.</item>
+        <item quantity="other">This subject’s content is enough for about %1$d questions.</item>
+    </plurals>
+    <string name="study_flashcards_signed_out">Sign in to create flashcards from Notion and your studies.</string>
+    <string name="study_flashcards_no_material">To study with flashcards, link a Notion page.</string>
+    <string name="study_flashcards_too_little">There isn’t enough text for flashcards yet. They become available at about 1,000 characters.</string>
+    <string name="study_flashcards_checking">Checking whether there is enough content for flashcards…</string>
+    <string name="study_flashcards_check_again">Check again</string>
+    <string name="study_flashcards_help">You answer questions about this subject. Any missing ones are created with Google Gemini, and the number adapts to your answers.</string>
     <string name="study_prompt">What did you study?</string>
     <string name="subject_example">E.g. Java Streams</string>
     <string name="calendar_study_entries">Logged studies</string>

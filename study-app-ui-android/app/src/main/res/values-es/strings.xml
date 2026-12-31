@@ -273,7 +273,7 @@
     <string name="shelf_period_year">Año</string>
     <string name="active_session_title">Sesión en curso</string>
     <string name="notifications">Notificaciones</string>
-    <string name="start_study_subtitle">Define el tema y la configuración del Pomodoro.</string>
+    <string name="start_study_subtitle">Elige el tema y cómo quieres estudiar.</string>
     <string name="review_mode_title">¿Cómo quieres repasar?</string>
     <string name="review_mode_description">Elige cómo repasar el tema.</string>
     <string name="flashcards_demo_title">Flashcards de tus notas</string>
@@ -642,6 +642,23 @@
     <string name="study_duration_short">Estudio (min)</string>
     <string name="break_duration_short">Descanso (min)</string>
     <string name="number_of_sessions">Número de sesiones</string>
+    <string name="start_study_prompt">¿Qué vas a estudiar?</string>
+    <string name="study_notion_empty">Opcional. Vincula una página para estudiar su texto con flashcards.</string>
+    <string name="study_notion_subject_first">Escribe el tema para vincular una página.</string>
+    <string name="study_method_title">¿Cómo quieres estudiar?</string>
+    <string name="study_method_pomodoro">Pomodoro</string>
+    <string name="study_method_flashcards">Flashcards</string>
+    <string name="study_flashcards_saved">Este tema ya tiene tarjetas suficientes para estudiar con flashcards.</string>
+    <plurals name="study_flashcards_estimate">
+        <item quantity="one">El contenido de este tema alcanza para cerca de %1$d pregunta.</item>
+        <item quantity="other">El contenido de este tema alcanza para cerca de %1$d preguntas.</item>
+    </plurals>
+    <string name="study_flashcards_signed_out">Inicia sesión para crear flashcards a partir de Notion y de tus estudios.</string>
+    <string name="study_flashcards_no_material">Para estudiar con flashcards, vincula una página de Notion.</string>
+    <string name="study_flashcards_too_little">Todavía hay poco texto para flashcards. Se habilitan con cerca de 1000 caracteres.</string>
+    <string name="study_flashcards_checking">Comprobando si el contenido alcanza para flashcards…</string>
+    <string name="study_flashcards_check_again">Comprobar de nuevo</string>
+    <string name="study_flashcards_help">Respondes preguntas sobre este tema. Las que falten se crean con Google Gemini, y la cantidad se ajusta a tus respuestas.</string>
     <string name="study_prompt">¿Qué estudiaste?</string>
     <string name="subject_example">Ej.: Java Streams</string>
     <string name="calendar_study_entries">Estudios registrados</string>

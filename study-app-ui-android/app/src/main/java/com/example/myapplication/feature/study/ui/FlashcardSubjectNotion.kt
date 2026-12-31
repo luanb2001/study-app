@@ -47,7 +47,9 @@ internal fun NotionSourcesCard(
     connections: List<NotionConnection>?,
     canLink: Boolean,
     onLink: () -> Unit,
-    onUnlink: (SubjectNotionSource) -> Unit
+    onUnlink: (SubjectNotionSource) -> Unit,
+    emptyText: String = stringResource(R.string.flashcards_notion_sources_empty),
+    linkEnabled: Boolean = true
 ) {
     SurfaceCard(modifier = Modifier.fillMaxWidth()) {
         Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
@@ -60,7 +62,7 @@ internal fun NotionSourcesCard(
 
             if (sources.isEmpty()) {
                 Text(
-                    stringResource(R.string.flashcards_notion_sources_empty),
+                    emptyText,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -89,7 +91,11 @@ internal fun NotionSourcesCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                else -> QuietButton(text = stringResource(R.string.flashcards_notion_link_page), onClick = onLink)
+                else -> QuietButton(
+                    text = stringResource(R.string.flashcards_notion_link_page),
+                    onClick = onLink,
+                    enabled = linkEnabled
+                )
             }
 
         }

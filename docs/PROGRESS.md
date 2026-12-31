@@ -1,6 +1,6 @@
 # Progresso — Study App
 
-Atualizado em 2026-12-30 (America/Sao_Paulo).
+Atualizado em 2026-12-31 (America/Sao_Paulo).
 
 ## Retomada rápida
 
@@ -4106,6 +4106,51 @@ atividade" e o mês "dez" não estava escrito.
 **Estado: aguardando aprovação do usuário.**
 
 
+## T45 — Estudar com flashcards ao começar um estudo
+
+Pedido do usuário (2026-12-30): usar flashcards também ao iniciar um estudo,
+vincular o assunto a uma página do Notion e liberar o estudo por flashcards
+quando a página já tiver informações suficientes. Opções comparadas no artifact
+"Estudar com flashcards"; aprovada a **opção A** (escolha na mesma tela) com as
+regras propostas.
+
+### Alterações
+
+- `StartStudyScreen`: assunto, Fontes do Notion e a escolha Pomodoro ou
+  Flashcards. O Pomodoro vem escolhido, para que o fim da conferência não mude o
+  que o botão abre. Reutiliza `NotionSourcesCard` e `NotionLinkDialog` da tela
+  do assunto; abre a revisão com flashcards já existente.
+- `StudyMethodChoice.kt` (novo): seletor dos métodos e o que falta para liberar.
+- `FlashcardStudyAvailability.kt` (novo): libera com 5 cartões salvos ou com
+  material para 5 perguntas, medido por `/api/flashcards/material-size`, sem
+  Gemini. Conexão do Notion perdida: mede só os estudos, como na revisão.
+- `StudyDatabase.completeFlashcardReviewAndEnqueue`: assunto sem calendário tem
+  a primeira revisão no dia seguinte (antes, ir bem pulava para 7 dias). Vale
+  também para a primeira revisão aberta em Assuntos → Flashcards.
+- O backend não mudou. Estudos agendados continuam abrindo no Pomodoro.
+
+### Testes e resultados
+
+- `:app:testDebugUnitTest`: 60 testes, sem falhas (4 novos em
+  `FlashcardStudyCheckTest`). `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem erros (114 avisos no projeto, nenhum nos arquivos novos nem
+  em `StartStudyScreen`).
+- Emulador API 37 sem rede, `adb shell am instrument`: `StartStudyUiTest` (2,
+  nova) e `FlashcardSubjectsUiTest` (2) OK; `FlashcardReviewUiTest`,
+  `StudyReviewIdentityTest` e `LocalStudyRepositoryAtomicityTest`: 37 OK.
+- Tela conferida por captura no tema claro.
+
+### Pendências
+
+- Notion e Gemini reais não usados: os testes usam respostas simuladas.
+- Suíte instrumentada completa, tema escuro e TalkBack não verificados.
+- Depende do backend com `/material-size` (T43) publicado no Render. Sem ele, só
+  os assuntos com 5 cartões salvos são liberados.
+
+**Estado: implementada; aguardando aprovação do usuário.**
+
+---
+
 ## T46 — Base para mais de um idioma
 
 Pedido do usuário (2026-12-30): traduzir o app para inglês, português do Brasil
@@ -4406,4 +4451,31 @@ Pedido do usuário em 2026-12-31, na branch `corrigir-sincronizacao-mensagens-ba
 - T49b: as mensagens do servidor e os e-mails continuam só em português
   (`spring.web.locale-resolver=fixed`).
 
-**Estado: merge concluído localmente. Próximo: T45.**
+**Estado: merge concluído localmente.**
+
+---
+
+## Merge da T45 na branch de correção e limpeza
+
+Pedido do usuário em 2026-12-31.
+
+### Alterações
+
+- As mudanças da T45 foram levadas para os arquivos divididos: `FlashcardTables`
+  (primeira revisão no dia seguinte), `FlashcardSubjectNotion` e `StudyGraph`.
+- Os 14 textos novos e o subtítulo da tela, que vieram só em português, entraram
+  também em inglês e espanhol.
+- Javadocs da T45 reduzidos ao que o código não mostra.
+
+### Testes e resultados
+
+- Android `testDebugUnitTest` (67 testes), `assembleDebug`,
+  `assembleDebugAndroidTest` e `lintDebug`: sem falhas.
+- Emulador API 37 próprio, em inglês e sem rede: as 34 classes instrumentadas,
+  sem falhas.
+- Começar estudo conferida por captura em inglês e espanhol, no tema escuro.
+- O backend não mudou neste merge; os testes dele não foram repetidos.
+- Não executados: Notion e Gemini reais e testes que pedem backend real.
+
+**Estado: merge concluído localmente. Próxima tarefa recomendada: enviar a branch
+e abrir o PR para a `main`.**

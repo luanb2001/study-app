@@ -96,8 +96,7 @@ fun AppNavigation(
         }
     ) {
         studyGraph(
-            navController, studyRepository, dataScopeId, activePomodoro,
-            canGenerateFlashcards = remoteFlashcardGenerator != null
+            navController, studyRepository, dataScopeId, activePomodoro, remoteFlashcardGenerator
         )
         subjectGraph(navController, studyRepository, canStartStudy = activePomodoro == null)
         flashcardGraph(

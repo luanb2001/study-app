@@ -114,8 +114,9 @@ internal class FlashcardTables(
             this.sqLiteOpenHelper.writableDatabase.replaceOrThrow("flashcard_ratings", null, values)
         }
 
-        val interval = SpacedRepetitionSchedule.intervalIndexAfterReview(
-            review?.intervalIndex ?: 0, FlashcardReviewPlanner.outcome(ratings.values)
+        // The first study of a subject is reviewed the next day, as after a Pomodoro, however well it went.
+        val interval = if (review == null) 0 else SpacedRepetitionSchedule.intervalIndexAfterReview(
+            review.intervalIndex, FlashcardReviewPlanner.outcome(ratings.values)
         )
         val today = LocalDate.now()
 

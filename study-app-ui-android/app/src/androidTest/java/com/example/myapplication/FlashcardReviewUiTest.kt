@@ -361,6 +361,24 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
     }
 
     @Test
+    fun theFirstStudyOfASubjectIsReviewedTheNextDayHoweverWellItWent() {
+        val card = StoredFlashcard("Química", "Pergunta", "Resposta")
+        this.studyDatabase.saveFlashcard(this.owner, card, creating = true)
+
+        val result = this.studyDatabase.completeFlashcardReviewAndEnqueue(
+            this.owner, "primeiro", "Química", mapOf(card.id to ReviewDifficulty.EASY), 5
+        )
+
+        assertEquals(LocalDate.now().plusDays(1), result.schedule.dueDate)
+        assertEquals(0, result.schedule.intervalIndex)
+        // The part continued by choice on the same day keeps that date.
+        val extra = this.studyDatabase.completeFlashcardReviewAndEnqueue(
+            this.owner, "continuacao", "Química", mapOf(card.id to ReviewDifficulty.EASY), 5, extraPart = true
+        )
+        assertEquals(result.schedule, extra.schedule)
+    }
+
+    @Test
     fun reviewingBeforeTheDueDateKeepsTheCalendar() {
         val card = StoredFlashcard(this.subject, "Pergunta", "Resposta")
         val future = this.studyDatabase.loadReviews(this.owner).single().copy(dueDate = LocalDate.now().plusDays(5))
