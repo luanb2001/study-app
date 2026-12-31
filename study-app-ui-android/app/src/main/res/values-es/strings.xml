@@ -703,6 +703,8 @@
     <string name="profile_theme_light">Claro</string>
     <string name="profile_theme_dark">Oscuro</string>
     <string name="profile_theme_system">Sistema</string>
+    <string name="profile_language">Idioma</string>
+    <string name="profile_language_description">Elige el idioma de la aplicación.</string>
     <string name="profile_about">Acerca de la app</string>
     <string name="profile_about_description">Study App\nOrganiza tus estudios, sigue sesiones Pomodoro y planifica repasos.</string>
     <string name="profile_activity_title">Tu actividad</string>

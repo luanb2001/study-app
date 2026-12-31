@@ -1,10 +1,10 @@
 package com.example.myapplication.core.data.remote
 
 import com.example.myapplication.BuildConfig
+import com.example.myapplication.core.data.AppLanguageStore
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.Locale
 import org.json.JSONObject
 
 internal class StudyHttpClient(
@@ -37,7 +37,7 @@ internal class StudyHttpClient(
         connection.connectTimeout = CONNECT_TIMEOUT_MILLIS
         connection.readTimeout = readTimeoutMillis
         connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("Accept-Language", Locale.getDefault().toLanguageTag())
+        connection.setRequestProperty("Accept-Language", AppLanguageStore.requestLanguageTag())
 
         if (expectedStatus != null) connection.instanceFollowRedirects = false
 

@@ -16,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
+import com.example.myapplication.core.data.AppLanguage
+import com.example.myapplication.core.data.AppLanguageStore
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.core.data.THEME_MODE_PREFERENCE_KEY
 import com.example.myapplication.ui.theme.StudyTheme
@@ -23,6 +25,11 @@ import com.example.myapplication.ui.theme.StudyTheme
 class MainActivity : ComponentActivity() {
     private var pomodoroRunning = false
     private var pipMode by mutableStateOf(false)
+    private var language by mutableStateOf(AppLanguage.SYSTEM)
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageStore.localizedContext(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +53,7 @@ class MainActivity : ComponentActivity() {
             ) {
                 StudyApp(
                     themeMode = themeMode,
+                    language = this@MainActivity.language,
                     isInPictureInPictureMode = this@MainActivity.pipMode,
                     onPomodoroRunningChange = ::updatePomodoroRunning,
                     onThemeModeChange = { mode ->
@@ -53,10 +61,26 @@ class MainActivity : ComponentActivity() {
                             .putString(THEME_MODE_PREFERENCE_KEY, mode.preferenceValue)
                             .apply()
                         themeMode = mode
-                    }
+                    },
+                    onLanguageChange = ::updateLanguage
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The language can also be changed in the Android settings while the app is open.
+        this@MainActivity.language = AppLanguageStore.current(this)
+    }
+
+    private fun updateLanguage(language: AppLanguage) {
+
+        if (language == this@MainActivity.language) return
+
+        this@MainActivity.language = language
+
+        if (AppLanguageStore.select(this, language)) super.recreate()
     }
 
     override fun onUserLeaveHint() {

@@ -79,6 +79,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.WorkInfo
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
+import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.core.data.remote.StudyHttpClient
 import com.example.myapplication.feature.account.data.AccountDataLink
@@ -144,7 +145,9 @@ fun StudyApp(
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     isInPictureInPictureMode: Boolean = false,
     onPomodoroRunningChange: (Boolean) -> Unit = {},
-    onThemeModeChange: (AppThemeMode) -> Unit = {}
+    onThemeModeChange: (AppThemeMode) -> Unit = {},
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguageChange: (AppLanguage) -> Unit = {}
 ) {
     val context = LocalContext.current
     val accountSessionStore = remember(context) { AccountSessionStore(context) }
@@ -646,6 +649,8 @@ fun StudyApp(
                         themeMode = themeMode,
                         onPomodoroRunningChange = onPomodoroRunningChange,
                         onThemeModeChange = onThemeModeChange,
+                        language = language,
+                        onLanguageChange = onLanguageChange,
                         accountEmail = accountSession?.email,
                         trialDaysRemaining = trialDaysRemaining.takeIf { accountSession == null },
                         onCreateAccount = { showAccountScreen = true },

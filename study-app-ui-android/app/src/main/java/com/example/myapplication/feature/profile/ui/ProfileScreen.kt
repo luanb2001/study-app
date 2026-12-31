@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Notifications
@@ -55,6 +56,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -87,6 +90,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,6 +100,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -105,6 +110,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.material.icons.outlined.Link
 import com.example.myapplication.ui.components.StatTile
 import com.example.myapplication.ui.components.SurfaceCard
+import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
@@ -124,6 +130,8 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onThemeModeChange: (AppThemeMode) -> Unit = {},
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguageChange: (AppLanguage) -> Unit = {},
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     accountEmail: String? = null,
@@ -135,7 +143,9 @@ fun ProfileScreen(
     val context = LocalContext.current
     val today = LocalDate.now()
     var selectedYear by remember { mutableIntStateOf(today.year) }
-    var showSettings by remember { mutableStateOf(false) }
+    // Changing the language recreates the screen, which must come back with the same dialog open.
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showLanguageOptions by rememberSaveable { mutableStateOf(false) }
     var showThemeOptions by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showSignOutConfirmation by remember { mutableStateOf(false) }
@@ -250,7 +260,13 @@ fun ProfileScreen(
                     value = stringResource(themeModeLabel(themeMode)),
                     onClick = { showThemeOptions = true }
                 )
-                                SettingsOption(
+                SettingsOption(
+                    icon = Icons.Outlined.Language,
+                    title = stringResource(R.string.profile_language),
+                    value = languageLabel(language),
+                    onClick = { showLanguageOptions = true }
+                )
+                SettingsOption(
                     icon = Icons.Outlined.Notifications,
                     title = stringResource(R.string.notifications),
                     onClick = {
@@ -356,68 +372,27 @@ fun ProfileScreen(
     }
 
     if (showThemeOptions) {
-        AlertDialog(
-            onDismissRequest = { showThemeOptions = false },
-            title = {
-                Column {
-                    Text(stringResource(R.string.profile_theme))
-                    Text(
-                        text = stringResource(R.string.profile_theme_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-                    listOf(
-                        AppThemeMode.LIGHT to R.string.profile_theme_light,
-                        AppThemeMode.DARK to R.string.profile_theme_dark,
-                        AppThemeMode.SYSTEM to R.string.profile_theme_system
+        SettingsChoiceDialog(
+            title = stringResource(R.string.profile_theme),
+            description = stringResource(R.string.profile_theme_description),
+            options = listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.SYSTEM),
+            selected = themeMode,
+            label = { stringResource(themeModeLabel(it)) },
+            icon = ::themeModeIcon,
+            onSelect = onThemeModeChange,
+            onDismiss = { showThemeOptions = false }
+        )
+    }
 
-                    ).forEach { (mode, label) ->
-                        Card(
-                            onClick = {
-                                onThemeModeChange(mode)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Color.Transparent
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = MaterialTheme.spacing.medium),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = themeModeIcon(mode),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = stringResource(label),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = MaterialTheme.spacing.medium),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                RadioButton(
-                                    selected = mode == themeMode,
-                                    onClick = null
-                                )
-                            }
-                        }
-                    }
-
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showThemeOptions = false }) {
-                    Text(stringResource(R.string.profile_theme_done))
-                }
-            }
+    if (showLanguageOptions) {
+        SettingsChoiceDialog(
+            title = stringResource(R.string.profile_language),
+            description = stringResource(R.string.profile_language_description),
+            options = AppLanguage.entries,
+            selected = language,
+            label = { languageLabel(it) },
+            onSelect = onLanguageChange,
+            onDismiss = { showLanguageOptions = false }
         )
     }
 
@@ -721,6 +696,79 @@ private fun ProfileStatCard(
         StatTile(value = value, label = label, icon = icon)
     }
 }
+
+@Composable
+private fun <T> SettingsChoiceDialog(
+    title: String,
+    description: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+    icon: ((T) -> ImageVector)? = null
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(title)
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
+            ) {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .selectable(
+                                selected = option == selected,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(option) }
+                            )
+                            .padding(horizontal = MaterialTheme.spacing.medium),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        icon?.let {
+                            Icon(
+                                imageVector = it(option),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(end = MaterialTheme.spacing.medium)
+                            )
+                        }
+                        Text(
+                            text = label(option),
+                            modifier = Modifier.weight(1f).padding(end = MaterialTheme.spacing.medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        RadioButton(selected = option == selected, onClick = null)
+                    }
+                }
+
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.profile_theme_done))
+            }
+        }
+    )
+}
+
+@Composable
+private fun languageLabel(language: AppLanguage): String =
+    language.nativeName ?: stringResource(R.string.profile_theme_system)
 
 @Composable
 private fun SettingsOption(

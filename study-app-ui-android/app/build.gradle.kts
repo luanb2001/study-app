@@ -32,6 +32,13 @@ android {
         buildConfig = true
     }
 
+    // The language is chosen in the app, so a bundle must install all of them.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
+
     buildTypes {
         debug {
             buildConfigField(

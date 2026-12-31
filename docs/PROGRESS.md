@@ -4224,3 +4224,43 @@ Branch `t49-servidor-e-ia-no-idioma`, a partir da `main` com T46 e T47.
 
 **Estado: T49a implementada, com PR e merge autorizados pelo usuário em
 2026-12-30; T49 continua aberta pela T49b.**
+
+## T48 — Escolha do idioma no Perfil
+
+Branch `t48-escolha-de-idioma`, a partir da `main` com T46, T47 e T49a. O usuário
+escolheu a opção A (janela com lista, igual à do tema) entre três protótipos.
+
+### Alterações
+
+- Perfil → Configurações → Idioma: Sistema, Português (Brasil), English e
+  Español. A janela continua aberta depois da troca, já no idioma novo.
+- `AppLanguageStore`: no Android 13 ou mais novo a escolha fica no sistema e
+  também aparece nas configurações do Android (`locales_config.xml`); antes
+  disso, fica nas preferências do app.
+- Notificações do Pomodoro e lembretes usam o idioma escolhido, e o
+  `Accept-Language` enviado ao servidor também.
+- As janelas de tema e de idioma usam o mesmo componente, que agora informa a
+  opção marcada ao leitor de tela.
+- `build.gradle.kts`: um App Bundle leva todos os idiomas, pois a loja
+  entregaria só os do aparelho.
+
+### Testes e resultados
+
+- `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: 0 erros.
+- Emulador temporário API 37, sem rede e em espanhol: `AppLanguageUiTest` (novo),
+  `BookshelfUiTest` e `ManualStudyOfflineE2eTest` OK.
+- Caminho do Android 12 ou anterior: simulado na API 37 com uma alteração
+  temporária, não commitada. `AppLanguageUiTest` OK; idioma mantido ao girar a
+  tela, no tema escuro, ao reabrir o app e na notificação do Pomodoro.
+- Não executados: aparelho ou emulador real com Android 12 ou anterior (só há
+  imagem da API 37 instalada), texto do lembrete diário e a suíte
+  instrumentada completa.
+
+### Limitação
+
+- Quem escolher o idioma no Android 12 e atualizar para o 13 volta a "Sistema" e
+  precisa escolher de novo.
+
+**Estado: concluída, com PR e merge autorizados pelo usuário em 2026-12-30.
+Próxima: T49b, depois da branch `corrigir-sincronizacao-mensagens-banco`.**
