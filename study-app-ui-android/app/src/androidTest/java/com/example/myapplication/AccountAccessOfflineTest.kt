@@ -91,7 +91,7 @@ class AccountAccessOfflineTest : OfflineStudyUiTest() {
                 // Rotate the session after the tap and before the guarded logout can obtain the storage lock.
                 val rotated = second.copy(accessToken = UUID.randomUUID().toString())
                 requireNotNull(this.sessionStore.ifCurrent(second) {
-                    this.click(this.context.getString(R.string.account_sign_out))
+                    this.click(this.context.getString(R.string.account_sign_out), scroll = true)
                     this.click(this.context.getString(R.string.account_sign_out_confirm))
                     this.awaitVisible(this.context.getString(R.string.account_signing_out))
                     this.sessionStore.save(rotated)

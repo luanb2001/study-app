@@ -10,6 +10,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroPhase
 import com.example.myapplication.feature.pomodoro.domain.model.PomodoroSessionState
@@ -27,6 +28,8 @@ fun AppNavigation(
     themeMode: AppThemeMode,
     onPomodoroRunningChange: (Boolean) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguageChange: (AppLanguage) -> Unit = {},
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     accountEmail: String? = null,
@@ -107,6 +110,8 @@ fun AppNavigation(
             accountEmail = accountEmail,
             trialDaysRemaining = trialDaysRemaining,
             onThemeModeChange = onThemeModeChange,
+            language = language,
+            onLanguageChange = onLanguageChange,
             onSignOut = onSignOut,
             onDeleteAccount = onDeleteAccount,
             onCreateAccount = onCreateAccount,

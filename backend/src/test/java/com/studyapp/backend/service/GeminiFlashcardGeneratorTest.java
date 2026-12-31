@@ -28,6 +28,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -131,6 +134,28 @@ class GeminiFlashcardGeneratorTest {
         assertThat(body.toString()).doesNotContain("conta-A", "chave-sintetica");
         assertThat(this.receivedKey.get()).isEqualTo("chave-sintetica");
         assertThat(this.calls.get()).isOne();
+    }
+
+    @Test
+    void asksForCardsInTheLanguageOfTheRequest() throws Exception {
+        this.listen(exchange -> this.reply(exchange, 200, this.envelope(CARDS, "STOP")), Duration.ofSeconds(5));
+        this.geminiFlashcardGenerator.generate("sem-pedido", INPUT);
+        assertThat(this.sentPrompt()).contains("em português").doesNotContain("{language}");
+
+        var request = new MockHttpServletRequest();
+        request.addHeader("Accept-Language", "es-AR");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        try {
+            this.geminiFlashcardGenerator.generate("espanhol", INPUT);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        assertThat(this.sentPrompt()).contains("em espanhol").doesNotContain("em português", "{language}");
+    }
+
+    private String sentPrompt() {
+        return this.received.get().at("/systemInstruction/parts/0/text").textValue();
     }
 
     @Test

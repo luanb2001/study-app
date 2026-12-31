@@ -32,6 +32,20 @@ class StudyNotesFlashcardsTest {
     }
 
     @Test
+    fun definitionsAreRecognizedInTheThreeLanguagesOfTheApp() {
+        val notes = "Osmosis is the movement of water. An index is used to speed up searches. " +
+            "Los ribosomas son estructuras que fabrican proteínas. El núcleo es el centro de la célula"
+        val questions = StudyNotesFlashcards.build(
+            this.request(FlashcardStudyMetadata(this.first, notes, 30, 1)), FakeStudyNotesTexts
+        ).map { it.question }
+
+        assertTrue("definition Osmosis" in questions)
+        assertTrue("purpose An index" in questions)
+        assertTrue("plural definition Los ribosomas" in questions)
+        assertTrue("definition El núcleo" in questions)
+    }
+
+    @Test
     fun theProgressCardUsesEveryStudyIncludingThoseWithoutNotes() {
         val cards = StudyNotesFlashcards.build(
             this.request(

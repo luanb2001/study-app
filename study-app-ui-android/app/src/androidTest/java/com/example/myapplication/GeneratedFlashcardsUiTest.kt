@@ -174,7 +174,8 @@ class GeneratedFlashcardsUiTest : OfflineStudyUiTest() {
             this.click(this.context.getString(R.string.reveal_flashcard_answer))
             this.click(this.context.getString(R.string.flashcard_easy))
             this.awaitVisible(this.context.getString(R.string.flashcards_completed_title))
-            this.awaitVisible(this.context.getString(R.string.flashcards_next_review, "03/12/2026"))
+            val nextReview = this.format(LocalDate.of(2026, 12, 3), R.string.date_format_numeric)
+            this.awaitVisible(this.context.getString(R.string.flashcards_next_review, nextReview))
             this.click(this.context.getString(R.string.flashcards_finish))
             this.awaitVisible("Avaliação concluída")
             scenario.onActivity { assertEquals(listOf(ReviewDifficulty.HARD), ratings) }

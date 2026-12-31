@@ -12,6 +12,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.time.temporal.TemporalAccessor
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -23,7 +24,10 @@ abstract class OfflineStudyUiTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     protected val context = this.instrumentation.targetContext
     protected val uiAutomation = this.instrumentation.uiAutomation
-    protected val locale = Locale.forLanguageTag("pt-BR")
+    protected val locale: Locale = Locale.forLanguageTag(this.context.getString(R.string.app_language_tag))
+
+    protected fun format(date: TemporalAccessor, pattern: Int): String =
+        DateTimeFormatter.ofPattern(this.context.getString(pattern), this.locale).format(date)
 
     protected fun assertPendingCount(expected: Int = 2) {
         this.awaitVisible(this.context.resources.getQuantityString(R.plurals.sync_pending_trial, expected, expected))
@@ -93,8 +97,10 @@ abstract class OfflineStudyUiTest {
             if (node != null) return node
 
             if (scroll) {
-                val action = AccessibilityAction.ACTION_SCROLL_FORWARD
-                nodes.firstOrNull { it.supports(action) }?.performAction(action.id)
+                // A sheet that opened halfway hides its last options until it is expanded.
+                listOf(AccessibilityAction.ACTION_EXPAND, AccessibilityAction.ACTION_SCROLL_FORWARD)
+                    .firstNotNullOfOrNull { action -> nodes.firstOrNull { it.supports(action) }?.let { it to action } }
+                    ?.let { (node, action) -> node.performAction(action.id) }
             }
 
             SystemClock.sleep(if (scroll) 300L else 50L)
@@ -132,7 +138,7 @@ abstract class OfflineStudyUiTest {
     protected fun selectCalendarDate(date: LocalDate, from: LocalDate = LocalDate.now()) {
         this.scrollToTop()
         val dateLabel = this.context.getString(
-            R.string.calendar_selected_day, date.format(DateTimeFormatter.ofPattern("dd/MM/yyyy", this.locale))
+            R.string.calendar_selected_day, this.format(date, R.string.date_format_numeric)
         )
         var month = YearMonth.from(from)
         val targetMonth = YearMonth.from(date)
@@ -141,7 +147,7 @@ abstract class OfflineStudyUiTest {
             val forward = targetMonth > month
             this.click(this.context.getString(if (forward) R.string.calendar_next_month else R.string.calendar_previous_month))
             month = month.plusMonths(if (forward) 1 else -1)
-            val title = month.format(DateTimeFormatter.ofPattern("MMMM yyyy", this.locale))
+            val title = this.format(month, R.string.date_format_calendar_title)
                 .replaceFirstChar { it.titlecase(this.locale) }
             this.awaitVisible(title)
         }

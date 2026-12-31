@@ -13,6 +13,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.myapplication.R
+import com.example.myapplication.core.data.AppLanguageStore
 import com.example.myapplication.core.data.remote.StudyApiException
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
 import com.example.myapplication.feature.account.data.remote.StudyApiClient
@@ -238,7 +239,8 @@ class StudySyncWorker internal constructor(
             ""
         }
         return detail.ifBlank {
-            this@StudySyncWorker.applicationContext.getString(R.string.sync_error_refused, statusCode)
+            AppLanguageStore.localizedContext(this@StudySyncWorker.applicationContext)
+                .getString(R.string.sync_error_refused, statusCode)
         }
     }
 

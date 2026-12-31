@@ -1,7 +1,9 @@
 package com.example.myapplication
 
 import android.content.Context
-import android.text.format.DateFormat
+import android.icu.text.DateFormat
+import android.icu.text.DisplayContext
+import android.icu.util.TimeZone
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
@@ -10,8 +12,9 @@ import com.example.myapplication.feature.study.data.local.StudyDatabase
 import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.util.Date
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -95,8 +98,12 @@ class CalendarStudyOfflineE2eTest : OfflineStudyUiTest() {
                 this.selectCalendarDate(review.dueDate)
                 this.click(this.context.getString(R.string.reschedule_review_accessibility, subject), scroll = true)
                 val pickerLocale = this.context.resources.configuration.locales[0]
-                val dayPattern = DateFormat.getBestDateTimePattern(pickerLocale, "yMMMMEEEEd")
-                this.click(targetDate.format(DateTimeFormatter.ofPattern(dayPattern, pickerLocale)))
+                // The picker names the days as Android does, which in some languages starts with a capital.
+                val dayFormat = DateFormat.getInstanceForSkeleton("yMMMMEEEEd", pickerLocale).apply {
+                    timeZone = TimeZone.GMT_ZONE
+                    setContext(DisplayContext.CAPITALIZATION_FOR_STANDALONE)
+                }
+                this.click(dayFormat.format(Date(TimeUnit.DAYS.toMillis(targetDate.toEpochDay()))))
                 this.click(this.context.getString(R.string.confirm))
                 this.assertPendingCount(5)
                 assertEquals(listOf(review.copy(dueDate = targetDate)), database.loadReviews(owner))

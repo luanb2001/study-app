@@ -45,7 +45,7 @@ Este documento descreve o comportamento implementado no aplicativo Android no es
 O Study App ajuda a organizar assuntos, executar sessões Pomodoro, registrar estudos, planejar estudos futuros, acompanhar revisões espaçadas e consultar o progresso.
 
 - O aplicativo é Android nativo, construído com Kotlin e Jetpack Compose.
-- A interface e os textos atuais estão em português. Datas usam `dateFormatter` e `appLocale` (`ui/components/DateFormats.kt`), com o formato em `strings.xml`; não fixe idioma nem texto visível no código.
+- O app segue o idioma do aparelho em português, espanhol e inglês; os demais idiomas usam inglês. Em Perfil → Configurações → Idioma é possível fixar um dos três. No Android 13 ou mais novo quem guarda a escolha é o sistema; antes disso, o app (`AppLanguageStore`). Textos lidos fora das telas, como em notificações, usam `AppLanguageStore.localizedContext`. Todo texto novo entra nos três arquivos: `values/strings.xml` (inglês, padrão), `values-pt` e `values-es`; o teste `TranslationsTest` confere. Conteúdo do usuário não é traduzido. Datas usam `dateFormatter` e `appLocale` (`ui/components/DateFormats.kt`), com o formato em `strings.xml`; não fixe idioma nem texto visível no código.
 - A navegação principal contém **Início**, **Calendário**, **Assuntos** e **Perfil**.
 - Cores, tipografia, espaçamentos, componentes e transições seguem o [design system](DESIGN_SYSTEM.md).
 - Nos formulários, ao tocar num campo, a tela rola para mantê-lo visível acima do teclado, com espaço para a mensagem de validação.

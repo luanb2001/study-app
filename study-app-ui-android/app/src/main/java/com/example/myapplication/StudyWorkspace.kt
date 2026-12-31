@@ -40,6 +40,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.work.WorkInfo
 import com.example.myapplication.core.data.APP_PREFERENCES_NAME
+import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.feature.account.data.AccountDataLink
 import com.example.myapplication.feature.account.data.local.AccountSessionStore
@@ -100,6 +101,8 @@ internal fun StudyWorkspace(
     trialDaysRemaining: Int,
     onPomodoroRunningChange: (Boolean) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     onCreateAccount: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit
@@ -207,6 +210,8 @@ internal fun StudyWorkspace(
         trialDaysRemaining = trialDaysRemaining,
         onPomodoroRunningChange = onPomodoroRunningChange,
         onThemeModeChange = onThemeModeChange,
+        language = language,
+        onLanguageChange = onLanguageChange,
         onCreateAccount = onCreateAccount,
         onSignOut = onSignOut,
         onDeleteAccount = onDeleteAccount
@@ -227,6 +232,8 @@ private fun StudyContent(
     trialDaysRemaining: Int,
     onPomodoroRunningChange: (Boolean) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     onCreateAccount: () -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit
@@ -365,6 +372,8 @@ private fun StudyContent(
                     themeMode = themeMode,
                     onPomodoroRunningChange = onPomodoroRunningChange,
                     onThemeModeChange = onThemeModeChange,
+                    language = language,
+                    onLanguageChange = onLanguageChange,
                     accountEmail = accountSession?.email,
                     trialDaysRemaining = trialDaysRemaining.takeIf { accountSession == null },
                     onCreateAccount = onCreateAccount,

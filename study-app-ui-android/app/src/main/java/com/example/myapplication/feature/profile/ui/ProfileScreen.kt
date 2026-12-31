@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.feature.study.domain.NotionPageSourceProvider
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
@@ -64,6 +66,8 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     onThemeModeChange: (AppThemeMode) -> Unit = {},
+    language: AppLanguage = AppLanguage.SYSTEM,
+    onLanguageChange: (AppLanguage) -> Unit = {},
     onSignOut: () -> Unit = {},
     onDeleteAccount: () -> Unit = {},
     accountEmail: String? = null,
@@ -74,7 +78,9 @@ fun ProfileScreen(
 ) {
     val today = LocalDate.now()
     var selectedYear by remember { mutableIntStateOf(today.year) }
-    var showSettings by remember { mutableStateOf(false) }
+    // Changing the language recreates the screen, which must come back with the same dialog open.
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showLanguageOptions by rememberSaveable { mutableStateOf(false) }
     var showThemeOptions by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showSignOutConfirmation by remember { mutableStateOf(false) }
@@ -173,11 +179,13 @@ fun ProfileScreen(
     if (showSettings) {
         ProfileSettingsSheet(
             themeMode = themeMode,
+            language = language,
             accountEmail = accountEmail,
             showNotionAccounts = notionProvider != null,
             notionAccountCount = notionAccountCount,
             onDismiss = { showSettings = false },
             onOpenTheme = { showThemeOptions = true },
+            onOpenLanguage = { showLanguageOptions = true },
             onOpenNotionAccounts = onOpenNotionAccounts,
             onOpenAbout = { showAbout = true },
             onCreateAccount = onCreateAccount,
@@ -196,6 +204,10 @@ fun ProfileScreen(
 
     if (showThemeOptions) {
         ThemeOptionsDialog(themeMode, onThemeModeChange, onDismiss = { showThemeOptions = false })
+    }
+
+    if (showLanguageOptions) {
+        LanguageOptionsDialog(language, onLanguageChange, onDismiss = { showLanguageOptions = false })
     }
 
     if (showAbout) {

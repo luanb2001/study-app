@@ -12,8 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DarkMode
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Notifications
@@ -48,11 +53,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.ui.design.PrimaryButton
 import com.example.myapplication.ui.design.QuietButton
@@ -125,11 +132,13 @@ private fun themeModeLabel(mode: AppThemeMode): Int = when (mode) {
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun ProfileSettingsSheet(
     themeMode: AppThemeMode,
+    language: AppLanguage,
     accountEmail: String?,
     showNotionAccounts: Boolean,
     notionAccountCount: Int?,
     onDismiss: () -> Unit,
     onOpenTheme: () -> Unit,
+    onOpenLanguage: () -> Unit,
     onOpenNotionAccounts: () -> Unit,
     onOpenAbout: () -> Unit,
     onCreateAccount: () -> Unit,
@@ -155,6 +164,12 @@ internal fun ProfileSettingsSheet(
                 title = stringResource(R.string.profile_theme),
                 value = stringResource(themeModeLabel(themeMode)),
                 onClick = onOpenTheme
+            )
+            SettingsOption(
+                icon = Icons.Outlined.Language,
+                title = stringResource(R.string.profile_language),
+                value = languageLabel(language),
+                onClick = onOpenLanguage
             )
             SettingsOption(
                 icon = Icons.Outlined.Notifications,
@@ -268,57 +283,91 @@ internal fun ThemeOptionsDialog(
     onThemeModeChange: (AppThemeMode) -> Unit,
     onDismiss: () -> Unit
 ) {
+    SettingsChoiceDialog(
+        title = stringResource(R.string.profile_theme),
+        description = stringResource(R.string.profile_theme_description),
+        options = listOf(AppThemeMode.LIGHT, AppThemeMode.DARK, AppThemeMode.SYSTEM),
+        selected = themeMode,
+        label = { stringResource(themeModeLabel(it)) },
+        icon = ::themeModeIcon,
+        onSelect = onThemeModeChange,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+internal fun LanguageOptionsDialog(
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    SettingsChoiceDialog(
+        title = stringResource(R.string.profile_language),
+        description = stringResource(R.string.profile_language_description),
+        options = AppLanguage.entries,
+        selected = language,
+        label = { languageLabel(it) },
+        onSelect = onLanguageChange,
+        onDismiss = onDismiss
+    )
+}
+
+@Composable
+private fun <T> SettingsChoiceDialog(
+    title: String,
+    description: String,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    onDismiss: () -> Unit,
+    icon: ((T) -> ImageVector)? = null
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text(stringResource(R.string.profile_theme))
+                Text(title)
                 Text(
-                    text = stringResource(R.string.profile_theme_description),
+                    text = description,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-                listOf(
-                    AppThemeMode.LIGHT to R.string.profile_theme_light,
-                    AppThemeMode.DARK to R.string.profile_theme_dark,
-                    AppThemeMode.SYSTEM to R.string.profile_theme_system
-                ).forEach { (mode, label) ->
-                    Card(
-                        onClick = {
-                            onThemeModeChange(mode)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = Color.Transparent
-                        )
+            Column(
+                modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
+            ) {
+                options.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .selectable(
+                                selected = option == selected,
+                                role = Role.RadioButton,
+                                onClick = { onSelect(option) }
+                            )
+                            .padding(horizontal = MaterialTheme.spacing.medium),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = MaterialTheme.spacing.medium),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        icon?.let {
                             Icon(
-                                imageVector = themeModeIcon(mode),
+                                imageVector = it(option),
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = stringResource(label),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = MaterialTheme.spacing.medium),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            RadioButton(
-                                selected = mode == themeMode,
-                                onClick = null
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(end = MaterialTheme.spacing.medium)
                             )
                         }
+                        Text(
+                            text = label(option),
+                            modifier = Modifier.weight(1f).padding(end = MaterialTheme.spacing.medium),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        RadioButton(selected = option == selected, onClick = null)
                     }
                 }
 
@@ -331,6 +380,10 @@ internal fun ThemeOptionsDialog(
         }
     )
 }
+
+@Composable
+private fun languageLabel(language: AppLanguage): String =
+    language.nativeName ?: stringResource(R.string.profile_theme_system)
 
 @Composable
 internal fun AboutDialog(onDismiss: () -> Unit) {

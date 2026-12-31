@@ -11,7 +11,6 @@ import com.example.myapplication.feature.study.domain.model.ReviewSchedule
 import com.example.myapplication.feature.study.domain.model.ScheduledStudy
 import com.example.myapplication.feature.study.domain.model.StudyEntry
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -92,7 +91,7 @@ class BookshelfUiTest : OfflineStudyUiTest() {
     }
 
     private fun month(subject: String, date: LocalDate): String {
-        val name = date.format(DateTimeFormatter.ofPattern("MMMM 'de' yyyy", this.locale))
+        val name = this.format(date, R.string.date_format_month_and_year)
             .replaceFirstChar { it.titlecase(this.locale) }
         val count = this.context.resources.getQuantityString(R.plurals.shelf_block_count, 1, name, 1)
 

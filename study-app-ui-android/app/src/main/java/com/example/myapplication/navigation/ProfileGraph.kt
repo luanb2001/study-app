@@ -4,6 +4,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
+import com.example.myapplication.core.data.AppLanguage
 import com.example.myapplication.core.data.AppThemeMode
 import com.example.myapplication.feature.profile.ui.NotionAccountsScreen
 import com.example.myapplication.feature.profile.ui.ProfileScreen
@@ -17,6 +18,8 @@ internal fun NavGraphBuilder.profileGraph(
     accountEmail: String?,
     trialDaysRemaining: Int?,
     onThemeModeChange: (AppThemeMode) -> Unit,
+    language: AppLanguage,
+    onLanguageChange: (AppLanguage) -> Unit,
     onSignOut: () -> Unit,
     onDeleteAccount: () -> Unit,
     onCreateAccount: () -> Unit,
@@ -27,6 +30,8 @@ internal fun NavGraphBuilder.profileGraph(
             studyRepository = studyRepository,
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
+            language = language,
+            onLanguageChange = onLanguageChange,
             onSignOut = onSignOut,
             onDeleteAccount = onDeleteAccount,
             accountEmail = accountEmail,

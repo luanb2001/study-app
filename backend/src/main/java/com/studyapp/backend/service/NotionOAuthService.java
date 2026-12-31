@@ -219,12 +219,23 @@ public class NotionOAuthService {
     }
 
     private String callbackPage(boolean connected) {
-        String heading = connected ? "Notion conectado" : "Não foi possível conectar ao Notion";
-        String detail = connected
-                ? "Volte ao Study App para continuar."
-                : "Volte ao Study App e tente novamente se desejar.";
+        RequestLanguage language = RequestLanguage.current();
+        String heading = switch (language) {
+            case ENGLISH -> connected ? "Notion connected" : "Couldn’t connect to Notion";
+            case PORTUGUESE -> connected ? "Notion conectado" : "Não foi possível conectar ao Notion";
+            case SPANISH -> connected ? "Notion conectado" : "No se pudo conectar con Notion";
+        };
+        String detail = switch (language) {
+            case ENGLISH -> connected ? "Go back to Study App to continue." : "Go back to Study App and try again if you like.";
+            case PORTUGUESE -> connected
+                    ? "Volte ao Study App para continuar."
+                    : "Volte ao Study App e tente novamente se desejar.";
+            case SPANISH -> connected
+                    ? "Vuelve a Study App para continuar."
+                    : "Vuelve a Study App e inténtalo de nuevo si quieres.";
+        };
 
-        return "<!doctype html><html lang=\"pt-BR\"><meta charset=\"utf-8\"><meta name=\"viewport\" "
+        return "<!doctype html><html lang=\"" + language.tag() + "\"><meta charset=\"utf-8\"><meta name=\"viewport\" "
                 + "content=\"width=device-width,initial-scale=1\"><title>Study App</title><body>"
                 + "<main><h1>" + heading + "</h1><p>" + detail + "</p></main></body></html>";
     }

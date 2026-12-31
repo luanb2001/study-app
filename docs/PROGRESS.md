@@ -4155,6 +4155,118 @@ do idioma) e T49 (servidor e IA). Só a T46 foi autorizada.
 com commit, PR e merge de cada uma.**
 
 
+## T47 — Textos em inglês e espanhol
+
+Branch `t47-ingles-e-espanhol`, a partir da `main` com a T46.
+
+### Alterações
+
+- `strings.xml` nos três idiomas: `values` (inglês, padrão para os demais
+  idiomas), `values-pt` (os textos que já existiam) e `values-es`.
+- O app segue o idioma do aparelho. Em inglês as datas usam o mês por extenso
+  ou abreviado (`Dec 7, 2026`), sem ambiguidade entre dia e mês.
+- `StudyNotesFlashcards` reconhece definições em português, inglês e espanhol.
+- `TranslationsTest` (novo): os três arquivos têm os mesmos textos e parâmetros.
+- Os testes instrumentados que fixavam `pt-BR` seguem o idioma do aparelho.
+
+### Testes e resultados
+
+- `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: 0 erros. O lint avisa da quantidade `many` em português e
+  espanhol, que só vale para milhões e não ocorre no app.
+- Emulador temporário API 37 sem rede, em inglês e com o sistema em espanhol:
+  `BookshelfUiTest`, `ManualStudyOfflineE2eTest` e `CalendarStudyOfflineE2eTest`
+  OK. Em inglês, também `StudyNotesTextsTest`.
+- Capturas de `DesignScreenshotsTest` em inglês e espanhol conferidas: sem texto
+  cortado nas telas principais.
+
+### Pendências
+
+- Mensagens do servidor, e-mails e flashcards do Gemini: T49.
+- Branches abertas que acrescentam textos em `values/strings.xml` (como a T45)
+  precisam levá-los aos três arquivos.
+
+**Estado: concluída, com PR e merge autorizados pelo usuário em 2026-12-30.**
+
+## T49a — Flashcards e página do Notion no idioma do usuário
+
+Branch `t49-servidor-e-ia-no-idioma`, a partir da `main` com T46 e T47.
+
+### Alterações
+
+- O app envia `Accept-Language` em todas as chamadas (`StudyHttpClient`).
+- `RequestLanguage` (backend) escolhe português, inglês ou espanhol. Sem o
+  cabeçalho, usa português, por causa dos apps já instalados; outros idiomas
+  usam inglês. O texto recebido nunca entra no prompt nem na página.
+- Cartões novos saem no idioma do pedido (`flashcards-v5.txt`). Correções e
+  alternativas de cartões existentes seguem o idioma do próprio cartão
+  (`flashcard-refresh-v2.txt`, `flashcard-wrong-options-v4.txt`).
+- A página de retorno do Notion segue o idioma do navegador.
+
+### Testes e resultados
+
+- `mvn test` com o JDK 25 de `~/.jdks`: 114 testes, 0 falhas. Incluem o idioma
+  escolhido pelo cabeçalho, o prompt em espanhol e a página em inglês.
+- `testDebugUnitTest`, `assembleDebug` e `lintDebug`: OK.
+- Não executados: geração real no Gemini com os prompts novos (sem chave neste
+  ambiente), testes com PostgreSQL e testes instrumentados.
+
+### Pendências
+
+- **T49b:** erros por código e e-mails no idioma. A branch local
+  `corrigir-sincronizacao-mensagens-banco` já altera esses arquivos; fazer
+  depois que ela entrar na `main`. Ela fixa a validação em `pt_BR`
+  (`spring.web.locale-resolver=fixed`), o que precisa ser revisto na T49b.
+- **T48:** opções visuais prontas, aguardando a escolha do usuário. Ao trocar o
+  idioma no app, `Locale.getDefault()` precisa acompanhar, pois é ele que vai no
+  `Accept-Language`.
+- Só passa a valer depois de publicar o backend no Render.
+
+**Estado: T49a implementada, com PR e merge autorizados pelo usuário em
+2026-12-30; T49 continua aberta pela T49b.**
+
+## T48 — Escolha do idioma no Perfil
+
+Branch `t48-escolha-de-idioma`, a partir da `main` com T46, T47 e T49a. O usuário
+escolheu a opção A (janela com lista, igual à do tema) entre três protótipos.
+
+### Alterações
+
+- Perfil → Configurações → Idioma: Sistema, Português (Brasil), English e
+  Español. A janela continua aberta depois da troca, já no idioma novo.
+- `AppLanguageStore`: no Android 13 ou mais novo a escolha fica no sistema e
+  também aparece nas configurações do Android (`locales_config.xml`); antes
+  disso, fica nas preferências do app.
+- Notificações do Pomodoro e lembretes usam o idioma escolhido, e o
+  `Accept-Language` enviado ao servidor também.
+- As janelas de tema e de idioma usam o mesmo componente, que agora informa a
+  opção marcada ao leitor de tela.
+- `build.gradle.kts`: um App Bundle leva todos os idiomas, pois a loja
+  entregaria só os do aparelho.
+
+### Testes e resultados
+
+- `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: 0 erros.
+- Emulador temporário API 37, sem rede e em espanhol: `AppLanguageUiTest` (novo),
+  `BookshelfUiTest` e `ManualStudyOfflineE2eTest` OK.
+- Caminho do Android 12 ou anterior: simulado na API 37 com uma alteração
+  temporária, não commitada. `AppLanguageUiTest` OK; idioma mantido ao girar a
+  tela, no tema escuro, ao reabrir o app e na notificação do Pomodoro.
+- Não executados: aparelho ou emulador real com Android 12 ou anterior (só há
+  imagem da API 37 instalada), texto do lembrete diário e a suíte
+  instrumentada completa.
+
+### Limitação
+
+- Quem escolher o idioma no Android 12 e atualizar para o 13 volta a "Sistema" e
+  precisa escolher de novo.
+
+**Estado: concluída, com PR e merge autorizados pelo usuário em 2026-12-30.
+Próxima: T49b, depois da branch `corrigir-sincronizacao-mensagens-banco`.**
+
+---
+
 ## Correção — Sincronização silenciosa, mensagens em inglês e banco aberto
 
 Pedido do usuário (2026-12-30), após a conferência geral do código: corrigir os
@@ -4258,3 +4370,39 @@ registrada nas instruções pessoais do usuário (`~/.claude/CLAUDE.md`).
 
 **Estado: aguardando aprovação do usuário. Próxima tarefa recomendada: publicar
 o backend no Render.**
+
+---
+
+## Merge da `main` (T47, T48 e T49a) na branch de correção e limpeza
+
+Pedido do usuário em 2026-12-31, na branch `corrigir-sincronizacao-mensagens-banco`.
+
+### Alterações
+
+- A escolha de idioma foi levada para os arquivos divididos: `StudyWorkspace`,
+  `ProfileGraph` e `ProfileSettings` (janela única para tema e idioma).
+- Os 34 textos sem uso saíram dos três idiomas, e os 8 textos novos de conta e
+  sincronização entraram também em inglês e espanhol.
+- `StudySyncWorker`: a mensagem de recusa segue o idioma escolhido no app também
+  no Android 12 ou anterior.
+- Testes: a data de `GeneratedFlashcardsUiTest` segue o idioma do aparelho, e
+  `OfflineStudyUiTest` expande painéis que abrem pela metade.
+
+### Testes e resultados
+
+- Backend `mvn clean test` com JDK 25: 117 testes, sem falhas.
+- Android `testDebugUnitTest`, `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador API 37 próprio, em inglês e sem rede: as 33 classes instrumentadas.
+  Duas falharam na primeira execução, pelos testes acima, e passaram depois.
+- Não executados: `*PostgresIT`, testes que pedem backend real, geração real no
+  Gemini, envio real de e-mail e Android 12 ou anterior.
+
+### Pendências
+
+- Com a linha "Idioma", o painel de Configurações abre pela metade sem mostrar
+  "Sair" e "Excluir conta"; é preciso arrastá-lo. Já ocorre na `main`.
+- T49b: as mensagens do servidor e os e-mails continuam só em português
+  (`spring.web.locale-resolver=fixed`).
+
+**Estado: merge concluído localmente. Próximo: T45.**
