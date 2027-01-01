@@ -38,6 +38,7 @@ public final class ApiModels {
     public static final int MAX_NOTION_PAGE_TITLE_LENGTH = 200;
     public static final int WRONG_OPTION_COUNT = 3;
     public static final int MAX_OPTION_LENGTH = 300;
+    public static final int MAX_EXPLANATION_LENGTH = 300;
     public static final int MAX_STATUS_PAGES = 20;
     public static final int MAX_GENERATION_PARTS = 3;
     private static final String UUID_PATTERN =
@@ -226,13 +227,15 @@ public final class ApiModels {
             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions,
             @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer,
             @JsonInclude(JsonInclude.Include.NON_NULL) String sourcePageId,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Instant sourceEditedAt) {
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant sourceEditedAt,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> explanations) {
         public Flashcard {
             wrongOptions = wrongOptions == null ? List.of() : List.copyOf(wrongOptions);
+            explanations = explanations == null ? List.of() : List.copyOf(explanations);
         }
 
         public Flashcard(String question, String answer, List<String> wrongOptions, String shortAnswer) {
-            this(question, answer, wrongOptions, shortAnswer, null, null);
+            this(question, answer, wrongOptions, shortAnswer, null, null, List.of());
         }
 
         public Flashcard(String question, String answer, List<String> wrongOptions) {
@@ -244,7 +247,10 @@ public final class ApiModels {
         }
     }
 
-    /** Optional fields stay out of the JSON so older cards keep the payload already stored for them. */
+    /**
+     * Optional fields stay out of the JSON so older cards keep the payload already stored for them.
+     * The explanations are why the answer is right, then why each wrong option is wrong, in their order.
+     */
     public record SaveFlashcardRequest(
             @NotBlank @Size(max = MAX_SUBJECT_LENGTH) @Pattern(regexp = "[^\\x00]*") String subject,
             @NotBlank @Size(max = 500) @Pattern(regexp = "[^\\x00]*") String question,
@@ -258,15 +264,19 @@ public final class ApiModels {
             @JsonInclude(JsonInclude.Include.NON_NULL)
             @JsonDeserialize(using = FlashcardGenerationRequest.StrictTextDeserializer.class)
             @Pattern(regexp = UUID_PATTERN) String sourcePageId,
-            @JsonInclude(JsonInclude.Include.NON_NULL) Instant sourceEditedAt
+            @JsonInclude(JsonInclude.Include.NON_NULL) Instant sourceEditedAt,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY)
+            @JsonDeserialize(contentUsing = FlashcardGenerationRequest.StrictTextDeserializer.class)
+            List<@NotBlank @Size(max = MAX_EXPLANATION_LENGTH) @Pattern(regexp = "[^\\x00]*") String> explanations
     ) {
         public SaveFlashcardRequest {
             wrongOptions = wrongOptions == null ? List.of() : wrongOptions;
+            explanations = explanations == null ? List.of() : explanations;
         }
 
         public SaveFlashcardRequest(String subject, String question, String answer, List<String> wrongOptions,
                 String shortAnswer) {
-            this(subject, question, answer, wrongOptions, shortAnswer, null, null);
+            this(subject, question, answer, wrongOptions, shortAnswer, null, null, List.of());
         }
 
         public SaveFlashcardRequest(String subject, String question, String answer, List<String> wrongOptions) {
@@ -281,6 +291,14 @@ public final class ApiModels {
         @AssertTrue(message = "Informe a página de origem junto da data da última edição.")
         public boolean isSourceValid() {
             return (this.sourcePageId == null) == (this.sourceEditedAt == null);
+        }
+
+        @JsonIgnore
+        @AssertTrue(message = "Informe nenhuma explicação ou uma para cada alternativa.")
+        public boolean isExplanationsValid() {
+            return this.explanations.isEmpty() || (this.wrongOptions.size() == WRONG_OPTION_COUNT
+                    && this.explanations.size() == WRONG_OPTION_COUNT + 1
+                    && this.explanations.stream().noneMatch(Objects::isNull));
         }
 
         @JsonIgnore
@@ -388,7 +406,8 @@ public final class ApiModels {
             @JsonInclude(JsonInclude.Include.NON_NULL) String question,
             @JsonInclude(JsonInclude.Include.NON_NULL) String answer,
             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions,
-            @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer) {}
+            @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> explanations) {}
 
     public enum FlashcardRefreshAction {
         KEEP, UPDATE, REMOVE

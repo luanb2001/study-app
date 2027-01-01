@@ -123,9 +123,9 @@ class GeminiFlashcardGeneratorTest {
         assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("flashcards").doesNotContain("Lumera");
         assertThat(body.at("/generationConfig/responseMimeType").textValue()).isEqualTo("application/json");
         assertThat(body.at("/generationConfig/responseJsonSchema/items/required").toString())
-                .isEqualTo("[\"question\",\"answerKind\",\"answer\",\"wrongOptions\"]");
+                .isEqualTo("[\"question\",\"answerKind\",\"answer\",\"wrongOptions\",\"rightReason\",\"wrongReasons\"]");
         assertThat(body.at("/generationConfig/responseJsonSchema/items/properties").fieldNames())
-                .toIterable().containsExactly("question", "answerKind", "answer", "wrongOptions");
+                .toIterable().containsExactly("question", "answerKind", "answer", "wrongOptions", "rightReason", "wrongReasons");
         assertThat(body.at("/systemInstruction/parts/0/text").textValue()).contains("answerKind");
         assertThat(body.at("/generationConfig/responseJsonSchema/items/properties/wrongOptions/minItems").asInt())
                 .isEqualTo(3);
@@ -337,6 +337,28 @@ class GeminiFlashcardGeneratorTest {
     }
 
     @Test
+    void keepsTheReasonsOfEachChoiceAndTheCardWhenTheReasonsAreUnusable() throws Exception {
+        String card = """
+                {"question":"%s","answerKind":"k","answer":"a","wrongOptions":["b","c","d"],%s}""";
+        String items = "[" + String.join(",",
+                card.formatted("Com motivos", "\"rightReason\":\" Porque sim. \",\"wrongReasons\":[\"B\",\"C\",\"D\"]"),
+                card.formatted("Faltando um", "\"rightReason\":\"A\",\"wrongReasons\":[\"B\",\"C\"]"),
+                card.formatted("Em branco", "\"rightReason\":\"A\",\"wrongReasons\":[\"B\",\" \",\"D\"]"),
+                card.formatted("Longo demais", "\"rightReason\":\"" + "x".repeat(301)
+                        + "\",\"wrongReasons\":[\"B\",\"C\",\"D\"]"),
+                card.formatted("Não é texto", "\"rightReason\":1,\"wrongReasons\":[\"B\",\"C\",\"D\"]")) + "]";
+        byte[] response = this.envelope(items, "STOP");
+        this.listen(exchange -> this.reply(exchange, 200, response), Duration.ofSeconds(5));
+
+        var cards = this.geminiFlashcardGenerator.generate("conta", new FlashcardGenerationRequest("Célula",
+                List.of("Organelas."), 5, List.of()));
+
+        assertThat(cards).hasSize(5);
+        assertThat(cards.getFirst().explanations()).containsExactly("Porque sim.", "B", "C", "D");
+        assertThat(cards.subList(1, 5)).allSatisfy(other -> assertThat(other.explanations()).isEmpty());
+    }
+
+    @Test
     void completesWrongOptionsOfSavedCardsAndLeavesOutTheOnesItGotWrong() throws Exception {
         var request = new FlashcardWrongOptionsRequest("Astro", List.of(
                 new FlashcardWithoutOptions("Quantas luas tem Lumera?", "Sete"),
@@ -346,7 +368,8 @@ class GeminiFlashcardGeneratorTest {
                 List.of(new FlashcardStudyMetadata(LocalDate.parse("2026-12-16"), "Lumera tem sete luas.", 30, 1)));
         String items = """
                 [{"question":"  quantas luas tem  Lumera? ","answerKind":"um número","shortAnswer":"Sete",
-                  "wrongOptions":["Duas"," Cinco ","Nove"]},
+                  "wrongOptions":["Duas"," Cinco ","Nove"],"rightReason":" São sete órbitas. ",
+                  "wrongReasons":["São os anéis.","São os polos.","É a idade."]},
                  {"question":"Quem descobriu Lumera?","answerKind":"uma pessoa","shortAnswer":"Ana Sol",
                   "wrongOptions":["Rui Lua","Eva Mar","Iara"]},
                  {"question":"Quem descobriu Lumera?","answerKind":"uma pessoa","shortAnswer":"Ana Sol",
@@ -362,7 +385,8 @@ class GeminiFlashcardGeneratorTest {
         // The review asks for options right after generating; the per-account wait does not block it.
         this.geminiFlashcardGenerator.generate("conta", INPUT);
         assertThat(this.geminiFlashcardGenerator.completeWrongOptions("conta", request)).containsExactly(
-                new Flashcard("Quantas luas tem Lumera?", "Sete", List.of("Duas", "Cinco", "Nove")),
+                new Flashcard("Quantas luas tem Lumera?", "Sete", List.of("Duas", "Cinco", "Nove"), null, null, null,
+                        List.of("São sete órbitas.", "São os anéis.", "São os polos.", "É a idade.")),
                 new Flashcard("Quem descobriu Lumera?", "Ana Sol", List.of("Rui Lua", "Eva Mar", "Iara")));
 
         JsonNode body = this.received.get();
@@ -373,7 +397,8 @@ class GeminiFlashcardGeneratorTest {
         assertThat(body.at("/generationConfig/responseJsonSchema/minItems").asInt()).isEqualTo(4);
         assertThat(body.at("/generationConfig/responseJsonSchema/maxItems").asInt()).isEqualTo(4);
         assertThat(body.at("/generationConfig/responseJsonSchema/items/properties").fieldNames())
-                .toIterable().containsExactly("question", "answerKind", "shortAnswer", "wrongOptions");
+                .toIterable().containsExactly("question", "answerKind", "shortAnswer", "wrongOptions", "rightReason",
+                        "wrongReasons");
         assertThat(catchThrowableOfType(FlashcardGenerationException.class,
                 () -> this.geminiFlashcardGenerator.completeWrongOptions("conta", request)).reason())
                 .isEqualTo(Reason.QUOTA);
@@ -434,7 +459,8 @@ class GeminiFlashcardGeneratorTest {
         assertThat(material).doesNotContain(pageA).doesNotContain(pageB).doesNotContain("2026-12-20");
         assertThat(this.objectMapper.readTree(material).at("/notionSources/1/source").intValue()).isEqualTo(2);
         assertThat(body.at("/generationConfig/responseJsonSchema/items/properties").fieldNames()).toIterable()
-                .containsExactly("question", "answerKind", "answer", "wrongOptions", "notionSource");
+                .containsExactly("question", "answerKind", "answer", "wrongOptions", "rightReason", "wrongReasons",
+                        "notionSource");
     }
 
     @Test
@@ -534,7 +560,7 @@ class GeminiFlashcardGeneratorTest {
         var page = new NotionSource("Lumera", "Lumera tem oito luas e não tem anéis.", ids.get(0), edited);
         String blank = "\"newQuestion\":\"\",\"answerKind\":\"\",\"answer\":\"\",\"shortAnswer\":\"\",\"wrongOptions\":[\"\",\"\",\"\"]";
         String items = """
-                [{"question":"Quantas luas?","action":"UPDATE","newQuestion":"Quantas luas tem Lumera?","answerKind":"um número","answer":"Oito","shortAnswer":"","wrongOptions":["Sete","Dez","Doze"]},
+                [{"question":"Quantas luas?","action":"UPDATE","newQuestion":"Quantas luas tem Lumera?","answerKind":"um número","answer":"Oito","shortAnswer":"","wrongOptions":["Sete","Dez","Doze"],"rightReason":"Certa","wrongReasons":["Era antes","B","C"]},
                  {"question":"Quantos anéis?","action":"REMOVE",%1$s},
                  {"question":"Qual a cor?","action":"KEEP",%1$s},
                  {"question":"Outra pergunta","action":"KEEP",%1$s},
@@ -549,9 +575,9 @@ class GeminiFlashcardGeneratorTest {
         // The fourth echoed another question and the fifth repeated its answer among the wrong ones.
         assertThat(refreshed.cards()).containsExactly(
                 new FlashcardRefreshResult(ids.get(0), FlashcardRefreshAction.UPDATE, "Quantas luas tem Lumera?",
-                        "Oito", List.of("Sete", "Dez", "Doze"), null),
-                new FlashcardRefreshResult(ids.get(1), FlashcardRefreshAction.REMOVE, null, null, List.of(), null),
-                new FlashcardRefreshResult(ids.get(2), FlashcardRefreshAction.KEEP, null, null, List.of(), null));
+                        "Oito", List.of("Sete", "Dez", "Doze"), null, List.of("Certa", "Era antes", "B", "C")),
+                new FlashcardRefreshResult(ids.get(1), FlashcardRefreshAction.REMOVE, null, null, List.of(), null, List.of()),
+                new FlashcardRefreshResult(ids.get(2), FlashcardRefreshAction.KEEP, null, null, List.of(), null, List.of()));
         JsonNode body = this.received.get();
         assertThat(body.at("/contents/0/parts/0/text").textValue()).doesNotContain(ids.get(0))
                 .contains("oito luas");

@@ -3,9 +3,15 @@ package com.example.myapplication.feature.study.domain
 import com.example.myapplication.feature.study.domain.model.MAX_OPTION_LENGTH
 import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
+import com.example.myapplication.feature.study.domain.model.usableExplanations
 import kotlin.random.Random
 
-data class FlashcardChoices(val options: List<String>, val correctIndex: Int)
+/** [explanations] has one text per option, in the same order, or none at all. */
+data class FlashcardChoices(
+    val options: List<String>,
+    val correctIndex: Int,
+    val explanations: List<String> = emptyList()
+)
 
 /**
  * Never borrows answers of other questions: they would not fit this one. A card without its own wrong options
@@ -21,7 +27,9 @@ object FlashcardChoiceBuilder {
 
         val options = (wrong + answer).shuffled(Random(seed * 31 + card.question.hashCode()))
 
-        return FlashcardChoices(options, options.indexOf(answer))
+        val explanations = (listOf(answer) + wrong).zip(usableExplanations(wrong, card.explanations)).toMap()
+
+        return FlashcardChoices(options, options.indexOf(answer), options.mapNotNull { explanations[it] })
     }
 }
 

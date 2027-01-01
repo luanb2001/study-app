@@ -44,18 +44,20 @@ public class GeminiFlashcardGenerator {
     private static final int MAX_NOTION_MATERIAL_CHARACTERS = NotionService.MAX_NOTION_TOTAL_CHARACTERS;
     private static final URI ENDPOINT = URI.create("https://generativelanguage.googleapis.com/v1beta/models/"
             + "gemini-3.1-flash-lite:generateContent");
-    private static final Map<String, Object> WRONG_OPTIONS_SCHEMA = Map.of("type", "array",
+    private static final int MAX_OUTPUT_TOKENS = 16_384;
+    private static final Map<String, Object> THREE_TEXTS_SCHEMA = Map.of("type", "array",
             "items", Map.of("type", "string"), "minItems", WRONG_OPTION_COUNT, "maxItems", WRONG_OPTION_COUNT);
     // Gemini writes the properties in this order. Naming the kind of answer first keeps the four choices alike.
     private static final Map<String, Object> CARD_SCHEMA = schema(
-            "question", "answerKind", "answer", "wrongOptions");
+            "question", "answerKind", "answer", "wrongOptions", "rightReason", "wrongReasons");
     private static final Map<String, Object> OPTIONS_SCHEMA = schema(
-            "question", "answerKind", "shortAnswer", "wrongOptions");
+            "question", "answerKind", "shortAnswer", "wrongOptions", "rightReason", "wrongReasons");
     // With Notion pages, each card also says the number of the page it came from, 0 for the studies.
     private static final Map<String, Object> SOURCED_CARD_SCHEMA = schema(
-            "question", "answerKind", "answer", "wrongOptions", "notionSource");
+            "question", "answerKind", "answer", "wrongOptions", "rightReason", "wrongReasons", "notionSource");
     private static final Map<String, Object> REFRESH_SCHEMA = schema(
-            "question", "action", "newQuestion", "answerKind", "answer", "shortAnswer", "wrongOptions");
+            "question", "action", "newQuestion", "answerKind", "answer", "shortAnswer", "wrongOptions",
+            "rightReason", "wrongReasons");
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
@@ -72,7 +74,7 @@ public class GeminiFlashcardGenerator {
     public GeminiFlashcardGenerator(ObjectMapper objectMapper, Validator validator,
             @Value("${studyapp.gemini.free-enabled}") boolean freeEnabled,
             @Value("${studyapp.gemini.api-key}") String apiKey) throws IOException {
-        this(objectMapper, validator, freeEnabled ? apiKey : "", ENDPOINT, Duration.ofSeconds(45), Clock.systemUTC());
+        this(objectMapper, validator, freeEnabled ? apiKey : "", ENDPOINT, Duration.ofSeconds(60), Clock.systemUTC());
     }
 
     GeminiFlashcardGenerator(ObjectMapper objectMapper, Validator validator, String apiKey, URI endpoint,
@@ -85,10 +87,10 @@ public class GeminiFlashcardGenerator {
         this.endpoint = endpoint;
         this.timeout = timeout;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        this.prompt = new ClassPathResource("prompts/flashcards-v5.txt").getContentAsString(StandardCharsets.UTF_8);
-        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v4.txt")
+        this.prompt = new ClassPathResource("prompts/flashcards-v6.txt").getContentAsString(StandardCharsets.UTF_8);
+        this.wrongOptionsPrompt = new ClassPathResource("prompts/flashcard-wrong-options-v5.txt")
                 .getContentAsString(StandardCharsets.UTF_8);
-        this.refreshPrompt = new ClassPathResource("prompts/flashcard-refresh-v2.txt")
+        this.refreshPrompt = new ClassPathResource("prompts/flashcard-refresh-v3.txt")
                 .getContentAsString(StandardCharsets.UTF_8);
     }
 
@@ -97,7 +99,7 @@ public class GeminiFlashcardGenerator {
 
         for (String name : names) {
             properties.put(name, switch (name) {
-                case "wrongOptions" -> WRONG_OPTIONS_SCHEMA;
+                case "wrongOptions", "wrongReasons" -> THREE_TEXTS_SCHEMA;
                 case "notionSource" -> Map.of("type", "integer", "minimum", 0);
                 case "action" -> Map.of("type", "string", "enum", List.of("KEEP", "UPDATE", "REMOVE"));
                 default -> Map.of("type", "string");
@@ -312,7 +314,7 @@ public class GeminiFlashcardGenerator {
                     "contents", List.of(Map.of("role", "user", "parts", List.of(
                             Map.of("text", this.objectMapper.writeValueAsString(studyMaterial))))),
                     "generationConfig", Map.of("responseMimeType", "application/json",
-                            "responseJsonSchema", responseSchema, "maxOutputTokens", 8192));
+                            "responseJsonSchema", responseSchema, "maxOutputTokens", MAX_OUTPUT_TOKENS));
             return HttpRequest.newBuilder(this.endpoint)
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", this.apiKey)

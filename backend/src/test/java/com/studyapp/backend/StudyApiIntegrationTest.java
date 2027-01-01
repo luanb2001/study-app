@@ -262,6 +262,54 @@ class StudyApiIntegrationTest {
     }
 
     @Test
+    void savesAndSyncsTheExplanationOfEachChoice() throws Exception {
+        String token = this.bearer(this.registerAccount("192.0.2.12"));
+        String card = """
+                {"subject":"Biologia","question":"Q","answer":"R","wrongOptions":["a","b","c"],"explanations":%s}""";
+        String created = this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON).content(card.formatted("[\" certa \",\"1\",\"2\",\"3\"]")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = this.objectMapper.readTree(created).path("id").asText();
+        this.mockMvc.perform(get("/api/flashcards/{id}", id).header("Authorization", token))
+                .andExpect(jsonPath("$.explanations.length()").value(4))
+                .andExpect(jsonPath("$.explanations[0]").value("certa"));
+
+        for (String invalid : List.of("[\"1\",\"2\",\"3\"]", "[\"1\",\"2\",\"3\",\" \"]", "[\"1\",\"2\",\"3\",null]",
+                "[\"1\",\"2\",\"3\",4]", "[\"1\",\"2\",\"3\",\"" + "x".repeat(301) + "\"]", "\"texto\"")) {
+            this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(card.formatted(invalid)))
+                    .andExpect(status().isBadRequest());
+        }
+
+        this.mockMvc.perform(post("/api/flashcards").header("Authorization", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"subject\":\"B\",\"question\":\"Q\",\"answer\":\"R\","
+                                + "\"explanations\":[\"1\",\"2\",\"3\",\"4\"]}"))
+                .andExpect(status().isBadRequest());
+
+        String upload = """
+                {"cursor":0,"changes":[{"changeId":"%s","entityType":"FLASHCARD","entityId":"%s",
+                 "operation":"UPSERT","baseVersion":%d,"payload":%s}]}
+                """;
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(upload.formatted(UUID.randomUUID(), id, 1,
+                                card.formatted("[\"nova\",\"1\",\"2\",\"3\"]"))))
+                .andExpect(status().isOk());
+        this.mockMvc.perform(get("/api/flashcards/{id}", id).header("Authorization", token))
+                .andExpect(jsonPath("$.explanations[0]").value("nova"));
+
+        // An edited card comes back without the reasons, and they must not survive on the server.
+        this.mockMvc.perform(post("/api/sync").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                        .content(upload.formatted(UUID.randomUUID(), id, 2,
+                                "{\"subject\":\"Biologia\",\"question\":\"Q2\",\"answer\":\"R\"}")))
+                .andExpect(status().isOk());
+        this.mockMvc.perform(get("/api/flashcards/{id}", id).header("Authorization", token))
+                .andExpect(jsonPath("$.question").value("Q2"))
+                .andExpect(jsonPath("$.explanations").doesNotExist());
+    }
+
+    @Test
     void savesAndSyncsTheShortAnswerOfALongAnswer() throws Exception {
         String token = this.bearer(this.registerAccount());
         String longAnswer = "ACID garante atomicidade, consistência, isolamento e durabilidade. ".repeat(6).strip();
@@ -951,13 +999,26 @@ class StudyApiIntegrationTest {
     }
 
     private String registerAccount() throws Exception {
+        return this.registerAccount("127.0.0.1");
+    }
+
+    // Registrations are limited by origin, and this class already uses almost all of the default one.
+    private String registerAccount(String origin) throws Exception {
         String email = UUID.randomUUID() + "@study.test";
-        return objectMapper.readTree(registerAndVerify(email, "correct-horse-battery"))
+        return objectMapper.readTree(registerAndVerify(email, "correct-horse-battery", origin))
                 .get("accessToken").asText();
     }
 
     private String registerAndVerify(String email, String password) throws Exception {
+        return this.registerAndVerify(email, password, "127.0.0.1");
+    }
+
+    private String registerAndVerify(String email, String password, String origin) throws Exception {
         mockMvc.perform(post("/api/auth/register")
+                        .with(request -> {
+                            request.setRemoteAddr(origin);
+                            return request;
+                        })
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new AccountRequest(email, password))))
                 .andExpect(status().isCreated())

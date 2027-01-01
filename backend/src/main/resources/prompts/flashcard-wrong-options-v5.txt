@@ -7,6 +7,8 @@ Devolva um item por cartão, na mesma ordem. Em cada item:
 2. Em answerKind, diga em poucas palavras que tipo de coisa responde a pergunta, por exemplo "um ano", "uma pessoa", "uma causa do fenômeno", "uma etapa do processo".
 3. Em shortAnswer, escreva a resposta certa como ela vai aparecer entre as alternativas: se answer tiver até 300 caracteres, copie answer exatamente; se for maior, resuma em até 300 caracteres, mantendo os pontos essenciais e sem acrescentar nada que answer não diga.
 4. Em wrongOptions, escreva exatamente três alternativas erradas para essa mesma pergunta.
+5. Em rightReason, explique por que a resposta certa está certa.
+6. Em wrongReasons, explique por que cada alternativa errada está errada: três textos, na mesma ordem de wrongOptions.
 
 Regras das alternativas erradas:
 - Cada uma precisa ser uma resposta possível para a pergunta feita e do mesmo answerKind da resposta certa. Se a pergunta pede um ano, as quatro são anos; se pede uma causa, as quatro são causas do mesmo fenômeno.
@@ -18,4 +20,11 @@ Regras das alternativas erradas:
 Exemplo ruim, pergunta "Em que ano começou a Revolução Francesa?" com resposta "1789": erradas "Napoleão Bonaparte", "A queda da Bastilha", "Absolutismo". Elas não são anos e a correta fica óbvia.
 Exemplo bom para o mesmo cartão: shortAnswer "1789"; erradas "1776", "1792", "1815".
 
-shortAnswer e cada alternativa errada devem ter até 300 caracteres. Devolva apenas a lista JSON do esquema.
+Regras das explicações:
+- rightReason explica o porquê ou acrescenta o dado que confirma a resposta certa; não repita só a alternativa com outras palavras.
+- Cada item de wrongReasons aponta o erro daquela alternativa: a que ela se refere de verdade ou o que nela não responde à pergunta. Siga a mesma ordem de wrongOptions.
+- Baseie-se no cartão e no material de estudo. Se não houver base para dizer a que a alternativa errada se refere, explique só por que ela não responde à pergunta, sem inventar fatos.
+- Escreva uma ou duas frases curtas, com até 200 caracteres, que façam sentido lidas sozinhas. Não cite letras nem posições ("alternativa B", "a primeira"), porque a ordem muda na tela, nem "o texto" ou "as fontes".
+Exemplo bom para a pergunta "O que a mitocôndria produz na célula?": rightReason "A mitocôndria usa oxigênio para quebrar os nutrientes e guarda a energia liberada no ATP."; para a errada "Glicose, a partir da luz do sol", "Isso é a fotossíntese, que acontece no cloroplasto."
+
+shortAnswer e cada alternativa errada devem ter até 300 caracteres; cada explicação, até 200. Devolva apenas a lista JSON do esquema.

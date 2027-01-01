@@ -205,7 +205,7 @@ public class SyncService {
                     .<JsonNode>map(card -> this.objectMapper.valueToTree(
                             new SaveFlashcardRequest(card.subject(), card.question(), card.answer(),
                                     card.wrongOptions(), card.shortAnswer(), card.sourcePageId(),
-                                    card.sourceEditedAt())))
+                                    card.sourceEditedAt(), card.explanations())))
                     .orElse(null);
         }
 
@@ -225,16 +225,18 @@ public class SyncService {
     private void upsertFlashcard(String userId, SyncChange change) {
         JsonNode payload = change.payload();
 
-        // Wrong options, the short answer and the source page are optional, so payloads of older cards stay valid.
+        // Wrong options, the short answer, the source page and the explanations are optional, so payloads of older cards stay valid.
         int fields = 3 + (payload.has("wrongOptions") ? 1 : 0) + (payload.has("shortAnswer") ? 1 : 0)
-                + (payload.has("sourcePageId") ? 1 : 0) + (payload.has("sourceEditedAt") ? 1 : 0);
+                + (payload.has("sourcePageId") ? 1 : 0) + (payload.has("sourceEditedAt") ? 1 : 0)
+                + (payload.has("explanations") ? 1 : 0);
 
         if (!payload.isObject() || payload.size() != fields || !payload.path("subject").isTextual()
                 || !payload.path("question").isTextual() || !payload.path("answer").isTextual()
                 || (payload.has("wrongOptions") && !payload.path("wrongOptions").isArray())
                 || (payload.has("shortAnswer") && !payload.path("shortAnswer").isTextual())
                 || (payload.has("sourcePageId") && !payload.path("sourcePageId").isTextual())
-                || (payload.has("sourceEditedAt") && !payload.path("sourceEditedAt").isTextual())) {
+                || (payload.has("sourceEditedAt") && !payload.path("sourceEditedAt").isTextual())
+                || (payload.has("explanations") && !payload.path("explanations").isArray())) {
             throw new IllegalArgumentException("Informe assunto, pergunta e resposta em texto.");
         }
 
@@ -242,7 +244,7 @@ public class SyncService {
         this.validatePayload(request);
         var card = new StoredFlashcard(UUID.fromString(change.entityId()), request.subject(),
                 request.question(), request.answer(), request.wrongOptions(), request.shortAnswer(),
-                request.sourcePageId(), request.sourceEditedAt());
+                request.sourcePageId(), request.sourceEditedAt(), request.explanations());
 
         if (!this.flashcardRepository.update(userId, card)) {
             try {

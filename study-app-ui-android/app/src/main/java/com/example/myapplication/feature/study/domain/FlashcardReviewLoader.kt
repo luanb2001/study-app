@@ -6,6 +6,7 @@ import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.WRONG_OPTION_COUNT
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
+import com.example.myapplication.feature.study.domain.model.usableExplanations
 import com.example.myapplication.feature.study.domain.repository.StudyRepository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -106,7 +107,10 @@ internal class FlashcardReviewLoader(
                 continue
             }
 
-            val withOptions = card.copy(wrongOptions = options, shortAnswer = shortAnswer)
+            val withOptions = card.copy(
+                wrongOptions = options, shortAnswer = shortAnswer,
+                explanations = usableExplanations(options, result.explanations)
+            )
 
             if (this.studyRepository.saveFlashcard(withOptions, creating = false)) updated[card.id] = withOptions
         }
@@ -150,7 +154,8 @@ internal class FlashcardReviewLoader(
             knownQuestions += question
             StoredFlashcard(
                 subject.trim(), question, card.answer.trim(), wrongOptions = card.wrongOptions.map { it.trim() },
-                sourcePageId = card.sourcePageId, sourceEditedAt = card.sourceEditedAt
+                sourcePageId = card.sourcePageId, sourceEditedAt = card.sourceEditedAt,
+                explanations = usableExplanations(card.wrongOptions, card.explanations)
             )
         }
     }

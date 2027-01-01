@@ -179,6 +179,10 @@ internal object StudyDatabaseSchema {
             db.execSQL("ALTER TABLE flashcards ADD COLUMN source_edited_at TEXT")
         }
 
+        if (oldVersion < 11 && !this.hasColumn(db, "flashcards", "explanations")) {
+            db.execSQL("ALTER TABLE flashcards ADD COLUMN explanations TEXT NOT NULL DEFAULT '[]'")
+        }
+
     }
 
     private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
@@ -192,7 +196,7 @@ internal object StudyDatabaseSchema {
             CREATE TABLE flashcards (
                 account_id TEXT NOT NULL, id TEXT NOT NULL, subject TEXT NOT NULL,
                 question TEXT NOT NULL, answer TEXT NOT NULL, wrong_options TEXT NOT NULL DEFAULT '[]', short_answer TEXT,
-                source_page_id TEXT, source_edited_at TEXT,
+                source_page_id TEXT, source_edited_at TEXT, explanations TEXT NOT NULL DEFAULT '[]',
                 PRIMARY KEY (account_id, id)
             )
         """.trimIndent())

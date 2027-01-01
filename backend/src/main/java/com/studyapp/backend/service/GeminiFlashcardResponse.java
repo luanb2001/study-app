@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+import static com.studyapp.backend.api.ApiModels.MAX_EXPLANATION_LENGTH;
 import static com.studyapp.backend.api.ApiModels.MAX_OPTION_LENGTH;
 import static com.studyapp.backend.api.ApiModels.WRONG_OPTION_COUNT;
 
@@ -80,7 +81,7 @@ final class GeminiFlashcardResponse {
     private FlashcardRefreshResult refreshResult(String subject, FlashcardToRefresh card, JsonNode item) {
         String id = UUID.fromString(card.id()).toString();
 
-        if (!item.isObject() || item.size() != 7 || !item.path("question").isTextual()
+        if (!item.isObject() || item.size() != 7 + this.reasonFields(item) || !item.path("question").isTextual()
                 || !this.sameText(item.get("question").textValue(), card.question())) {
             return null;
         }
@@ -93,7 +94,7 @@ final class GeminiFlashcardResponse {
         }
 
         if (action != FlashcardRefreshAction.UPDATE) {
-            return new FlashcardRefreshResult(id, action, null, null, List.of(), null);
+            return new FlashcardRefreshResult(id, action, null, null, List.of(), null, List.of());
         }
 
         String question = item.path("newQuestion").textValue();
@@ -115,7 +116,7 @@ final class GeminiFlashcardResponse {
         }
 
         return new FlashcardRefreshResult(id, action, question.strip(), answer.strip(),
-                wrongOptions.stream().map(String::strip).toList(), choice);
+                wrongOptions.stream().map(String::strip).toList(), choice, this.explanations(item));
     }
 
     List<Flashcard> parseWrongOptions(byte[] body, FlashcardWrongOptionsRequest request) {
@@ -133,7 +134,8 @@ final class GeminiFlashcardResponse {
                 JsonNode item = array.get(index);
 
                 // A reordered item would give one question the options of another; it is left out.
-                if (!item.isObject() || item.size() != 4 || !item.path("answerKind").isTextual()
+                if (!item.isObject() || item.size() != 4 + this.reasonFields(item)
+                        || !item.path("answerKind").isTextual()
                         || !item.path("question").isTextual() || !item.path("shortAnswer").isTextual()
                         || !this.sameText(item.get("question").textValue(), card.question())) {
                     continue;
@@ -147,7 +149,8 @@ final class GeminiFlashcardResponse {
                 if (wrongOptions != null && (shortAnswer == null || !shortAnswer.isEmpty())
                         && this.isFair(request.subject(), card, wrongOptions, shortAnswer)) {
                     cards.add(new Flashcard(card.question().strip(), card.answer().strip(),
-                            wrongOptions.stream().map(String::strip).toList(), shortAnswer));
+                            wrongOptions.stream().map(String::strip).toList(), shortAnswer, null, null,
+                            this.explanations(item)));
                 }
 
             }
@@ -220,7 +223,7 @@ final class GeminiFlashcardResponse {
             List<String> wrongOptions = this.wrongOptions(item.path("wrongOptions"));
 
             // The source number is asked only with Notion pages; a card without it simply has no source.
-            int fields = 4 + (!notionSources.isEmpty() && item.has("notionSource") ? 1 : 0);
+            int fields = 4 + this.reasonFields(item) + (!notionSources.isEmpty() && item.has("notionSource") ? 1 : 0);
 
             if (!item.isObject() || item.size() != fields || !item.path("answerKind").isTextual() || answer == null
                     || answer.length() > MAX_OPTION_LENGTH
@@ -235,7 +238,8 @@ final class GeminiFlashcardResponse {
                 NotionSource source = this.source(item.path("notionSource"), notionSources);
                 cards.add(new Flashcard(question.strip(), answer.strip(),
                         wrongOptions.stream().map(String::strip).toList(), null,
-                        source == null ? null : source.pageId(), source == null ? null : source.lastEditedTime()));
+                        source == null ? null : source.pageId(), source == null ? null : source.lastEditedTime(),
+                        this.explanations(item)));
             }
 
         }
@@ -284,6 +288,27 @@ final class GeminiFlashcardResponse {
         } catch (FlashcardGenerationException exception) {
             return null;
         }
+    }
+
+    private int reasonFields(JsonNode item) {
+        return (item.has("rightReason") ? 1 : 0) + (item.has("wrongReasons") ? 1 : 0);
+    }
+
+    // A question without good reasons is still useful, so they never invalidate the card.
+    private List<String> explanations(JsonNode item) {
+        List<String> wrongReasons = this.optionalWrongOptions(item.path("wrongReasons"));
+
+        if (wrongReasons == null || !item.path("rightReason").isTextual()) {
+            return List.of();
+        }
+
+        List<String> explanations = new ArrayList<>();
+        explanations.add(item.get("rightReason").textValue().strip());
+        wrongReasons.forEach(reason -> explanations.add(reason.strip()));
+
+        boolean usable = explanations.stream().allMatch(reason -> !reason.isEmpty()
+                && reason.length() <= MAX_EXPLANATION_LENGTH && reason.indexOf('\0') < 0);
+        return usable ? List.copyOf(explanations) : List.of();
     }
 
     private boolean sameText(String first, String second) {

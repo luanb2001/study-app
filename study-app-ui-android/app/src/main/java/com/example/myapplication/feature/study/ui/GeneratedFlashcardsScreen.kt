@@ -33,6 +33,7 @@ import com.example.myapplication.R
 import com.example.myapplication.feature.study.domain.FlashcardGenerationRequest
 import com.example.myapplication.feature.study.domain.FlashcardGenerator
 import com.example.myapplication.feature.study.domain.model.StoredFlashcard
+import com.example.myapplication.feature.study.domain.model.usableExplanations
 import com.example.myapplication.ui.components.LocalSaveFeedback
 import com.example.myapplication.ui.components.SurfaceCard
 import com.example.myapplication.ui.components.SurfaceTone
@@ -59,16 +60,18 @@ internal fun GeneratedFlashcardsScreen(
             listOf(drafts.size) + drafts.flatMap {
                 // An empty text stands for no source, since the saved list holds no nulls.
                 listOf(it.card.id, it.card.question, it.card.answer, it.selected, ArrayList(it.card.wrongOptions),
-                    it.card.sourcePageId.orEmpty(), it.card.sourceEditedAt?.toString().orEmpty())
+                    it.card.sourcePageId.orEmpty(), it.card.sourceEditedAt?.toString().orEmpty(),
+                    ArrayList(it.card.explanations))
             }
         },
         restore = { values ->
-            values.drop(1).chunked(7).map { values ->
+            values.drop(1).chunked(8).map { values ->
                 @Suppress("UNCHECKED_CAST")
                 FlashcardDraft(
                     StoredFlashcard(subject, values[1] as String, values[2] as String, values[0] as String,
                         values[4] as List<String>, sourcePageId = (values[5] as String).ifEmpty { null },
-                        sourceEditedAt = (values[6] as String).ifEmpty { null }?.let(Instant::parse)),
+                        sourceEditedAt = (values[6] as String).ifEmpty { null }?.let(Instant::parse),
+                        explanations = values[7] as List<String>),
                     values[3] as Boolean
                 )
             }
@@ -107,7 +110,8 @@ internal fun GeneratedFlashcardsScreen(
                         FlashcardDraft(
                             StoredFlashcard(subject, card.question.trim(), card.answer.trim(),
                                 wrongOptions = card.wrongOptions.map { it.trim() },
-                                sourcePageId = card.sourcePageId, sourceEditedAt = card.sourceEditedAt)
+                                sourcePageId = card.sourcePageId, sourceEditedAt = card.sourceEditedAt,
+                                explanations = usableExplanations(card.wrongOptions, card.explanations))
                         )
                     }
                     generated = true

@@ -440,7 +440,9 @@ lista, até 100 resumos de 2.000 unidades cada, totalizando até 8.000 nos resum
 A resposta deve conter de um cartão até `cardCount`. Perguntas repetidas são descartadas. O backend
 exige JSON no esquema solicitado, valida os campos pelos mesmos critérios do
 CRUD e rejeita a resposta inteira se estiver inválida, truncada ou bloqueada.
-A requisição limita a saída a 8.192 tokens e aceita até 64 KiB de resposta.
+As explicações das alternativas (`explanations`) são a exceção: se vierem incompletas
+ou inválidas, o cartão é mantido sem elas.
+A requisição limita a saída a 16.384 tokens e aceita até 64 KiB de resposta.
 
 | Situação | Resposta da API |
 | --- | --- |
@@ -448,7 +450,7 @@ A requisição limita a saída a 8.192 tokens e aceita até 64 KiB de resposta.
 | Geração desativada ou chave ausente | 503 |
 | Repetição em menos de 60 segundos pela mesma conta ou 10 tentativas por instância nas últimas 24 horas | 429 com `Retry-After` |
 | Cota esgotada no Gemini | 429 com mensagem e `Retry-After`. O bloqueio vale para toda a instância pelo prazo do provedor ou por 60 segundos se ele não indicar um prazo válido. |
-| Prazo de 45 segundos excedido, inclusive durante a leitura do corpo | 504 |
+| Prazo de 60 segundos excedido, inclusive durante a leitura do corpo | 504 |
 | Falha de comunicação, outro erro do provedor ou resposta inválida | 502 |
 
 Cada tentativa admitida consome o limite local, inclusive em caso de timeout.

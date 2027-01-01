@@ -99,6 +99,26 @@ class FlashcardSourceCheckTest {
     }
 
     @Test
+    fun aCorrectedCardNeverKeepsTheExplanationsOfTheOldAnswer() {
+        val edited = Instant.parse("2026-12-21T09:00:00Z")
+        val explained = this.fromA.copy(wrongOptions = listOf("Um", "Três", "Seis"), explanations = listOf("a", "b", "c", "d"))
+        val update = FlashcardRefreshResult(
+            explained.id, FlashcardRefreshAction.UPDATE, "Quantas luas tem?", "Oito", listOf("Sete", "Dez", "Doze")
+        )
+        val corrected = { result: FlashcardRefreshResult ->
+            FlashcardSourceCheck.changes(listOf(explained), FlashcardRefresh(edited, listOf(result))).single().replacement
+        }
+
+        assertEquals(emptyList<String>(), corrected(update)?.explanations)
+        assertEquals(
+            listOf("1", "2", "3", "4"), corrected(update.copy(explanations = listOf("1", "2", "3", "4")))?.explanations
+        )
+        assertEquals(
+            explained.explanations, corrected(FlashcardRefreshResult(explained.id, FlashcardRefreshAction.KEEP))?.explanations
+        )
+    }
+
+    @Test
     fun groupsTheChangedCardsByThePageToReadAgain() {
         val states = mapOf(this.fromA.id to FlashcardSourceState.PAGE_CHANGED, this.fromB.id to FlashcardSourceState.CURRENT)
 

@@ -39,7 +39,8 @@ data class Flashcard(
     val wrongOptions: List<String> = emptyList(),
     val shortAnswer: String? = null,
     val sourcePageId: String? = null,
-    val sourceEditedAt: Instant? = null
+    val sourceEditedAt: Instant? = null,
+    val explanations: List<String> = emptyList()
 )
 
 data class NotionConnection(

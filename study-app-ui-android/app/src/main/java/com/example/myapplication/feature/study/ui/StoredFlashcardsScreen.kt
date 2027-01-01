@@ -333,7 +333,15 @@ internal fun FlashcardForm(
         subject.trim(), question.trim(), answer.trim(), id, chosenOptions,
         shortAnswer.trim().takeIf { isLongAnswer && it.isNotEmpty() }
     ).let { edited ->
-        if (original != null && edited == original.copy(sourcePageId = null, sourceEditedAt = null)) original else edited
+        when {
+            original == null -> edited
+            edited == original.copy(sourcePageId = null, sourceEditedAt = null, explanations = emptyList()) -> original
+            // The explanations were written for these exact texts; moving the card to another subject keeps them.
+            edited.question == original.question && edited.answer == original.answer &&
+                edited.wrongOptions == original.wrongOptions && edited.shortAnswer == original.shortAnswer ->
+                edited.copy(explanations = original.explanations)
+            else -> edited
+        }
     }
     val action = rememberLocalSaveAction(save = { onSave(card) }, onSaved = onDismiss)
 

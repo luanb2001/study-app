@@ -195,6 +195,12 @@ opcionais: ou se preenchem as três, ou nenhuma, com até 300 caracteres cada,
 diferentes entre si e da resposta. Quando a resposta passa de 300 caracteres, o
 formulário aceita também um **Resumo da resposta** de até 300.
 
+Os cartões criados pelo Gemini trazem uma explicação para cada alternativa, salva e
+sincronizada com o cartão. Na revisão, depois de confirmar, aparecem o motivo da
+alternativa certa e o da escolhida; **Por quê?** abre o das outras. Cartões sem
+explicação mostram só a resposta certa. Mudar a pergunta, a resposta ou as
+alternativas apaga as explicações; mudar só o assunto as mantém.
+
 O SQLite mantém o cartão e a alteração pendente na mesma transação. No vínculo do
 trial, a conta recebe os cartões atuais. Ao sincronizar dois dispositivos, edições
 concorrentes permitem escolher uma versão. Quando o servidor já excluiu o cartão,

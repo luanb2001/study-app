@@ -28,6 +28,25 @@ class FlashcardChoicesTest {
     }
 
     @Test
+    fun eachExplanationFollowsItsOptionWhenTheyAreShuffled() {
+        val reasons = mapOf(
+            "Mitocôndria" to "Faz a respiração celular.", "Ribossomo" to "Monta proteínas.",
+            "Lisossomo" to "Digere restos.", "Golgi" to "Empacota proteínas."
+        )
+        val explained = this.card.copy(explanations = reasons.values.toList())
+
+        for (seed in 0 until 20) {
+            val choices = checkNotNull(FlashcardChoiceBuilder.build(explained, seed))
+            assertEquals(choices.options.map { reasons[it] }, choices.explanations)
+        }
+
+        // Incomplete explanations are not shown, and the question still works.
+        val incomplete = checkNotNull(FlashcardChoiceBuilder.build(explained.copy(explanations = listOf("Só uma")), seed = 1))
+        assertTrue(incomplete.explanations.isEmpty())
+        assertEquals(4, incomplete.options.size)
+    }
+
+    @Test
     fun cardsWithoutValidOwnOptionsHaveNoChoices() {
         assertNull(FlashcardChoiceBuilder.build(Flashcard("O que é DNA?", "Material genético"), seed = 1))
         assertNull(
