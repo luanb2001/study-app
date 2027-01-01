@@ -46,6 +46,7 @@ O Study App ajuda a organizar assuntos, executar sessões Pomodoro, registrar es
 
 - O aplicativo é Android nativo, construído com Kotlin e Jetpack Compose.
 - O app segue o idioma do aparelho em português, espanhol e inglês; os demais idiomas usam inglês. Em Perfil → Configurações → Idioma é possível fixar um dos três. No Android 13 ou mais novo quem guarda a escolha é o sistema; antes disso, o app (`AppLanguageStore`). Textos lidos fora das telas, como em notificações, usam `AppLanguageStore.localizedContext`. Todo texto novo entra nos três arquivos: `values/strings.xml` (inglês, padrão), `values-pt` e `values-es`; o teste `TranslationsTest` confere. Conteúdo do usuário não é traduzido. O app não mostra texto vindo do servidor: traduz o `code` do erro, e guarda o código, não o texto. Datas usam `dateFormatter` e `appLocale` (`ui/components/DateFormats.kt`), com o formato em `strings.xml`; não fixe idioma nem texto visível no código.
+- O tema pode ser claro, escuro ou seguir o sistema, em Perfil → Configurações → Tema. A escolha fica no aparelho.
 - A navegação principal contém **Início**, **Calendário**, **Assuntos** e **Perfil**.
 - Cores, tipografia, espaçamentos, componentes e transições seguem o [design system](DESIGN_SYSTEM.md).
 - Nos formulários, ao tocar num campo, a tela rola para mantê-lo visível acima do teclado, com espaço para a mensagem de validação.
@@ -64,7 +65,7 @@ O Study App ajuda a organizar assuntos, executar sessões Pomodoro, registrar es
 
 O onboarding apresenta cinco temas: organização dos assuntos, foco com Pomodoro, revisões, planejamento e acompanhamento de progresso. É possível avançar, voltar, deslizar entre etapas ou pular. Ao terminar, o aplicativo salva a conclusão.
 
-Na primeira abertura após concluir o onboarding, o Android pode solicitar permissão para notificações (Android 13 ou superior). A navegação inferior permite alternar entre as quatro telas principais; o detalhe de um assunto mantém **Assuntos** selecionado. Tocar de novo na aba já selecionada, estando numa tela aberta a partir dela (por exemplo, o Pomodoro aberto pelo Início ou o detalhe de um assunto), volta à tela principal da aba. Na troca de aba, a tela nova desliza na ordem da barra inferior: uma aba à direita entra pela direita e uma à esquerda entra pela esquerda; telas empilhadas entram pela direita e, ao voltar (botão ou gesto), deslizam inteiras para a direita acompanhando o dedo, revelando a tela anterior; ao abrir um livro, a tela seguinte só aparece por esmaecimento.
+Na primeira abertura após concluir o onboarding, o Android pode solicitar permissão para notificações (Android 13 ou superior). A navegação inferior permite alternar entre as quatro telas principais; o detalhe de um assunto mantém **Assuntos** selecionado. Tocar de novo na aba já selecionada, estando numa tela aberta a partir dela (por exemplo, o Pomodoro aberto pelo Início ou o detalhe de um assunto), volta à tela principal da aba. Na troca de aba, a tela nova desliza na ordem da barra inferior: uma aba à direita entra pela direita e uma à esquerda entra pela esquerda; telas empilhadas entram pela direita e, ao voltar (botão ou gesto), deslizam inteiras para a direita acompanhando o dedo, revelando a tela anterior. A passagem do Início para a escolha de como revisar, e de Minha estante para o detalhe do assunto, usa só esmaecimento, na ida e na volta.
 
 Além das telas principais, os fluxos de navegação incluem iniciar estudo, registrar estudo realizado, agendar estudo e executar/retomar uma sessão Pomodoro.
 
@@ -93,27 +94,22 @@ interface indica o envio em andamento, as falhas com nova tentativa automática
 e oferece nova tentativa manual quando o envio termina com erro recuperável
 pelo usuário.
 
-### Livro abrindo
-
-Tocar em um livro pendente no Início, ou em **Revisar**, mostra o livro abrindo por cerca de 0,65 segundo e leva à escolha de como revisar. **Abrir**, em Minha estante, faz o mesmo e leva ao detalhe do assunto. Se o livro não estiver na tela, ela abre direto. Voltar durante a animação cancela a abertura. Com as animações do sistema desligadas, a tela abre direto.
-
 ### Minha estante e histórico por assunto
 
-A tela **Assuntos** mostra **Minha estante**: cada assunto estudado é um livro em pé, guardado no mês ou na semana em que foi estudado. O livro aparece em todos os meses ou semanas com estudo, com o tempo daquele bloco.
+A tela **Assuntos** mostra **Minha estante**: cartões por período, cada um com os assuntos estudados nele, o tempo de cada assunto e o total. Um assunto aparece em todos os períodos em que foi estudado, com o tempo daquele período. Os textos do app ainda chamam os assuntos de livros.
 
-- A estante tem blocos fixos, em ordem de data, com o nome do período e a quantidade de assuntos na madeira. Blocos sem estudo continuam no lugar, vazios.
-  - **Tudo**: uma estante por ano, de janeiro a dezembro, com o ano mais novo em cima. O ano atual aparece sempre; os outros, só se tiverem estudos. É o estado inicial.
-  - **Ano**: os últimos 12 meses, contando o atual. **6 meses** e **3 meses** seguem a mesma regra.
+- Os filtros definem os cartões mostrados, em ordem de data:
+  - **Tudo**: os meses de cada ano, com o ano mais novo em cima. É o estado inicial.
+  - **Ano**, **6 meses** e **3 meses**: os últimos 12, 6 ou 3 meses, contando o atual.
   - **Mês**: as últimas 4 semanas, de 7 dias cada, terminando hoje. **Semana**: os últimos 7 dias.
-- O bloco mais cheio define a quantidade de fileiras e o tamanho dos livros de toda a estante. Os livros diminuem até um mínimo; depois disso, a estante cresce.
-- Em **Tudo**, **Ano**, **6 meses** e **3 meses**, tocar em qualquer ponto de um mês com estudos abre aquele mês dividido em quatro semanas: 1–7, 8–14, 15–21 e 22 até o fim. **Voltar** retorna ao período anterior.
-- No mês aberto, em **Mês** e em **Semana**, tocar em um livro mostra nome, tempo de estudo no bloco, próxima revisão e etapa do ciclo. **Abrir** leva ao detalhe do assunto.
-- Nessas três visões, uma fita marca os assuntos com revisão para hoje ou, em outra cor, atrasada. Ela fica só no livro mais recente de cada assunto, e a legenda acima da estante diz quantos são.
-- A largura do livro cresce com os minutos estudados no bloco, até um limite. A altura varia só pela aparência.
-- As cores seguem a ordem dos assuntos e não têm significado.
-- No topo, os ícones abrem a coleção de flashcards, a busca, que lista todos os assuntos em ordem alfabética, e o registro de estudo.
+- Meses sem estudos não aparecem. Semanas sem estudos aparecem como uma linha curta.
+- **Abrir o mês** divide aquele mês em quatro semanas: 1–7, 8–14, 15–21 e 22 até o fim. **Voltar** retorna ao período anterior.
+- Tocar em um assunto, em qualquer período, mostra um painel com o nome, o tempo de estudo no período, a próxima revisão e a etapa do ciclo. Tocar de novo fecha o painel. **Abrir** leva ao detalhe do assunto.
+- Um anel mostra a etapa do ciclo, de 1 a 4, nos assuntos que têm revisão.
+- Uma etiqueta marca os assuntos com revisão para hoje ou atrasada, só no período mais recente de cada assunto. No mês aberto, em **Mês** e em **Semana**, o topo mostra quantos são.
+- No topo ficam os ícones da coleção de flashcards e do registro de estudo, e a busca, que lista todos os assuntos em ordem alfabética.
 
-O detalhe do assunto mostra os registros do mais recente para o mais antigo, com data, descrição, sessões e duração. Um registro pode ser apagado após confirmação. A exclusão é permanente no histórico local. Se era o último registro daquele assunto, o calendário de revisão do assunto também é removido; se ainda houver outros registros, a revisão é mantida.
+O detalhe do assunto tem as abas **Visão geral**, **Histórico**, que vem aberta, e **Revisões**, além de atalhos para registrar, começar e agendar um estudo. O histórico mostra os registros do mais recente para o mais antigo, com data, descrição, sessões e duração. Um registro pode ser apagado após confirmação. A exclusão é permanente no histórico local. Se era o último registro daquele assunto, o calendário de revisão do assunto também é removido; se ainda houver outros registros, a revisão é mantida.
 
 ### Começar estudo
 
@@ -135,7 +131,6 @@ Uma sessão Pomodoro possui um assunto, duração de estudo, duração de interv
 - A configuração fica bloqueada enquanto há uma sessão ativa ou pausada. **Resetar** descarta a sessão e libera a configuração.
 - Só pode haver uma sessão Pomodoro global por vez. As ações para iniciar estudo ficam indisponíveis enquanto outra sessão estiver ativa; se uma navegação tentar iniciar outra, o aplicativo abre a sessão já existente.
 - A contagem usa o relógio monotônico do Android e continua sendo gerida por um serviço em primeiro plano, inclusive quando a tela do app não está aberta.
-- A tela Início, o cronômetro e a janela flutuante acompanham a mesma sessão da conta ou do período sem conta. O app aguarda a leitura inicial antes de liberar a navegação e oferece **Tentar novamente** se a leitura falhar.
 - Início, cronômetro e janela flutuante mostram a mesma sessão do dispositivo ou da conta em uso. Ao abrir o app, a navegação aguarda a leitura da sessão. Se essa leitura falhar, a tela oferece **Tentar novamente**.
 - O usuário pode pausar, retomar, resetar ou sair da tela. Sair da tela não encerra a sessão.
 - O nome do assunto ocupa até duas linhas acima do cronômetro. Os dígitos do tempo têm largura fixa, e o anel acompanha a largura da tela, até 260 dp. A partir de 100 minutos, o tempo usa um tamanho menor para caber no anel.
@@ -177,55 +172,124 @@ O intervalo de 60 dias se repete indefinidamente. Ao concluir uma revisão, o ap
 
 Uma revisão está pendente quando sua data é hoje ou anterior. Datas anteriores a hoje são exibidas como atrasadas; revisões vencendo hoje são exibidas como revisão do dia. O plano da tela **Início** ordena as revisões pela data de vencimento.
 
-Em **Assuntos → Flashcards**, é possível criar, consultar, editar e apagar
-cartões manualmente, inclusive offline. O SQLite mantém o cartão e a alteração
-pendente na mesma transação. No vínculo do trial, a conta recebe os cartões
-atuais. Ao sincronizar dois dispositivos, edições concorrentes permitem escolher
-uma versão. Quando o servidor já excluiu o cartão, a resolução aplica a exclusão.
+### Coleção de flashcards
 
-Com uma conta autenticada, **Gerar flashcards** aceita um assunto de até
-120 caracteres e um texto opcional de até 2.000 caracteres. O app envia
-somente o assunto e o texto informado à API HTTPS. A tela informa que o
-backend usa o Gemini Free e que o conteúdo pode ser usado pelo Google para
-melhorar seus produtos. Falhas de conexão permitem nova tentativa. Ao
-receber HTTP 429, a tela aguarda o prazo de `Retry-After` para habilitá-la.
-**Gerar com estudos salvos** permite escolher um assunto e conferir os
-registros que serão enviados antes de confirmar. Cada registro inclui data,
-descrição, duração e quantidade de sessões; o ID local não é enviado. São
-incluídos até 100 estudos recentes com descrição, limitados a 8.000 caracteres
-de conteúdo. A geração usa Gemini Free e abre as sugestões no editor existente.
-**Gerar cartões das anotações** continua disponível offline e pede um assunto com
-estudos registrados. Os cartões são montados no aparelho, sem IA, a partir dos
-estudos desse assunto: frases como "X é Y", "X: Y" ou "X significa Y" viram a
-pergunta sobre X; outras frases com cinco ou mais palavras viram uma lacuna com a
-palavra mais específica escondida; cada estudo com resumo gera uma pergunta sobre
-o que foi estudado naquela data; e um cartão resume quantos estudos, sessões e
-minutos o assunto teve e em que período. Sem resumos suficientes, completam-se
-três cartões de reflexão sobre o assunto. Sem histórico, a ação fica desabilitada.
+Em **Assuntos → Flashcards**, a tela lista em ordem alfabética os assuntos com
+cartões, estudos ou páginas do Notion vinculadas. Cada um mostra a quantidade de
+cartões, quantos a próxima revisão traz e quantas páginas estão vinculadas, com um
+atalho para revisar. O destaque do topo soma esses cartões e começa pelo primeiro
+assunto. A contagem "para hoje" vem dos cartões difíceis e dos ainda não
+revisados; ela não depende da data do calendário.
 
-Na geração a partir de estudos, o usuário também pode usar anotações do Notion.
-Ele conecta até dez contas ou workspaces pela autorização oficial, no navegador,
-e escolhe uma conexão para cada geração. A lista mostra o workspace e o
-proprietário informado pelo Notion. Quando há uma única conexão, ela já aparece
-escolhida. A busca é pelo título e mostra só páginas liberadas na autorização.
+Tocar em um assunto abre a tela dele, com:
 
-O usuário seleciona até cinco páginas e precisa conferir o texto antes de
-confirmar. Trocar de conexão limpa as páginas escolhidas; mudar a seleção exige
-nova prévia. O backend relê as páginas e envia apenas títulos e textos ao Gemini.
-Os tokens do Notion ficam cifrados no servidor e não chegam ao Android. O
-conteúdo pode ser truncado; anexos, comentários e texto de imagens não são
-importados. A tela explica que o conteúdo revisado seguirá ao Google Gemini Free.
+- **Revisar agora**, disponível quando há cartões ou uma conta para gerar perguntas;
+- **Novo cartão** e o menu **Gerar**;
+- **Fontes do Notion**, com as páginas vinculadas;
+- a lista de cartões. Tocar em um cartão mostra a resposta, as alternativas
+  erradas, **Editar** e a exclusão.
+
+Criar, consultar, editar e apagar cartões funciona offline. A pergunta aceita até
+500 caracteres e a resposta, até 2.000. As três alternativas erradas são
+opcionais: ou se preenchem as três, ou nenhuma, com até 300 caracteres cada,
+diferentes entre si e da resposta. Quando a resposta passa de 300 caracteres, o
+formulário aceita também um **Resumo da resposta** de até 300.
+
+O SQLite mantém o cartão e a alteração pendente na mesma transação. No vínculo do
+trial, a conta recebe os cartões atuais. Ao sincronizar dois dispositivos, edições
+concorrentes permitem escolher uma versão. Quando o servidor já excluiu o cartão,
+a resolução aplica a exclusão.
+
+### Gerar flashcards
+
+O menu **Gerar** oferece três caminhos. Os dois primeiros exigem uma conta e usam
+o Gemini Free por meio do backend:
+
+- **Dos estudos e páginas do assunto** mostra os registros que serão enviados
+  antes de confirmar. Cada registro inclui data, descrição, duração e quantidade
+  de sessões; o ID local não é enviado. São incluídos até 100 estudos recentes com
+  descrição, limitados a 8.000 caracteres. As páginas vinculadas já vêm
+  escolhidas e bastam como material, mesmo sem estudos com descrição.
+- **Colar um texto** aceita um assunto de até 120 caracteres e um texto opcional de
+  até 2.000. A lista de assuntos tem o mesmo caminho em **Gerar cartões de um
+  texto**, que permite um assunto novo.
+- **Gerar cartões das anotações** funciona offline e sem conta, a partir dos
+  estudos do assunto: frases como "X é Y", "X: Y" ou "X significa Y" viram a
+  pergunta sobre X; outras frases com cinco ou mais palavras viram uma lacuna com a
+  palavra mais específica escondida; cada estudo com resumo gera uma pergunta sobre
+  o que foi estudado naquela data; e um cartão resume quantos estudos, sessões e
+  minutos o assunto teve e em que período. Sem resumos suficientes, completam-se
+  três cartões de reflexão sobre o assunto.
+
+As telas informam que o conteúdo enviado pode ser usado pelo Google para melhorar
+seus produtos. Os cartões são gerados no idioma do app. Falhas de conexão permitem
+nova tentativa. Ao receber HTTP 429, a tela aguarda o prazo de `Retry-After` para
+habilitá-la.
+
+Na geração pelos estudos e páginas, o usuário escolhe **Quantas perguntas**:
+
+| Opção | Gerações usadas |
+|---|---|
+| Até 10 (padrão) | 1 |
+| Até 20 | 1 |
+| Até 30 | 2 |
+| Todo o conteúdo, até 60 cartões | 1 a 3, conforme o tamanho do material |
+
+O servidor estima quantas perguntas o material comporta, cerca de uma a cada 250
+caracteres, sem usar o Gemini nem a cota. **Até 20** e **Até 30** ficam desativadas
+quando o conteúdo é pouco. A tela mostra as gerações gratuitas que restam no dia e
+avisa quando podem não bastar. O limite é de dez por dia, somadas todas as contas
+do servidor. Se uma parte posterior falhar, os cartões já gerados seguem para a
+conferência, com o motivo e quantas partes foram feitas.
+
+Os cartões gerados começam selecionados no editor. É possível editar, desmarcar ou
+remover cada um. **Salvar selecionados** adiciona os cartões escolhidos e suas
+alterações pendentes em uma única transação SQLite. Cancelar descarta o rascunho e
+preserva a coleção.
+
+### Páginas do Notion
+
+Cada assunto aceita até cinco páginas do Notion, de uma ou várias contas
+conectadas. O vínculo é feito em **Fontes do Notion**, na tela do assunto em
+Flashcards ou em **Começar estudo**, e também ao gerar pelos estudos e páginas. Ele
+fica no SQLite e é sincronizado com a conta. As próximas gerações e revisões do
+assunto releem as páginas vinculadas.
+
+A busca é pelo título e mostra só páginas liberadas na autorização. Uma página nova
+precisa ter o texto conferido antes de ser vinculada ou usada. O backend relê as
+páginas e envia apenas títulos e textos ao Gemini. O conteúdo pode ser truncado;
+anexos, comentários e texto de imagens não são importados. Os tokens do Notion
+ficam cifrados no servidor e não chegam ao Android.
+
+As contas ficam em **Perfil → Configurações → Contas do Notion**, que aparece só com
+uma conta do Study App. São até dez, conectadas pela autorização oficial, no
+navegador. A tela mostra o workspace, o proprietário e quantas páginas e assuntos
+usam cada conta. **Desconectar** pede confirmação, informa as páginas afetadas e
+remove somente aquela conexão; estudos e flashcards permanecem. As páginas de uma
+conta desconectada aparecem como **Conta desconectada**. Sem rede, a tela mostra a
+última lista carregada desde que o app foi aberto e desativa as ações. Na escolha
+de páginas, só a primeira conta pode ser conectada ali mesmo.
 
 Cancelamento, prazo expirado, falha de rede e acesso encerrado pelo Notion têm
-mensagens próprias e permitem tentar ou conectar novamente. **Desconectar** pede
-confirmação e remove somente a conexão indicada; estudos, flashcards e as outras
-conexões permanecem.
+mensagens próprias e permitem tentar ou conectar novamente.
 
-Os cartões gerados começam selecionados no editor. É possível editar a
-pergunta e a resposta, desmarcar ou remover cada cartão. **Salvar
-selecionados** adiciona os cartões escolhidos e suas alterações pendentes
-em uma única transação SQLite. Cancelar descarta o rascunho e preserva a
-coleção.
+### Atualizar cartões quando a página muda
+
+Um cartão gerado de uma página do Notion guarda a página de origem e a data da
+última edição dela. Ao abrir a tela do assunto, o app consulta essas datas, no
+máximo uma vez por hora por página e sem usar o Gemini, e marca os cartões com
+**A página mudou** ou **Sem acesso à página**. Sem rede, nada é marcado.
+
+O botão de atualizar envia os cartões marcados ao Gemini, em uma chamada por página
+a cada 20 cartões. Para cada cartão, a resposta é manter, corrigir ou remover. A
+conferência mostra o antes e o depois, com tudo marcado, e só altera o que for
+confirmado. Os corrigidos mantêm o histórico de revisão. Os desmarcados ficam como
+estão e só voltam a ser sinalizados se a página mudar de novo. Com a cota esgotada
+ou sem rede, os cartões continuam marcados.
+
+Um cartão alterado à mão perde a origem e não é mais sinalizado.
+
+### Revisão com flashcards
 
 Ao abrir uma revisão pelo **Início**, o usuário escolhe entre Pomodoro (25/5 minutos, quatro sessões) e flashcards.
 
@@ -233,7 +297,7 @@ A revisão com flashcards monta os cartões ao abrir, sem passar pelo editor:
 
 1. Cartões avaliados por último como **Errei** ou **Difícil** voltam primeiro, em até metade da revisão.
 2. Em seguida entram os cartões salvos do assunto que ainda não foram revisados.
-3. O que faltar é gerado pelo Gemini Free com as descrições dos estudos, evitando as perguntas já salvas. Os cartões novos entram na coleção.
+3. O que faltar é gerado pelo Gemini Free com as descrições dos estudos e as páginas do Notion vinculadas, evitando as perguntas já salvas. Os cartões novos entram na coleção.
 4. Se a geração falhar ou vier incompleta, cartões salvos avaliados como **Fácil** completam a revisão, começando pelos menos recentes. Um aviso informa a falha.
 
 A revisão começa pelos cartões dos passos 1 e 2 enquanto as perguntas novas são geradas; elas entram depois deles. Se os cartões disponíveis acabarem antes, é possível esperar ou tocar em **Continuar sem perguntas novas**. As perguntas geradas depois disso ficam na coleção.
@@ -246,15 +310,22 @@ A primeira revisão de cada assunto tem dez perguntas. Ao terminar, a quantidade
 
 O mesmo critério define o calendário: um terço de **Errei** volta ao primeiro intervalo, metade de **Errei** ou **Difícil** mantém o intervalo e os demais casos avançam. Num assunto ainda sem calendário, a primeira revisão fica para o dia seguinte, qualquer que seja o resultado. A conclusão é gravada uma única vez, com as avaliações, a quantidade, a revisão e o registro de estudo na mesma transação. Sair antes do fim pede confirmação quando há respostas, não altera o calendário, e os cartões gerados ficam para a próxima vez. A barra inferior fica oculta durante a revisão.
 
-Em **Assuntos → Flashcards**, **Revisar este assunto** abre a mesma revisão. Antes da data prevista, ela salva as avaliações e a quantidade, mas mantém a data e o intervalo do calendário.
+Em **Assuntos → Flashcards**, **Revisar agora** e os atalhos da lista abrem a mesma revisão. Antes da data prevista, ela salva as avaliações e a quantidade, mas mantém a data e o intervalo do calendário.
 
 Toda revisão com flashcards concluída entra no histórico como uma sessão, sem resumo, e conta nos dias seguidos e nas horas do mês. O tempo soma a permanência em cada cartão, com limite de três minutos por cartão, arredondada para minutos, com mínimo de um. Por não ter resumo, o registro não é enviado como material ao gerar perguntas.
 
-As páginas do Notion autorizadas em **Gerar com estudos salvos** são lembradas por assunto neste aparelho e relidas nas revisões seguintes. Se a conexão não existir mais, a geração usa só os estudos. **Como seus dados são usados**, na tela de escolha, informa quais dados são enviados. Avaliações, quantidade e páginas lembradas ficam no aparelho e não são sincronizadas.
+Se a conexão de uma página do Notion não existir mais, a geração usa só os estudos. **Como seus dados são usados**, na tela de escolha, informa quais dados são enviados. Avaliações e quantidade de perguntas ficam no aparelho e não são sincronizadas.
 
 Sem conta, a revisão usa os cartões salvos do assunto. Se não houver nenhum, o app abre os flashcards das anotações, montados como em **Gerar cartões das anotações** (até dez cartões), que não alteram o calendário nem o histórico.
 
-Cada cartão mostra primeiro a pergunta; depois de revelar a resposta, o usuário avalia com **Errei**, **Difícil** ou **Fácil**.
+Cada pergunta mostra quatro alternativas, uma delas certa. O usuário escolhe, pode trocar e confirma:
+
+- Se acertar, avalia com **Acertei com dúvida**, que conta como **Difícil**, ou **Foi fácil**, que conta como **Fácil**.
+- Se errar, o app mostra a certa e o cartão conta como **Errei**.
+
+Quando a resposta tem mais de 300 caracteres, a alternativa certa é o resumo dela, e a resposta completa aparece depois de confirmar. Cartões sem alternativas recebem do Gemini as três erradas, e o resumo quando necessário, ao entrar em uma revisão com conta e permissão; o resultado é salvo e sincronizado. Se não houver alternativas válidas, o app mostra a pergunta, revela a resposta e pede a avaliação com **Errei**, **Difícil** ou **Fácil**. As alternativas nunca vêm de outros cartões.
+
+Ao terminar, **Continuar com mais** oferece até dez cartões salvos que ainda não apareceram: primeiro os nunca revisados, depois os avaliados como **Errei** ou **Difícil**. Nenhuma pergunta é gerada para essa parte. Cada parte entra no histórico como uma revisão própria e não altera a quantidade da próxima. **Parar por hoje** encerra. Sem cartões para continuar, aparece só a conclusão.
 
 Para criar uma revisão, o app calcula o ID pela conta e pelo assunto, ignorando espaços nas extremidades e diferenças entre maiúsculas e minúsculas. Quando já existe uma revisão para o assunto na conta, o app reaproveita o ID salvo.
 
@@ -293,17 +364,20 @@ Quando há vários itens em um dia, a grade do mês mostra marcadores resumidos;
 
 ## 8. Início e indicadores de progresso
 
-A tela **Início** mostra as revisões pendentes como livros deitados, com a mais atrasada no topo. Aparecem quatro; **Mostrar mais** exibe as demais. Tocar em um livro, ou no botão principal para o primeiro deles, abre a revisão. Sem revisões pendentes, o botão principal começa um estudo livre.
+A tela **Início** mostra em destaque a revisão pendente mais atrasada, com a etapa do ciclo e a situação. Tocar no assunto ou no botão **Revisar** abre a escolha de como revisar; **Estudo livre** começa outro estudo. Sem revisões pendentes, o destaque oferece só o estudo livre. As demais pendentes ficam numa lista logo abaixo, com quatro visíveis; **Mostrar mais** exibe as outras.
 
-Abaixo ficam **Estudo livre**; **Sua semana**, com os dias de segunda a domingo em que houve estudo, os dias seguidos, o tempo e as sessões da semana; os **Estudos agendados** para hoje ou depois, com **Agendar**, ou uma mensagem quando não há nenhum; e até três **Próximas revisões** depois de hoje, com a data. Com uma sessão Pomodoro aberta, ela aparece acima dos livros, e as ações para começar outro estudo ficam indisponíveis.
+Depois ficam **Sua semana**, com os dias de segunda a domingo em que houve estudo, os dias seguidos, o tempo e as sessões da semana; os **Estudos agendados** para hoje ou depois, com **Agendar**, ou uma mensagem quando não há nenhum; e até três **Próximas revisões** depois de hoje, com a data. Com uma sessão Pomodoro aberta, ela ocupa o lugar do destaque, todas as revisões pendentes vão para a lista, e as ações para começar outro estudo ficam indisponíveis.
 
 O resumo de progresso fica no **Perfil** e apresenta:
 
 - **Dias seguidos**: sequência de datas com pelo menos um registro, contando a partir de hoje se houve estudo hoje ou, na ausência dele, a partir de ontem. Se nenhuma dessas datas tiver estudo, o valor é zero.
 - **Este mês**: soma dos minutos registrados no mês e ano atuais, convertida para horas inteiras por divisão por 60 (a fração de hora é descartada).
 - **Assuntos**: quantidade de nomes distintos, ignorando diferenças entre maiúsculas e minúsculas.
+- **Sessões** e **revisões**: total de sessões registradas e quantidade de assuntos com revisão no calendário.
 
 ## 9. Perfil e atividade anual
+
+**Configurações**, no topo do Perfil, reúne tema, idioma, notificações (abre as configurações do Android), contas do Notion, informações do app e as ações de conta. Sem conta, o Perfil mostra os dias restantes do período e o botão para criar uma.
 
 O Perfil apresenta um calendário anual de atividade. Cada dia soma a quantidade de sessões informada nos registros daquele dia e ano — não o número de registros nem os minutos.
 
@@ -322,7 +396,8 @@ O cronômetro Pomodoro usa uma notificação contínua separada, que indica a fa
 
 ## 11. Persistência e limites atuais
 
-Estudos, agendamentos, revisões, versões de sincronização, conflitos e fila de
+Estudos, agendamentos, revisões, flashcards, vínculos com páginas do Notion,
+versões de sincronização, conflitos e fila de
 alterações são armazenados em SQLite. Na primeira inicialização após a
 atualização, estudos, agendamentos e revisões do armazenamento JSON anterior
 são importados. O identificador local usa o Android ID, disponível sem
@@ -349,17 +424,19 @@ a sessão pausada normalmente; o vencimento não apaga dados locais.
 
 Ao abrir o app, a navegação aguarda a leitura da sessão de conta em segundo
 plano. Se a leitura falhar, **Tentar novamente** consulta o estado salvo. Uma
-troca de conta abre o Início do novo proprietário. Ao tocar em **Sair da
-conta**, o app indica o andamento e confere se a sessão ainda é a mesma. Uma
+troca de conta abre o Início do novo proprietário. **Sair da conta**, em
+**Perfil → Configurações**, pede confirmação. Depois dela, o app indica o andamento e confere se a sessão ainda é a mesma. Uma
 falha permite repetir a saída. A saída confirmada volta ao trial se estiver
 vigente ou à tela de autenticação se o prazo tiver vencido.
 
-Em **Perfil → Configurações → Excluir conta**, a confirmação informa a perda
-dos dados pendentes e exige a senha atual. O Android tenta renovar um token
+Em **Perfil → Configurações → Excluir conta**, a confirmação informa o que será
+apagado, inclusive os dados ainda não sincronizados. O botão só é liberado com a
+palavra **EXCLUIR** digitada, no idioma do app, e a senha atual. O Android tenta renovar um token
 de acesso vencido. Se a renovação for recusada, é necessário entrar novamente.
 A exclusão exige conexão e só começa a limpeza local após o servidor retornar
 HTTP 204. A limpeza encerra a sessão da conta, cancela sua sincronização e
-remove estudos, agendamentos, revisões, fila, metadados e Pomodoro do aparelho.
+remove estudos, agendamentos, revisões, flashcards, vínculos com páginas do Notion,
+fila, metadados e Pomodoro do aparelho.
 Se ela falhar, pode ser retomada ao abrir o app ou pela opção **Tentar
 novamente**. A confirmação de sucesso aparece quando a limpeza termina.
 
@@ -392,7 +469,8 @@ chamada espera o servidor iniciar. Ao abrir ou voltar ao app, ele consulta
 se o servidor não respondeu nos últimos 8 minutos, o app consulta `/health`
 repetidamente, por até 150 segundos, e só então envia o pedido. Assim, um pedido
 que altera dados não é repetido. Se o servidor não acordar nesse prazo, o pedido
-não é enviado e a tela informa a falha de conexão. Na tela de conta, depois de 3
+não é enviado e a tela informa a falha de conexão. Quando o aparelho está sem
+rede, o app não faz essa espera e mostra logo o erro. Na tela de conta, depois de 3
 segundos de espera, o app avisa que o servidor está ligando. A consulta prévia
 só vale para endereços HTTPS; servidores locais e de teste não a recebem. Códigos expiram em 15 minutos. Esquecer ou perder o refresh token
 exige novo login.
@@ -401,9 +479,10 @@ Ao atingir o limite de autenticação, o app pede que o usuário aguarde antes
 de tentar de novo. Se o limite atingir uma renovação em segundo plano, o
 WorkManager tenta outra vez e preserva a sessão local e a fila de estudos.
 
-O endereço da API em debug é `http://10.0.2.2:8080` (emulador Android).
-O release usa a API de teste publicada em `https://study-app-api-t23.onrender.com`.
-A propriedade Gradle `studyAppApiBaseUrl` permite configurar outra URL HTTPS.
+Os builds debug e release usam a API publicada em
+`https://study-app-api-4rkr.onrender.com`. A propriedade Gradle
+`studyAppApiBaseUrl` permite configurar outra URL; o release aceita só HTTPS. Para
+um backend local no emulador, use `http://10.0.2.2:8080` no build debug.
 O [roteiro da T24](../docs/operations/T24.md) descreve a assinatura e a
 instalação da edição pessoal **Study App**. O manifesto permite HTTP
 sem TLS apenas no build debug. A identidade e
@@ -436,9 +515,9 @@ Consulte o racional e as consequências no
   `gradle/gradle-daemon-jvm.properties`. No primeiro build, o Gradle pode baixar
   essa distribuição. Não configure o Gradle para usar um runtime/JRE sem `jlink`;
   isso causa falha ao transformar os módulos do Android SDK.
-- `applicationId`: `com.example.myapplication`
+- `applicationId`: `com.example.myapplication`; a instalação pessoal (`-PstudyAppPersonalInstall=true`) usa o sufixo `.personal`
 - Versão declarada: `1.0.1` (`versionCode` 2)
 - Android mínimo: API 26
 - SDK alvo e de compilação: API 37
 - Interface: Jetpack Compose com Material 3
-- Permissões declaradas: vibração, notificações, recebimento de inicialização do dispositivo, serviço em primeiro plano e tipo especial de serviço em primeiro plano.
+- Permissões declaradas: internet, estado da rede, vibração, notificações, recebimento de inicialização do dispositivo, serviço em primeiro plano e tipo especial de serviço em primeiro plano.
