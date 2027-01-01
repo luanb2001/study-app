@@ -4520,3 +4520,28 @@ pelo usuário em 2026-12-31.
 
 **Estado: T49b implementada; T49 concluída no código, com a publicação pendente.
 Próxima tarefa recomendada: publicar o backend no Render.**
+
+---
+
+## Manutenção — Documentação do funcionamento atualizada
+
+Pedido do usuário em 2027-01-01. Só documentação; nenhum código mudou.
+
+### Alterações
+
+- `study-app-ui-android/APP_RULES.md`: Início e Minha estante conforme o redesign;
+  flashcards por assunto, geração e quantidade de perguntas, páginas e contas do
+  Notion, atualização de cartões, múltipla escolha e continuação da revisão (T36 e
+  T39 a T44); confirmação de saída e exclusão (T37); erro sem rede (T38); tema;
+  endereço da API nos builds debug e release.
+- `docs/SYSTEM_DESIGN.md` e `.html`: funcionalidades, dados, rotas, limites da IA,
+  Notion, migrações até a V11 e variáveis. O ensaio de hospedagem de dezembro de
+  2026 foi mantido como registro.
+
+### Verificação
+
+- Textos conferidos com o código do app e do backend. O HTML foi gerado do Markdown
+  e tem o mesmo conteúdo. Nenhum build ou teste foi executado.
+
+**Estado: concluído. Próxima tarefa recomendada: publicar o
+backend no Render.**
