@@ -199,6 +199,39 @@ class FlashcardReviewUiTest : OfflineStudyUiTest() {
     }
 
     @Test
+    fun explainsTheRightAndTheChosenOptionAndOpensTheOthersOnRequest() {
+        val card = StoredFlashcard(
+            this.subject, "Unidade de força?", "Newton", wrongOptions = listOf("Pascal", "Joule", "Watt"),
+            explanations = listOf("Motivo newton", "Motivo pascal", "Motivo joule", "Motivo watt")
+        )
+        runBlocking { assertTrue(this@FlashcardReviewUiTest.studyRepository.saveGeneratedFlashcards(listOf(card))) }
+        this.generator.failure = FlashcardGenerationError.REMOTE
+
+        this.launch { scenario ->
+            this.awaitVisible(this.context.getString(R.string.flashcard_progress, 1, 1))
+            this.assertNotVisible("Motivo newton")
+            this.click("Pascal", scroll = true)
+            this.click(this.context.getString(R.string.flashcard_confirm_choice))
+            this.awaitVisible("Motivo newton", scroll = true)
+            this.awaitVisible("Motivo pascal", scroll = true)
+            this.awaitVisible(this.context.getString(R.string.flashcard_choice_wrong_help))
+            this.assertNotVisible("Motivo joule")
+
+            this.click("Joule", scroll = true)
+            this.awaitVisible("Motivo joule", scroll = true)
+            this.assertNotVisible("Motivo watt")
+            scenario.recreate()
+            this.show(scenario)
+            this.awaitVisible("Motivo joule", scroll = true)
+            this.click("Joule", scroll = true)
+            this.assertNotVisible("Motivo joule")
+
+            this.click(this.context.getString(R.string.flashcard_next))
+            this.awaitVisible(this.context.getString(R.string.flashcards_completed_title))
+        }
+    }
+
+    @Test
     fun olderCardsGetTheirOwnWrongOptionsOnceAndTheOthersKeepRevealing() {
         val long = "x".repeat(301)
         val old = listOf(

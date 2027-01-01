@@ -77,6 +77,13 @@ fun RejectedSyncChangeDialog(
         ?.takeIf { it.optString("answer").trim() == payload.optString("answer").trim() }
         ?.let { payload.put("shortAnswer", it.getString("shortAnswer")) }
 
+    // The explanations were written for this question and this answer.
+    change.payload
+        ?.takeIf { change.entityType == StudyDatabase.FLASHCARD }
+        ?.takeIf { original -> listOf("question", "answer").all { original.optString(it).trim() == payload.optString(it).trim() } }
+        ?.optJSONArray("explanations")
+        ?.let { payload.put("explanations", it) }
+
     val action = rememberLocalSaveAction(
         save = { onResolve(if (confirmDiscard) null else payload) },
         onSaved = onDismiss

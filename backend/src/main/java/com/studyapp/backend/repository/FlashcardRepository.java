@@ -20,14 +20,16 @@ import java.util.UUID;
 public class FlashcardRepository {
     private static final TypeReference<List<String>> OPTIONS = new TypeReference<>() {};
     private static final String COLUMNS =
-            "id, subject, question, answer, wrong_options, short_answer, source_page_id, source_edited_at";
+            "id, subject, question, answer, wrong_options, short_answer, source_page_id, source_edited_at, "
+                    + "explanations";
 
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
     private final RowMapper<StoredFlashcard> flashcardRow = (row, index) -> new StoredFlashcard(
             row.getObject("id", UUID.class), row.getString("subject"), row.getString("question"),
             row.getString("answer"), this.readOptions(row.getString("wrong_options")), row.getString("short_answer"),
-            row.getString("source_page_id"), this.readInstant(row.getObject("source_edited_at", OffsetDateTime.class)));
+            row.getString("source_page_id"), this.readInstant(row.getObject("source_edited_at", OffsetDateTime.class)),
+            this.readOptions(row.getString("explanations")));
 
     public FlashcardRepository(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
         this.jdbcTemplate = jdbcTemplate;
@@ -37,11 +39,12 @@ public class FlashcardRepository {
     public void insert(String userId, StoredFlashcard flashcard) {
         this.jdbcTemplate.update("""
                 INSERT INTO flashcards (id, user_id, subject, subject_key, question, answer, wrong_options, short_answer,
-                                        source_page_id, source_edited_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                        source_page_id, source_edited_at, explanations)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, flashcard.id(), userId, flashcard.subject(), SubjectKey.of(flashcard.subject()),
                 flashcard.question(), flashcard.answer(), this.writeOptions(flashcard.wrongOptions()),
-                flashcard.shortAnswer(), flashcard.sourcePageId(), this.writeInstant(flashcard.sourceEditedAt()));
+                flashcard.shortAnswer(), flashcard.sourcePageId(), this.writeInstant(flashcard.sourceEditedAt()),
+                this.writeOptions(flashcard.explanations()));
     }
 
     public List<StoredFlashcard> list(String userId) {
@@ -66,11 +69,12 @@ public class FlashcardRepository {
     public boolean update(String userId, StoredFlashcard flashcard) {
         return this.jdbcTemplate.update("""
                 UPDATE flashcards SET subject = ?, subject_key = ?, question = ?, answer = ?, wrong_options = ?,
-                       short_answer = ?, source_page_id = ?, source_edited_at = ?
+                       short_answer = ?, source_page_id = ?, source_edited_at = ?, explanations = ?
                 WHERE user_id = ? AND id = ?
                 """, flashcard.subject(), SubjectKey.of(flashcard.subject()), flashcard.question(),
                 flashcard.answer(), this.writeOptions(flashcard.wrongOptions()), flashcard.shortAnswer(),
-                flashcard.sourcePageId(), this.writeInstant(flashcard.sourceEditedAt()), userId, flashcard.id()) == 1;
+                flashcard.sourcePageId(), this.writeInstant(flashcard.sourceEditedAt()),
+                this.writeOptions(flashcard.explanations()), userId, flashcard.id()) == 1;
     }
 
     public boolean delete(String userId, UUID id) {

@@ -10,12 +10,14 @@ public record StoredFlashcard(UUID id, String subject, String question, String a
         @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> wrongOptions,
         @JsonInclude(JsonInclude.Include.NON_NULL) String shortAnswer,
         @JsonInclude(JsonInclude.Include.NON_NULL) String sourcePageId,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Instant sourceEditedAt) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Instant sourceEditedAt,
+        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> explanations) {
     public StoredFlashcard {
         subject = subject.strip();
         question = question.strip();
         answer = answer.strip();
         wrongOptions = wrongOptions == null ? List.of() : wrongOptions.stream().map(String::strip).toList();
+        explanations = explanations == null ? List.of() : explanations.stream().map(String::strip).toList();
         shortAnswer = shortAnswer == null || shortAnswer.isBlank() ? null : shortAnswer.strip();
 
         // A source is the page and the time together; half of it could never be checked.
@@ -30,7 +32,7 @@ public record StoredFlashcard(UUID id, String subject, String question, String a
 
     public StoredFlashcard(UUID id, String subject, String question, String answer, List<String> wrongOptions,
             String shortAnswer) {
-        this(id, subject, question, answer, wrongOptions, shortAnswer, null, null);
+        this(id, subject, question, answer, wrongOptions, shortAnswer, null, null, List.of());
     }
 
     public StoredFlashcard(UUID id, String subject, String question, String answer, List<String> wrongOptions) {

@@ -1,7 +1,10 @@
 package com.example.myapplication.feature.study.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +45,8 @@ import com.example.myapplication.feature.study.domain.FlashcardChoices
 import com.example.myapplication.feature.study.domain.model.ReviewDifficulty
 import com.example.myapplication.ui.design.PrimaryButton
 import com.example.myapplication.ui.design.SecondaryButton
+import com.example.myapplication.ui.design.StudyMotion
+import com.example.myapplication.ui.design.rememberReducedMotion
 import com.example.myapplication.ui.theme.spacing
 
 private val LETTERS = listOf("A", "B", "C", "D")
@@ -53,6 +62,9 @@ internal fun FlashcardChoiceList(
     confirmed: Boolean,
     onSelect: (String) -> Unit
 ) {
+    // The right choice and the chosen one explain themselves; the others open on request.
+    var openedOthers by rememberSaveable(choices) { mutableStateOf(emptyList<Int>()) }
+
     Column(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
@@ -65,13 +77,39 @@ internal fun FlashcardChoiceList(
                 option == selected -> ChoiceLook.SELECTED
                 else -> ChoiceLook.IDLE
             }
-            FlashcardChoiceRow(choiceLetter(index), option, look, enabled = !confirmed) { onSelect(option) }
+            val explanation = choices.explanations.getOrNull(index).takeIf { confirmed }
+            val opensOnRequest = look == ChoiceLook.DIMMED && explanation != null
+
+            FlashcardChoiceRow(
+                letter = choiceLetter(index),
+                text = option,
+                look = look,
+                enabled = !confirmed || opensOnRequest,
+                explanation = explanation,
+                explanationOpen = !opensOnRequest || index in openedOthers,
+                announced = confirmed && option == selected && explanation != null
+            ) {
+                when {
+                    !opensOnRequest -> onSelect(option)
+                    index in openedOthers -> openedOthers = openedOthers - index
+                    else -> openedOthers = openedOthers + index
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun FlashcardChoiceRow(letter: String, text: String, look: ChoiceLook, enabled: Boolean, onClick: () -> Unit) {
+private fun FlashcardChoiceRow(
+    letter: String,
+    text: String,
+    look: ChoiceLook,
+    enabled: Boolean,
+    explanation: String?,
+    explanationOpen: Boolean,
+    announced: Boolean,
+    onClick: () -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     val (container, content, border) = when (look) {
         ChoiceLook.IDLE -> Triple(colors.surfaceContainerLowest, colors.onSurface, colors.outlineVariant)
@@ -93,6 +131,25 @@ private fun FlashcardChoiceRow(letter: String, text: String, look: ChoiceLook, e
         else -> null
     }
     val shape = MaterialTheme.shapes.medium
+    val opensOnRequest = look == ChoiceLook.DIMMED && explanation != null
+    val whyLabel = stringResource(
+        if (explanationOpen) R.string.flashcard_choice_hide_why else R.string.flashcard_choice_why
+    )
+    val interaction = if (opensOnRequest) {
+        Modifier.clickable(onClickLabel = whyLabel, role = Role.Button, onClick = onClick)
+    } else {
+        Modifier.selectable(
+            selected = look == ChoiceLook.SELECTED || look == ChoiceLook.WRONG,
+            enabled = enabled,
+            role = Role.RadioButton,
+            onClick = onClick
+        )
+    }
+    val resize = if (rememberReducedMotion()) {
+        Modifier
+    } else {
+        Modifier.animateContentSize(tween(StudyMotion.SELECTION_MILLIS, easing = StudyMotion.EaseOut))
+    }
 
     Row(
         modifier = Modifier
@@ -101,13 +158,13 @@ private fun FlashcardChoiceRow(letter: String, text: String, look: ChoiceLook, e
             .clip(shape)
             .background(container, shape)
             .border(2.dp, border, shape)
-            .selectable(
-                selected = look == ChoiceLook.SELECTED || look == ChoiceLook.WRONG,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick
-            )
-            .semantics { state?.let { stateDescription = it } }
+            .then(interaction)
+            .semantics {
+                state?.let { stateDescription = it }
+
+                if (announced) liveRegion = LiveRegionMode.Polite
+            }
+            .then(resize)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -124,14 +181,30 @@ private fun FlashcardChoiceRow(letter: String, text: String, look: ChoiceLook, e
                     color = onBadge)
             }
         }
-        Text(text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold, color = content)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = content)
+
+            if (explanation != null && explanationOpen) {
+                Text(explanation, style = MaterialTheme.typography.bodyMedium, color = content)
+            }
+        }
+
+        if (opensOnRequest) {
+            // The click label already says it to a screen reader.
+            Text(whyLabel, modifier = Modifier.clearAndSetSemantics { }, style = MaterialTheme.typography.labelLarge,
+                color = content)
+        }
     }
 }
 
 @Composable
 internal fun FlashcardChoiceFeedback(choices: FlashcardChoices, selected: String?, fullAnswer: String? = null) {
-    val right = selected == choices.options[choices.correctIndex]
+    val explained = choices.explanations.isNotEmpty()
+
+    // The choices already show the result and the reasons; only the full answer is still missing.
+    if (explained && fullAnswer == null) return
+
+    val right = explained || selected == choices.options[choices.correctIndex]
     val colors = MaterialTheme.colorScheme
     val container = if (right) colors.primaryContainer else colors.errorContainer
     val content = if (right) colors.onPrimaryContainer else colors.onErrorContainer
@@ -152,9 +225,11 @@ internal fun FlashcardChoiceFeedback(choices: FlashcardChoices, selected: String
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = content)
+        if (!explained) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = content)
+        }
 
-        if (!right) {
+        if (!explained && !right) {
             Text(stringResource(R.string.flashcard_choice_wrong_help), style = MaterialTheme.typography.bodyMedium,
                 color = content)
         }
@@ -214,8 +289,19 @@ internal fun FlashcardChoiceActions(
             }
         }
 
-        else -> PrimaryButton(onClick = { onRateCard(ReviewDifficulty.AGAIN) }, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.flashcard_next))
+        else -> {
+            if (choices.explanations.isNotEmpty()) {
+                Text(
+                    text = stringResource(R.string.flashcard_choice_wrong_help),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = MaterialTheme.spacing.small),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            PrimaryButton(onClick = { onRateCard(ReviewDifficulty.AGAIN) }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.flashcard_next))
+            }
         }
     }
 }

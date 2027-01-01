@@ -4545,3 +4545,62 @@ Pedido do usuário em 2027-01-01. Só documentação; nenhum código mudou.
 
 **Estado: concluído. Próxima tarefa recomendada: publicar o
 backend no Render.**
+
+---
+
+## T50 — Explicar por que a resposta está certa ou errada
+
+Pedido e aprovado pelo usuário em 2027-01-01, com a opção B do artifact
+"Explicação da resposta". Nova funcionalidade, na branch `t50-explicacao-da-resposta`.
+
+### Alterações
+
+- Backend: campo `explanations` no cartão (motivo da certa e das três erradas, na
+  ordem de `wrongOptions`), no CRUD, na sincronização e na migração V12. Os prompts
+  de geração (v6), alternativas erradas (v5) e atualização (v3) pedem os motivos na
+  mesma chamada. Motivos incompletos ou inválidos não descartam o cartão.
+- A saída do Gemini passou de 8.192 para 16.384 tokens e o prazo de 45 para 60
+  segundos, porque a resposta ficou maior.
+- Android: SQLite v11; o motivo acompanha a alternativa embaralhada e abre dentro
+  dela. Com motivos, o painel de baixo só aparece para a resposta completa de cartões
+  com resumo. Cartões antigos continuam como estavam; um cartão antigo sem
+  alternativas recebe os motivos quando o Gemini criar as alternativas dele.
+- Editar pergunta, resposta ou alternativas apaga os motivos; mudar só o assunto os
+  mantém. Um cartão corrigido pelo Notion nunca fica com os motivos antigos.
+- Textos em português, inglês e espanhol.
+
+### Testes e resultados
+
+- Backend `mvn -o test` com JDK 25: 123 testes, sem falhas (H2).
+- Android `testDebugUnitTest` (71), `assembleDebug`, `assembleDebugAndroidTest` e
+  `lintDebug`: sem falhas.
+- Emulador temporário, sem rede, com sete classes de flashcards e banco (38 testes),
+  incluindo a migração da v10 e o teste novo da tela. Na execução conjunta, três
+  falharam por dados deixados entre as classes: `FlashcardOfflineUiTest`,
+  `GeneratedFlashcardCollectionUiTest` e
+  `signedOutDemoWithoutSavedCardsKeepsTheReviewUnchanged`. Os três passaram isolados,
+  com os dados do app limpos.
+- Não executados: Gemini real, V12 em PostgreSQL (`*PostgresIT`), sincronização com
+  backend real e suíte instrumentada completa.
+
+### Pendências
+
+- Publicar o backend no Render antes de instalar o app novo. Até lá, nenhum cartão
+  recebe explicação.
+- Conferir com o Gemini real a qualidade dos motivos e se uma geração de 20 cartões
+  cabe no limite de tokens e no prazo.
+
+**Estado: T50 implementada; faltam a validação com Gemini real e PostgreSQL e a
+publicação. Próxima tarefa recomendada: publicar o backend no Render.**
+
+## T51 — Gerar cartões a partir de uma foto
+
+Registrada no plano em 2027-01-01 a pedido do usuário, depois da avaliação de um
+vídeo sobre divulgação de apps que mostrava um leitor de livros pela câmera. Só o
+registro foi aprovado; nenhum código foi alterado e nenhum teste foi executado.
+
+Antes de implementar: terminar a T50, testar o reconhecimento de texto com fotos
+reais (livro impresso e letra de mão), conferir a biblioteca e mostrar opções visuais.
+
+**Estado: T51 pendente, aguardando aprovação para implementar. A próxima tarefa
+recomendada continua sendo publicar o backend da T50 no Render.**

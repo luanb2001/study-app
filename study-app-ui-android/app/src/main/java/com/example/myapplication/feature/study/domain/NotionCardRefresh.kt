@@ -4,6 +4,7 @@ import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
+import com.example.myapplication.feature.study.domain.model.usableExplanations
 import java.time.Instant
 
 const val MAX_NOTION_STATUS_PAGES = 20
@@ -28,7 +29,8 @@ data class FlashcardRefreshResult(
     val question: String? = null,
     val answer: String? = null,
     val wrongOptions: List<String> = emptyList(),
-    val shortAnswer: String? = null
+    val shortAnswer: String? = null,
+    val explanations: List<String> = emptyList()
 )
 
 data class FlashcardRefresh(val pageEditedAt: Instant, val results: List<FlashcardRefreshResult>)
@@ -124,7 +126,7 @@ object FlashcardSourceCheck {
 
         val updated = card.copy(
             question = question, answer = answer, wrongOptions = wrongOptions, shortAnswer = shortAnswer,
-            sourceEditedAt = pageEditedAt
+            sourceEditedAt = pageEditedAt, explanations = usableExplanations(wrongOptions, result.explanations)
         )
         return updated.takeIf { it.isValid() }
     }

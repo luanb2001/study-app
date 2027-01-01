@@ -10,6 +10,7 @@ import com.example.myapplication.feature.study.domain.model.StudyEntry
 import com.example.myapplication.feature.study.domain.model.SubjectNotionSource
 import com.example.myapplication.feature.study.domain.model.isValidNotionSource
 import com.example.myapplication.feature.study.domain.model.studySubjectKey
+import com.example.myapplication.feature.study.domain.model.usableExplanations
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -42,6 +43,8 @@ internal fun StoredFlashcard.toPayload() = JSONObject()
             put("sourceEditedAt", sourceEditedAt.toString())
         }
 
+        if (explanations.isNotEmpty()) put("explanations", JSONArray(explanations))
+
     }
 
 internal fun flashcardValues(accountId: String, id: String, payload: JSONObject) = ContentValues().apply {
@@ -50,7 +53,10 @@ internal fun flashcardValues(accountId: String, id: String, payload: JSONObject)
     put("subject", payload.getString("subject"))
     put("question", payload.getString("question"))
     put("answer", payload.getString("answer"))
-    put("wrong_options", JSONArray(wrongOptions(payload.optJSONArray("wrongOptions") ?: JSONArray())).toString())
+    val wrongOptions = texts(payload.optJSONArray("wrongOptions") ?: JSONArray())
+    put("wrong_options", JSONArray(wrongOptions).toString())
+    val explanations = texts(payload.optJSONArray("explanations") ?: JSONArray())
+    put("explanations", JSONArray(usableExplanations(wrongOptions, explanations)).toString())
     // optString would turn a missing short answer into an empty text.
     put("short_answer", if (payload.isNull("shortAnswer")) null else payload.getString("shortAnswer"))
     // Both or neither: a source half received could never be checked.
@@ -65,7 +71,7 @@ internal fun flashcardValues(accountId: String, id: String, payload: JSONObject)
     put("source_edited_at", sourceEditedAt?.takeIf { hasSource }?.toString())
 }
 
-internal fun wrongOptions(options: JSONArray): List<String> = (0 until options.length()).map { options.getString(it) }
+internal fun texts(values: JSONArray): List<String> = (0 until values.length()).map { values.getString(it) }
 
 internal fun Cursor.toReviewSchedule() = ReviewSchedule(
     id = this.getString(0), subject = this.getString(1),

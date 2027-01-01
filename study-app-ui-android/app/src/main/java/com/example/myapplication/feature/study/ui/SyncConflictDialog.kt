@@ -138,6 +138,9 @@ private fun ConflictFields(entityType: String, payload: JSONObject) {
                 (if (payload.isNull("shortAnswer")) "" else payload.optString("shortAnswer")),
             stringResource(R.string.flashcard_choices_label) to payload.optJSONArray("wrongOptions")
                 ?.let { options -> (0 until options.length()).joinToString(" · ") { options.optString(it) } }
+                .orEmpty(),
+            stringResource(R.string.flashcard_explanations_label) to payload.optJSONArray("explanations")
+                ?.let { texts -> (0 until texts.length()).joinToString(" · ") { texts.optString(it) } }
                 .orEmpty()
         ).filter { it.second.isNotEmpty() }
         StudyDatabase.REVIEW -> listOf(

@@ -148,8 +148,8 @@ internal class FlashcardTables(
     }
 
     fun loadFlashcards(accountId: String): List<StoredFlashcard> = this.sqLiteOpenHelper.readableDatabase.rawQuery(
-        "SELECT subject, question, answer, id, wrong_options, short_answer, source_page_id, source_edited_at " +
-            "FROM flashcards WHERE account_id = ? ORDER BY subject, id",
+        "SELECT subject, question, answer, id, wrong_options, short_answer, source_page_id, source_edited_at, " +
+            "explanations FROM flashcards WHERE account_id = ? ORDER BY subject, id",
         arrayOf(accountId)
     ).use { cursor ->
         buildList {
@@ -158,8 +158,9 @@ internal class FlashcardTables(
                 add(
                     StoredFlashcard(
                         cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
-                        wrongOptions(JSONArray(cursor.getString(4))),
-                        cursor.getString(5), cursor.getString(6), cursor.getString(7)?.let(Instant::parse)
+                        texts(JSONArray(cursor.getString(4))),
+                        cursor.getString(5), cursor.getString(6), cursor.getString(7)?.let(Instant::parse),
+                        texts(JSONArray(cursor.getString(8)))
                     )
                 )
             }

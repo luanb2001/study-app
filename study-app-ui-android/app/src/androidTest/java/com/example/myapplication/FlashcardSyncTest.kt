@@ -189,6 +189,38 @@ class FlashcardSyncTest {
     }
 
     @Test
+    fun upgradingV10KeepsCardsAndStoresTheExplanationsInThePayload() {
+        val name = UUID.randomUUID().toString()
+        val owner = "owner"
+
+        try {
+            StudyDatabase(this.context, name).use { db ->
+                assertTrue(db.saveFlashcard(owner, this.card, true))
+                db.writableDatabase.execSQL("ALTER TABLE flashcards DROP COLUMN explanations")
+                db.writableDatabase.version = 10
+            }
+
+            val explained = this.card.copy(
+                wrongOptions = listOf("Pascal", "Joule", "Watt"),
+                explanations = listOf("É kg·m/s².", "Mede pressão.", "Mede energia.", "Mede potência.")
+            )
+
+            StudyDatabase(this.context, name).use { db ->
+                assertEquals(listOf(this.card), db.loadFlashcards(owner))
+                assertTrue(db.saveFlashcard(owner, explained, false))
+            }
+
+            StudyDatabase(this.context, name).use { db ->
+                assertEquals(listOf(explained), db.loadFlashcards(owner))
+                val payloads = db.pendingChanges(owner, 10).map { checkNotNull(it.payload) }
+                assertEquals("Mede pressão.", payloads.last().getJSONArray("explanations").getString(1))
+            }
+        } finally {
+            this.context.deleteDatabase(name)
+        }
+    }
+
+    @Test
     fun upgradingV8MovesTheChosenNotionPagesToLinksOfTheSubject() {
         val name = UUID.randomUUID().toString()
         val owner = "owner"

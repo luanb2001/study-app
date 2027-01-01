@@ -214,6 +214,6 @@ class StudyDatabase internal constructor(context: Context, databaseName: String)
         const val UPSERT = "UPSERT"
         const val DELETE = "DELETE"
         private const val DATABASE_NAME = "study_app.db"
-        private const val DATABASE_VERSION = 10
+        private const val DATABASE_VERSION = 11
     }
 }

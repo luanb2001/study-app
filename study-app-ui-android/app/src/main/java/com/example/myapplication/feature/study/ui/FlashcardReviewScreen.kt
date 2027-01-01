@@ -52,15 +52,16 @@ private val cardsSaver = listSaver<List<StoredFlashcard>, Any>(
     save = { cards ->
         cards.flatMap {
             listOf(it.subject, it.question, it.answer, it.id, ArrayList(it.wrongOptions), it.shortAnswer.orEmpty(),
-                it.sourcePageId.orEmpty(), it.sourceEditedAt?.toString().orEmpty())
+                it.sourcePageId.orEmpty(), it.sourceEditedAt?.toString().orEmpty(), ArrayList(it.explanations))
         }
     },
     restore = { values ->
-        values.chunked(8).map { card ->
+        values.chunked(9).map { card ->
             @Suppress("UNCHECKED_CAST")
             StoredFlashcard(card[0] as String, card[1] as String, card[2] as String, card[3] as String,
                 card[4] as List<String>, (card[5] as String).ifEmpty { null },
-                (card[6] as String).ifEmpty { null }, (card[7] as String).ifEmpty { null }?.let(Instant::parse))
+                (card[6] as String).ifEmpty { null }, (card[7] as String).ifEmpty { null }?.let(Instant::parse),
+                card[8] as List<String>)
         }
     }
 )
@@ -222,7 +223,9 @@ internal fun FlashcardReviewScreen(
 
         if (ratings.size < cards.size) {
             FlashcardSessionContent(
-                cards = cards.map { Flashcard(it.question, it.answer, it.wrongOptions, it.shortAnswer) },
+                cards = cards.map {
+                    Flashcard(it.question, it.answer, it.wrongOptions, it.shortAnswer, explanations = it.explanations)
+                },
                 currentCardIndex = ratings.size,
                 isAnswerRevealed = isAnswerRevealed,
                 onRevealAnswer = { isAnswerRevealed = true },

@@ -24,6 +24,7 @@ import com.example.myapplication.feature.study.domain.model.StoredFlashcard
 import com.example.myapplication.feature.study.domain.model.areValidWrongOptions
 import com.example.myapplication.feature.study.domain.model.isValidNotionSource
 import com.example.myapplication.feature.study.domain.model.isValidShortAnswer
+import com.example.myapplication.feature.study.domain.model.usableExplanations
 import java.net.HttpURLConnection
 import java.net.URLEncoder
 import java.time.Instant
@@ -187,8 +188,16 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
             }
 
             val (sourcePageId, sourceEditedAt) = this.source(card)
-            Flashcard(question, answer, wrongOptions, shortAnswer, sourcePageId, sourceEditedAt)
+            Flashcard(
+                question, answer, wrongOptions, shortAnswer, sourcePageId, sourceEditedAt, this.explanations(card, wrongOptions)
+            )
         }
+    }
+
+    private fun explanations(card: JSONObject, wrongOptions: List<String>): List<String> {
+        val texts = card.optJSONArray("explanations") ?: return emptyList()
+
+        return usableExplanations(wrongOptions, (0 until texts.length()).map { texts.opt(it) as? String ?: "" })
     }
 
     private fun source(card: JSONObject): Pair<String?, Instant?> {
@@ -246,14 +255,16 @@ internal class FlashcardApiClient(private val studyHttpClient: StudyHttpClient =
     private fun refreshResult(item: JSONObject): FlashcardRefreshResult {
         val action = FlashcardRefreshAction.valueOf(item.getString("action"))
         val options = item.optJSONArray("wrongOptions") ?: JSONArray()
+        val wrongOptions = (0 until options.length()).map { options.getString(it) }
 
         return FlashcardRefreshResult(
             cardId = item.getString("id"),
             action = action,
             question = if (item.isNull("question")) null else item.getString("question"),
             answer = if (item.isNull("answer")) null else item.getString("answer"),
-            wrongOptions = (0 until options.length()).map { options.getString(it) },
-            shortAnswer = if (item.isNull("shortAnswer")) null else item.getString("shortAnswer")
+            wrongOptions = wrongOptions,
+            shortAnswer = if (item.isNull("shortAnswer")) null else item.getString("shortAnswer"),
+            explanations = this.explanations(item, wrongOptions)
         )
     }
 
